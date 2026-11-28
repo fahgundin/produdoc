@@ -70,7 +70,7 @@ export interface FotoDaFicha {
   eventos: EventoDaFicha[];
   consentimentoPedidoEm?: Date;
   consentimento?: Consentimento;
-  arquivoSemTipo?: string;
+  arquivosSemTipo?: string[];
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
   criadaEm: Date;
@@ -100,7 +100,7 @@ export class FichaFamilia {
     private readonly _eventos: EventoDaFicha[],
     private _consentimentoPedidoEm?: Date,
     private _consentimento?: Consentimento,
-    private _arquivoSemTipo?: string,
+    private _arquivosSemTipo: string[] = [],
     private _validacao: RelatorioDeValidacao | undefined = undefined,
   ) {}
 
@@ -147,7 +147,7 @@ export class FichaFamilia {
       foto.municipio,
       foto.uf,
       foto.origem,
-      new Map(foto.documentos.map((d) => [d.tipo, d])),
+      new Map(foto.documentos.map((d) => [d.tipo, FichaFamilia.comAnexosEmLista(d)])),
       DadosCadastrais.restaurar(foto.dadosCadastrais ?? {}),
       foto.criadaEm,
       foto.atualizadaEm,
@@ -161,7 +161,13 @@ export class FichaFamilia {
       [...(foto.eventos ?? [])],
       foto.consentimentoPedidoEm,
       foto.consentimento,
-      foto.arquivoSemTipo,
+      [
+        ...(foto.arquivosSemTipo ?? []),
+        // Formato anterior à #80: um arquivo só.
+        ...((foto as { arquivoSemTipo?: string }).arquivoSemTipo
+          ? [(foto as { arquivoSemTipo?: string }).arquivoSemTipo!]
+          : []),
+      ],
       foto.validacao
         ? { ...foto.validacao, itens: foto.validacao.itens.map((i) => ({ ...i })) }
         : undefined,
@@ -262,7 +268,7 @@ export class FichaFamilia {
       tipo,
       situacao,
       atualizadoEm: agora,
-      ...this.anexoDe(tipo),
+      ...(antes?.anexos ? { anexos: antes.anexos } : {}),
       ...(obs ? { observacao: obs } : {}),
     });
     if (antes && (antes.situacao !== situacao || antes.observacao !== obs)) {
@@ -294,32 +300,40 @@ export class FichaFamilia {
     return true;
   }
 
-  /** Arquivo recebido da família. Não desfaz a conferência já feita por uma pessoa. */
+  /**
+   * Arquivo recebido da família. Soma aos que já chegaram (nada é substituído) e não desfaz a
+   * conferência já feita por uma pessoa.
+   */
   anexarDocumento(tipo: TipoDeDocumento, anexo: string, agora: Date): void {
     const atual = this._documentos.get(tipo)!;
     this._documentos.set(tipo, {
       tipo,
       situacao: atual.situacao === 'conferido' ? 'conferido' : 'enviado',
       atualizadoEm: agora,
-      anexo,
+      anexos: [...new Set([...(atual.anexos ?? []), anexo])],
     });
-    this._arquivoSemTipo = undefined;
     this._atualizadaEm = agora;
   }
 
-  /** Arquivo que ainda não se sabe qual documento é; a família é perguntada. */
-  get arquivoSemTipo(): string | undefined {
-    return this._arquivoSemTipo;
+  /** Arquivos que ainda não se sabe qual documento são; a família é perguntada. */
+  get arquivosSemTipo(): readonly string[] {
+    return this._arquivosSemTipo;
   }
 
   guardarArquivoSemTipo(anexo: string, agora: Date): void {
-    this._arquivoSemTipo = anexo;
+    this._arquivosSemTipo = [...new Set([...this._arquivosSemTipo, anexo])];
     this._atualizadaEm = agora;
   }
 
-  private anexoDe(tipo: TipoDeDocumento): { anexo?: string } {
-    const anexo = this._documentos.get(tipo)?.anexo;
-    return anexo ? { anexo } : {};
+  /** A família disse o que são os arquivos pendentes (frente e verso, por exemplo). */
+  classificarArquivosSemTipo(tipo: TipoDeDocumento, agora: Date): void {
+    for (const anexo of this._arquivosSemTipo) this.anexarDocumento(tipo, anexo, agora);
+    this._arquivosSemTipo = [];
+  }
+
+  private static comAnexosEmLista(documento: Documento): Documento {
+    const { anexo, ...resto } = documento as Documento & { anexo?: string };
+    return anexo ? { ...resto, anexos: [anexo] } : resto;
   }
 
   /** Move a ficha no acompanhamento. Transições fora de `TRANSICOES` são recusadas. */
@@ -578,7 +592,7 @@ export class FichaFamilia {
         ? { consentimentoPedidoEm: this._consentimentoPedidoEm }
         : {}),
       ...(this._consentimento ? { consentimento: { ...this._consentimento } } : {}),
-      ...(this._arquivoSemTipo ? { arquivoSemTipo: this._arquivoSemTipo } : {}),
+      ...(this._arquivosSemTipo.length ? { arquivosSemTipo: [...this._arquivosSemTipo] } : {}),
       ...(this._validacao
         ? {
             validacao: {

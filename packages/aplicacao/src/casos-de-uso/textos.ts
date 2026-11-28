@@ -45,6 +45,11 @@ const COMO_MANDAR_O_CPF = 'Pode mandar escrito ou falado num áudio, um número 
 export const CPF_ANOTADO = 'Anotei o seu CPF. Um técnico vai conferir.';
 export const CPF_NAO_CONFERE = `Não consegui confirmar esse CPF. São 11 números. ${COMO_MANDAR_O_CPF}`;
 
+const COMO_MANDAR_A_IDENTIDADE =
+  'Pode mandar a foto da frente e do verso, ou uma foto só com o documento aberto.';
+/** O bot não sabe se os dois lados aparecem: convida, sem exigir (#80). */
+export const CONVITE_AO_OUTRO_LADO = 'Se faltou algum lado, pode mandar também.';
+
 export const PEDIDO_PARA_REPETIR =
   'Não consegui entender o seu áudio. Pode mandar outro, falando com clareza, ' +
   'num lugar com menos barulho? Se preferir, mande uma mensagem de texto.';
@@ -61,7 +66,12 @@ export function textoDoProximoPasso(ficha: FichaFamilia): string {
   if (passo.tipo === 'cpf') {
     return `Ótimo, o próximo passo é o número do seu CPF. ${COMO_MANDAR_O_CPF}`;
   }
-  const convite = passo.tipo === 'consulta-embargo' ? '' : ' Pode mandar uma foto aqui mesmo.';
+  const convite =
+    passo.tipo === 'consulta-embargo'
+      ? ''
+      : passo.tipo === 'identidade'
+        ? ` ${COMO_MANDAR_A_IDENTIDADE}`
+        : ' Pode mandar uma foto aqui mesmo.';
   return `${primeiroNome}, o próximo passo é ${NOME_SIMPLES[passo.tipo]}.${convite}`;
 }
 
