@@ -52,6 +52,11 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
 
 - **`FichaFamilia`** (agregado raiz): responsável, telefone (`Telefone`), CPF opcional (`Cpf`), município,
   UF, origem (`whatsapp` | `painel`) e um `Documento` por tipo.
+- **`DadosCadastrais`** (dentro da ficha): comunidade, área, tipo de posse, atividades, renda estimada
+  e membros da família. Cada campo guarda **origem** e **confirmação** e mantém as versões anteriores.
+  Regras: dado do agricultor (áudio, texto, foto) nasce `rascunho`; dado do intermediário nasce
+  conferido por ele; fala do agricultor não sobrescreve dado conferido pelo intermediário; a
+  confirmação nunca rebaixa (agricultor não desfaz a conferência do intermediário).
 - **`Documento`**: tipo (7 tipos, camadas 1 a 4), situação (`pendente`, `enviado`, `conferido`,
   `irregular`), observação.
 - **Regra "um passo por vez"**: `proximoPasso()` = primeiro documento `irregular`; se não houver,

@@ -14,7 +14,7 @@ Há dois tipos de contrato no projeto, e os dois são documentados e testados.
     do contrato, o painel mostra erro em vez de dado errado.
 - **Versão:** `VERSAO_DO_CONTRATO` em `packages/contratos/src/openapi.ts` (semver).
 
-### Rotas (v0.1.0)
+### Rotas (v0.2.0)
 
 | Método | Rota                             | Quem usa       | Descrição                                                          |
 | ------ | -------------------------------- | -------------- | ------------------------------------------------------------------ |
@@ -28,9 +28,20 @@ Há dois tipos de contrato no projeto, e os dois são documentados e testados.
 
 Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis: `FICHA_NAO_ENCONTRADA`,
 `TELEFONE_JA_CADASTRADO`, `ENTRADA_INVALIDA`, `CPF_INVALIDO`, `TELEFONE_INVALIDO`, `NOME_INVALIDO`,
-`UF_INVALIDA`, `OBSERVACAO_OBRIGATORIA`, `ERRO_INTERNO`.
+`UF_INVALIDA`, `OBSERVACAO_OBRIGATORIA`, `ERRO_INTERNO` e, dos dados cadastrais, `CAMPO_VAZIO`,
+`CAMPO_CONFERIDO_PELO_INTERMEDIARIO`, `AREA_INVALIDA`, `RENDA_INVALIDA`, `TEXTO_VAZIO`,
+`TIPO_DE_POSSE_INVALIDO`, `ATIVIDADES_VAZIAS`, `ATIVIDADE_INVALIDA`, `PARENTESCO_INVALIDO`,
+`IDADE_INVALIDA`, `DATA_INVALIDA`, `MAIS_DE_UM_RESPONSAVEL`.
 
-**Dados pessoais:** CPF só sai mascarado (`cpfMascarado`). Nunca acrescente CPF aberto a um contrato.
+### Dados cadastrais (`FichaDetalhe.dadosCadastrais`)
+
+Campos: `comunidade`, `areaHectares`, `tipoDePosse`, `atividades`, `rendaAnualEstimada`, `membros`.
+Só aparecem os já informados. Cada um tem `valor`, `origem` (`audio`, `texto`, `foto`, `intermediario`),
+`confirmacao` (`rascunho`, `confirmado-pelo-agricultor`, `confirmado-pelo-intermediario`),
+`registradoEm`, `confirmadoEm` e `historico` (versões anteriores, com `substituidoEm`).
+Membros saem com `cpfMascarado`; o CPF aberto só é aceito na entrada.
+
+**Dados pessoais:** CPF (do responsável e dos membros) só sai mascarado (`cpfMascarado`). Nunca acrescente CPF aberto a um contrato.
 
 ### Como mudar a API
 
