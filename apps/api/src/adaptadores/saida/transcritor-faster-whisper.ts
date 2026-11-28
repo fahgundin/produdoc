@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import { access } from 'node:fs/promises';
-import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { Transcricao, Transcritor } from '@produdoc/aplicacao';
+import { caminhoDoAudio } from './audios-locais';
 
 const executar = promisify(execFile);
 
@@ -33,10 +33,7 @@ export class TranscritorFasterWhisper implements Transcritor {
   }
 
   private async rodar(referencia: string): Promise<Transcricao> {
-    if (referencia !== basename(referencia) || /^[.-]/.test(referencia)) {
-      throw new Error('referência de áudio inválida');
-    }
-    const caminho = join(this.opcoes.pastaDeAudios, referencia);
+    const caminho = caminhoDoAudio(this.opcoes.pastaDeAudios, referencia);
     await access(caminho);
     const { stdout } = await executar(this.opcoes.python, [this.opcoes.script, caminho], {
       timeout: this.opcoes.tempoLimiteMs ?? 120_000,

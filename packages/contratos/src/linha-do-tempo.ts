@@ -27,6 +27,10 @@ export const EventoDaFichaSchema = z
       observacao: z.string().optional(),
     }),
     z.object({
+      tipo: z.literal('exclusao-de-dados-pedida'),
+      ...base,
+    }),
+    z.object({
       tipo: z.literal('boas-vindas-enviada'),
       ...base,
       telefone: z.string(),

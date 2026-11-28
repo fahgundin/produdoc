@@ -28,6 +28,7 @@ import {
   ValidarCadastro,
   type PoliticaDeExtracaoExterna,
   type PoliticaDeChecagemDeEmbargo,
+  type DescarteDeAudio,
   type GeradorDeId,
   type Mensageiro,
   type Relogio,
@@ -44,6 +45,7 @@ import { rotasDeFichas } from './adaptadores/entrada/http/rotas-fichas';
 import { rotasDoWhatsApp } from './adaptadores/entrada/http/rotas-whatsapp';
 import { exigirSessao, rotasDeSessao } from './adaptadores/entrada/http/sessao';
 import { tratarErro } from './adaptadores/entrada/http/tratador-de-erros';
+import { DescarteDeAudioLocal } from './adaptadores/saida/audios-locais';
 import { CifradorScrypt } from './adaptadores/saida/cifrador-scrypt';
 import {
   GeradorDeUuid,
@@ -189,6 +191,7 @@ export interface Dependencias {
   transcricoes: RegistroDeTranscricoes;
   /** Extrator local (regras): vale para toda ficha. */
   extrator: ExtratorDeDados;
+  descarte: DescarteDeAudio;
   validador: ValidadorDeCadastro;
   politicaDeValidacao: PoliticaDeProvedorDeValidacao;
   /** Extrator de terceiros (Claude): só para a ficha que a política permitir. Ausente = desligado. */
@@ -350,6 +353,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     embargos: configEmbargos,
     transcritor: transcritorDoAmbiente(process.env),
     transcricoes: new RegistroDeTranscricoesEmMemoria(),
+    descarte: new DescarteDeAudioLocal(process.env.AUDIO_PASTA),
     relogio,
     ids: new GeradorDeUuid(),
     segredoDoWebhookWhatsApp: process.env.EVOLUTION_WEBHOOK_SECRET ?? '',
@@ -385,6 +389,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     d.mensageiro,
     d.transcritor,
     d.transcricoes,
+    d.descarte,
     d.ids,
     d.relogio,
     new RegistrarRelatoDoAgricultor(

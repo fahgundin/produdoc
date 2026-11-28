@@ -478,12 +478,17 @@ describe('conversa simulada', () => {
       url: '/debug/mensagens',
       payload: { telefone: '(65) 99999-0950', nomePerfil: 'Dona Simulada', texto: 'oi' },
     });
+    await pedir(ResultadoDoDebugSchema, {
+      method: 'POST',
+      url: '/debug/mensagens',
+      payload: { telefone: '(65) 99999-0950', nomePerfil: 'Dona Simulada', texto: 'sim' },
+    });
     const conversa = await pedir(ConversaSchema, { url: '/debug/conversas/5565999990950' });
     expect(conversa.ficha?.nomeResponsavel).toBe('Dona Simulada');
     const execucoes = await pedir(z.object({ itens: z.array(ExecucaoSchema) }), {
       url: '/debug/execucoes',
     });
-    expect(execucoes.itens).toHaveLength(1);
+    expect(execucoes.itens).toHaveLength(2);
   });
 });
 

@@ -51,6 +51,8 @@ const fichaCompleta = () => {
     t0,
   );
   f.confirmarDado('membros', 'agricultor', t1);
+  f.marcarConsentimentoPedido(t0);
+  f.registrarConsentimento({ aceito: true, em: t1, versao: 'v1', canal: 'whatsapp' });
   f.mudarEtapa('em-validacao', 'sistema', t1);
   f.mudarEtapa('novo-lead', 'sistema', t1);
   f.atribuir({ instituicaoId: 'coop-1', intermediarioId: 'tec-1' }, 'tec-1', t1, 'Assumi');

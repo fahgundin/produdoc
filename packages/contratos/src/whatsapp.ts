@@ -23,7 +23,7 @@ export const WebhookWhatsAppSchema = z
         .looseObject({
           conversation: z.string().optional(),
           extendedTextMessage: z.looseObject({ text: z.string() }).optional(),
-          audioMessage: z.looseObject({}).optional(),
+          audioMessage: z.looseObject({ seconds: z.number().optional() }).optional(),
         })
         .nullish(),
     }),

@@ -13,6 +13,7 @@ export { ListarAcessosDaFicha } from './casos-de-uso/acessos-da-ficha';
 export type { RepositorioDeFichas, FiltroDeFichas } from './portas/repositorio-de-fichas';
 export type { Mensageiro } from './portas/mensageiro';
 export type { Transcritor, Transcricao } from './portas/transcritor';
+export type { DescarteDeAudio } from './portas/descarte-de-audio';
 export type {
   RegistroDeTranscricoes,
   TranscricaoRegistrada,

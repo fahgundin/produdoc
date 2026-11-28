@@ -24,6 +24,7 @@ import type {
 import type { FiltroDeFichas, RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 import type { Mensageiro } from '../portas/mensageiro';
 import type { Transcricao, Transcritor } from '../portas/transcritor';
+import type { DescarteDeAudio } from '../portas/descarte-de-audio';
 import type {
   RegistroDeTranscricoes,
   TranscricaoRegistrada,
@@ -88,6 +89,13 @@ export class TranscritorFixo implements Transcritor {
   }
 }
 
+export class DescarteDeAudioEspiao implements DescarteDeAudio {
+  readonly descartados: string[] = [];
+  async descartar(referenciaDoAudio: string): Promise<void> {
+    this.descartados.push(referenciaDoAudio);
+  }
+}
+
 export class TranscritorComFalha implements Transcritor {
   async transcrever(): Promise<Transcricao> {
     throw new Error('transcrição indisponível');
@@ -138,6 +146,9 @@ function copiar(foto: FotoDaFicha): FotoDaFicha {
     ...foto,
     documentos: foto.documentos.map((d) => ({ ...d, atualizadoEm: new Date(d.atualizadoEm) })),
     eventos: foto.eventos.map((e) => ({ ...e, em: new Date(e.em) })),
+    ...(foto.consentimento
+      ? { consentimento: { ...foto.consentimento, em: new Date(foto.consentimento.em) } }
+      : {}),
     ...(foto.validacao
       ? {
           validacao: {

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "2.5.0",
+    "version": "2.6.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -975,6 +975,29 @@
               "tipo": {
                 "type": "string",
                 "enum": [
+                  "exclusao-de-dados-pedida"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
                   "boas-vindas-enviada"
                 ]
               },
@@ -1930,7 +1953,11 @@
                   },
                   "audioMessage": {
                     "type": "object",
-                    "properties": {},
+                    "properties": {
+                      "seconds": {
+                        "type": "number"
+                      }
+                    },
                     "additionalProperties": {}
                   }
                 },

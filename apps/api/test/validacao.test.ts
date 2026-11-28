@@ -322,6 +322,7 @@ describe('o relatório sai pela API no formato do contrato', () => {
       await montado.webhookOcioso();
     };
     await falar('oi', 'M1');
+    await falar('sim', 'M1b');
     await falar('tenho 10 hectares, a terra é arrendada e crio galinha', 'M2');
 
     const entrou = await montado.app.inject({

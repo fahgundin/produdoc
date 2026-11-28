@@ -160,6 +160,11 @@ export async function carregarDadosFicticios(repo: RepositorioDeFichas, agora = 
     'Certo. Vou chamar uma pessoa para falar com você por aqui.',
     agora,
   );
+  // Já aceitaram o consentimento, para a demonstração seguir direto ao próximo passo.
+  for (const f of fichas) {
+    f.marcarConsentimentoPedido(agora);
+    f.registrarConsentimento({ aceito: true, em: agora, versao: 'demo', canal: 'whatsapp' });
+  }
 
   for (const f of fichas) await repo.salvar(f);
 }

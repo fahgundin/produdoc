@@ -46,4 +46,4 @@ e hectare. Os áudios não entram no repositório.
 - O webhook só responde depois de transcrever. Antes de ligar um provedor real, que reenvia quando a
   resposta demora, a transcrição precisa sair do ciclo da requisição.
 - Vários áudios ao mesmo tempo abrem vários processos, sem limite.
-- Consentimento antes de processar o áudio (#9).
+- Só há transcrição depois do aceite (`consentimento.md`).
