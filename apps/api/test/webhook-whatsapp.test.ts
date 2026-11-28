@@ -170,3 +170,33 @@ describe('webhook da Evolution API', () => {
     expect(enviadas).toEqual(['556599990066']);
   });
 });
+
+describe('relato do agricultor pelo webhook (#11)', () => {
+  it('o que o agricultor conta vira rascunho na ficha; o incerto sai marcado para revisão', async () => {
+    const { entregar, repositorio } = montar();
+    await entregar(upsert());
+    await entregar(
+      upsert({}, { conversation: 'a terra é arrendada, uns 30 hectares, tiro leite' }),
+    );
+    const ficha = await repositorio.buscarPorTelefone('5565999990077');
+    expect(ficha?.dados.campo('tipoDePosse')).toMatchObject({
+      valor: 'arrendada',
+      origem: 'texto',
+      confirmacao: 'rascunho',
+    });
+    expect(ficha?.dados.campo('areaHectares')).toMatchObject({ valor: 30, precisaRevisao: true });
+    expect(ficha?.dados.campo('atividades')?.precisaRevisao).toBeFalsy();
+  });
+
+  it('dado conferido pelo intermediário não é tocado e o atendimento segue', async () => {
+    const { entregar, repositorio, mensageiro } = montar();
+    await entregar(upsert());
+    const ficha = (await repositorio.buscarPorTelefone('5565999990077'))!;
+    ficha.registrarDado('tipoDePosse', 'propria', 'intermediario', new Date());
+    await repositorio.salvar(ficha);
+    await entregar(upsert({}, { conversation: 'a terra é arrendada' }));
+    const depois = await repositorio.buscarPorTelefone('5565999990077');
+    expect(depois?.dados.campo('tipoDePosse')?.valor).toBe('propria');
+    expect(mensageiro.enviadas).toHaveLength(2);
+  });
+});

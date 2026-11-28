@@ -27,6 +27,8 @@ import type {
   RegistroDeTranscricoes,
   TranscricaoRegistrada,
 } from '../portas/registro-de-transcricoes';
+import type { ExtratorDeDados, ResultadoDaExtracao } from '../portas/extrator-de-dados';
+import type { NomeDoCampo } from '@produdoc/dominio';
 import type { Relogio } from '../portas/relogio';
 import type { GeradorDeId } from '../portas/gerador-de-id';
 
@@ -92,6 +94,19 @@ export class RegistroDeTranscricoesEmMemoria implements RegistroDeTranscricoes {
   }
   async listarPorFicha(fichaId: string): Promise<TranscricaoRegistrada[]> {
     return this.itens.filter((t) => t.fichaId === fichaId).map((t) => ({ ...t }));
+  }
+}
+
+/** Devolve sempre o mesmo resultado e guarda o que lhe foi pedido. */
+export class ExtratorFixo implements ExtratorDeDados {
+  readonly pedidos: { transcricao: string; camposVazios: readonly NomeDoCampo[] }[] = [];
+  constructor(private readonly resultado: ResultadoDaExtracao = { sugestoes: [], naoSabe: [] }) {}
+  async extrair(
+    transcricao: string,
+    camposVazios: readonly NomeDoCampo[],
+  ): Promise<ResultadoDaExtracao> {
+    this.pedidos.push({ transcricao, camposVazios });
+    return this.resultado;
   }
 }
 

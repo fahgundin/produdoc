@@ -14,5 +14,6 @@ contrato incompatível ou tecnologia central.
 | [0005](0005-autenticacao-e-visibilidade.md)      | Login do intermediário, visibilidade por instituição e trilha de acesso (contrato 1.0.0) |
 | [0006](0006-postgresql-com-pg-e-sql.md)          | PostgreSQL com `pg` e SQL à mão; ficha como documento JSONB                              |
 | [0007](0007-painel-de-debug.md)                  | Painel de debug só para desenvolvimento (`apps/debug`, rotas `/debug`)                   |
-| [0008](0008-transcricao-local-faster-whisper.md) | Transcrição local com faster-whisper (proposta)                                          |
+| [0008](0008-extracao-de-dados-do-relato.md)      | Extração de dados do relato: porta, regras por padrão, Claude opcional, marca de revisão |
 | [0009](0009-webhook-da-evolution-api.md)         | Webhook e envio pela Evolution API (contrato 2.0.0)                                      |
+| [0010](0010-transcricao-local-faster-whisper.md) | Transcrição local com faster-whisper (proposta)                                          |

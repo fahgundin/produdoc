@@ -1,4 +1,4 @@
-# 0008 — Transcrição de áudio na própria máquina com faster-whisper
+# 0010 — Transcrição de áudio na própria máquina com faster-whisper
 
 **Status:** proposta
 

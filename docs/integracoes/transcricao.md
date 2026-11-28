@@ -1,6 +1,6 @@
 # Transcrição de áudio
 
-Adaptador `TranscritorFasterWhisper` da porta `Transcritor` (ADR 0008).
+Adaptador `TranscritorFasterWhisper` da porta `Transcritor` (ADR 0010).
 
 ## Preparar
 

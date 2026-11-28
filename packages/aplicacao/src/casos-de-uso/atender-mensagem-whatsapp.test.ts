@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ExtratorFixo,
   GeradorDeIdSequencial,
   MensageiroEspiao,
   RelogioFixo,
@@ -10,23 +11,27 @@ import {
 } from '../testes/dubles';
 import type { Transcritor } from '../portas/transcritor';
 import { AtenderMensagemWhatsApp } from './atender-mensagem-whatsapp';
+import { RegistrarRelatoDoAgricultor } from './registrar-relato-do-agricultor';
 
 const montar = (
   transcricao = 'oi',
+  extrator = new ExtratorFixo(),
   transcritor: Transcritor = new TranscritorFixo(transcricao),
 ) => {
   const repositorio = new RepositorioDeFichasEmMemoria();
   const mensageiro = new MensageiroEspiao();
   const transcricoes = new RegistroDeTranscricoesEmMemoria();
+  const relogio = new RelogioFixo();
   const caso = new AtenderMensagemWhatsApp(
     repositorio,
     mensageiro,
     transcritor,
     transcricoes,
     new GeradorDeIdSequencial(),
-    new RelogioFixo(),
+    relogio,
+    new RegistrarRelatoDoAgricultor(repositorio, extrator, relogio),
   );
-  return { repositorio, mensageiro, transcricoes, caso };
+  return { repositorio, mensageiro, transcricoes, caso, extrator };
 };
 
 describe('AtenderMensagemWhatsApp', () => {
@@ -84,7 +89,7 @@ describe('AtenderMensagemWhatsApp', () => {
     ['o serviço falha', new TranscritorComFalha()],
     ['não se entende nada', new TranscritorFixo('  ')],
   ])('quando %s, pede para repetir ou escrever', async (_caso, transcritor) => {
-    const { mensageiro, transcricoes, caso } = montar('', transcritor);
+    const { mensageiro, transcricoes, caso } = montar('', undefined, transcritor);
     await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi' });
     const r = await caso.executar(audio);
     expect(r).toEqual({ acao: 'audio-nao-entendido', fichaId: 'ficha-1' });
@@ -93,9 +98,65 @@ describe('AtenderMensagemWhatsApp', () => {
   });
 
   it('número novo com falha na transcrição ainda ganha ficha e é avisado', async () => {
-    const { mensageiro, caso } = montar('', new TranscritorComFalha());
+    const { mensageiro, caso } = montar('', undefined, new TranscritorComFalha());
     expect((await caso.executar(audio)).acao).toBe('ficha-criada');
     expect(mensageiro.enviadas[0]?.texto).toMatch(/^Olá!.*clareza.*mensagem de texto/);
+  });
+
+  describe('relato do agricultor (extração de dados)', () => {
+    const area = () =>
+      new ExtratorFixo({
+        sugestoes: [{ campo: 'areaHectares', valor: 10, confianca: 0.9, trecho: 'dez hectares' }],
+        naoSabe: [],
+      });
+
+    it('áudio transcrito vira dado em rascunho com origem audio', async () => {
+      const { repositorio, caso } = montar('tenho dez hectares', area());
+      await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi' });
+      await caso.executar({
+        tipo: 'audio',
+        telefone: '5565999990009',
+        referenciaDoAudio: 'midia-1',
+      });
+      const ficha = await repositorio.buscarPorId('ficha-1');
+      expect(ficha?.dados.campo('areaHectares')).toMatchObject({
+        valor: 10,
+        origem: 'audio',
+        confirmacao: 'rascunho',
+      });
+    });
+
+    it('texto vira dado com origem texto, e a resposta continua sendo só o próximo passo', async () => {
+      const { repositorio, mensageiro, caso } = montar('oi', area());
+      await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi' });
+      await caso.executar({
+        tipo: 'texto',
+        telefone: '5565999990009',
+        texto: 'tenho dez hectares',
+      });
+      const ficha = await repositorio.buscarPorId('ficha-1');
+      expect(ficha?.dados.campo('areaHectares')?.origem).toBe('texto');
+      expect(mensageiro.enviadas[1]?.texto).toMatch(/próximo passo é o CPF/);
+    });
+
+    it('a primeira mensagem de um número novo também é lida', async () => {
+      const { repositorio, caso } = montar('oi', area());
+      await caso.executar({
+        tipo: 'texto',
+        telefone: '5565999990009',
+        texto: 'tenho dez hectares',
+      });
+      const ficha = await repositorio.buscarPorId('ficha-1');
+      expect(ficha?.dados.campo('areaHectares')?.valor).toBe(10);
+    });
+
+    it('pedido de ajuda não passa pelo extrator', async () => {
+      const { caso, extrator } = montar('oi', area());
+      await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi' });
+      const antes = extrator.pedidos.length;
+      await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'socorro, medo' });
+      expect(extrator.pedidos).toHaveLength(antes);
+    });
   });
 
   it('ignora remetente com telefone inválido', async () => {

@@ -24,6 +24,7 @@ export {
   ATIVIDADES_PRODUTIVAS,
   PARENTESCOS,
   NOMES_DOS_CAMPOS,
+  type OpcoesDoRegistro,
   type OrigemDoDado,
   type Confirmacao,
   type QuemConfirma,
