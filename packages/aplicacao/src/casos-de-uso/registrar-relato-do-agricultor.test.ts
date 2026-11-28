@@ -119,6 +119,83 @@ describe('RegistrarRelatoDoAgricultor', () => {
     expect(ficha?.dados.preenchidos()).toEqual([]);
   });
 
+  it('campo em "não sei" nunca é gravado, mesmo que o extrator também o sugira', async () => {
+    const { repositorio, caso } = await montar({
+      sugestoes: [sugestao(0.9)],
+      naoSabe: ['areaHectares'],
+    });
+    const r = await caso.executar({
+      fichaId: 'ficha-1',
+      texto: 'não sei o tamanho',
+      origem: 'texto',
+    });
+    expect(r.registrados).toEqual([]);
+    expect(r.naoSabe).toEqual(['areaHectares']);
+    const ficha = await repositorio.buscarPorId('ficha-1');
+    expect(ficha?.dados.campo('areaHectares')).toBeUndefined();
+  });
+
+  it('sugestão para campo que não foi pedido (já preenchido) é descartada', async () => {
+    const { repositorio, caso } = await montar({ sugestoes: [sugestao(0.9)], naoSabe: [] });
+    const ficha = (await repositorio.buscarPorId('ficha-1'))!;
+    ficha.registrarDado('areaHectares', 5, 'texto', new Date());
+    ficha.confirmarDado('areaHectares', 'agricultor', new Date());
+    await repositorio.salvar(ficha);
+    const r = await caso.executar({ fichaId: 'ficha-1', texto: 'dez hectares', origem: 'texto' });
+    expect(r.ignorados).toEqual(['areaHectares']);
+    const depois = await repositorio.buscarPorId('ficha-1');
+    expect(depois?.dados.campo('areaHectares')).toMatchObject({
+      valor: 5,
+      confirmacao: 'confirmado-pelo-agricultor',
+    });
+  });
+
+  it('conferência feita pelo intermediário durante a extração não se perde', async () => {
+    const repositorio = new RepositorioDeFichasEmMemoria();
+    await repositorio.salvar(
+      FichaFamilia.criar({
+        id: 'ficha-1',
+        nomeResponsavel: 'Zé',
+        telefone: '5565999990009',
+        municipio: 'Cuiabá',
+        uf: 'MT',
+        origem: 'whatsapp',
+        agora: new Date('2026-11-28T11:00:00Z'),
+      }),
+    );
+    // Enquanto o extrator "pensa", o intermediário confere a posse e corrige a comunidade no painel.
+    const lento: ExtratorDeDados = {
+      extrair: async () => {
+        const f = (await repositorio.buscarPorId('ficha-1'))!;
+        f.registrarDado('tipoDePosse', 'propria', 'intermediario', new Date());
+        f.registrarDado('comunidade', 'Bananal', 'intermediario', new Date());
+        await repositorio.salvar(f);
+        return {
+          sugestoes: [
+            { campo: 'tipoDePosse', valor: 'arrendada', confianca: 0.9, trecho: 'arrendo' },
+            { campo: 'areaHectares', valor: 10, confianca: 0.9, trecho: 'dez hectares' },
+          ],
+          naoSabe: [],
+        };
+      },
+    };
+    const caso = new RegistrarRelatoDoAgricultor(repositorio, lento, new RelogioFixo());
+    const r = await caso.executar({
+      fichaId: 'ficha-1',
+      texto: 'arrendo, dez hectares',
+      origem: 'texto',
+    });
+    expect(r.registrados).toEqual(['areaHectares']);
+    expect(r.ignorados).toEqual(['tipoDePosse']);
+    const ficha = await repositorio.buscarPorId('ficha-1');
+    expect(ficha?.dados.campo('tipoDePosse')).toMatchObject({
+      valor: 'propria',
+      confirmacao: 'confirmado-pelo-intermediario',
+    });
+    expect(ficha?.dados.campo('comunidade')?.valor).toBe('Bananal');
+    expect(ficha?.dados.campo('areaHectares')?.valor).toBe(10);
+  });
+
   it('falha do extrator não derruba o atendimento', async () => {
     const quebrado: ExtratorDeDados = {
       extrair: async () => {

@@ -81,8 +81,7 @@ export class AtenderMensagemWhatsApp {
     }
 
     await this.registrarRelato(existente.id, texto, mensagem.tipo);
-    const atual = (await this.repositorio.buscarPorId(existente.id)) ?? existente;
-    await this.mensageiro.enviarTexto(telefone, textoDoProximoPasso(atual));
+    await this.mensageiro.enviarTexto(telefone, textoDoProximoPasso(existente));
     return { acao: 'proximo-passo-enviado', fichaId: existente.id };
   }
 
