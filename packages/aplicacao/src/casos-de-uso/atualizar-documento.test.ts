@@ -48,6 +48,29 @@ describe('AtualizarDocumento', () => {
     expect(mensageiro.enviadas[0]?.texto).toContain('problema com o CAR');
   });
 
+  it('registra na linha do tempo a mudança do documento (com autor) e o aviso enviado', async () => {
+    const { repositorio, caso } = await montar();
+    await caso.executar({ ator, fichaId: 'f1', tipo: 'cpf', situacao: 'conferido' });
+    const eventos = (await repositorio.buscarPorId('f1'))?.eventos.slice(-2);
+    expect(eventos).toMatchObject([
+      {
+        tipo: 'documento-alterado',
+        autor: 'tec-coop',
+        documento: 'cpf',
+        de: 'pendente',
+        para: 'conferido',
+      },
+      { tipo: 'mensagem-enviada', autor: 'sistema', automatica: true },
+    ]);
+  });
+
+  it('sem aviso ao agricultor, só a mudança do documento entra na linha do tempo', async () => {
+    const { repositorio, caso } = await montar();
+    await caso.executar({ ator, fichaId: 'f1', tipo: 'caf', situacao: 'enviado' });
+    const eventos = (await repositorio.buscarPorId('f1'))?.eventos.slice(-1);
+    expect(eventos).toMatchObject([{ tipo: 'documento-alterado', documento: 'caf' }]);
+  });
+
   it('ficha de outra instituição é inexistente para o ator', async () => {
     const { caso } = await montar();
     await expect(

@@ -9,11 +9,13 @@ import type {
   ListarFichas,
   MudarEtapa,
   RegistrarDadoCadastral,
+  ResponderAoAgricultor,
 } from '@produdoc/aplicacao';
 import {
   AtribuirFichaEntradaSchema,
   AtualizarDocumentoEntradaSchema,
   CriarFichaEntradaSchema,
+  EnviarMensagemEntradaSchema,
   FiltroDeFichasSchema,
   MudarEtapaEntradaSchema,
   NomeDoCampoSchema,
@@ -37,6 +39,7 @@ export interface CasosDeUsoDoPainel {
   confirmarDado: ConfirmarDadoCadastral;
   mudarEtapa: MudarEtapa;
   atribuirFicha: AtribuirFicha;
+  responderAoAgricultor: ResponderAoAgricultor;
   listarAcessos: ListarAcessosDaFicha;
   checarEmbargo: ChecarEmbargoDaFicha;
 }
@@ -126,6 +129,18 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
     return paraDetalhe(
       await casos.atribuirFicha.executar({ ator: atorDe(req), fichaId: id, ...semVazios(entrada) }),
     );
+  });
+
+  // Resposta pelo painel: sai pelo mesmo número do WhatsApp e entra na linha do tempo.
+  app.post('/fichas/:id/mensagens', async (req, resposta) => {
+    const { id } = ParamsDaFicha.parse(req.params);
+    const { texto } = EnviarMensagemEntradaSchema.parse(req.body);
+    const ficha = await casos.responderAoAgricultor.executar({
+      ator: atorDe(req),
+      fichaId: id,
+      texto,
+    });
+    return resposta.status(201).send(paraDetalhe(ficha));
   });
 
   app.get('/fichas/:id/acessos', async (req) => {

@@ -49,3 +49,41 @@ header {
   flex-wrap: wrap;
   gap: 1rem;
 }
+tr.sem-resposta td {
+  background: #e74c3c26;
+}
+.aviso-sem-resposta {
+  border-left: 4px solid #c0392b;
+  padding: 0.5rem 0.75rem;
+  background: #e74c3c26;
+}
+.linha-do-tempo {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.linha-do-tempo li {
+  border-left: 3px solid #8886;
+  padding: 0.25rem 0.75rem;
+}
+.linha-do-tempo li.mensagem {
+  border-left-color: #2980b9;
+}
+.linha-do-tempo li.sem-resposta {
+  border-left-color: #c0392b;
+  background: #e74c3c26;
+}
+.linha-do-tempo p {
+  margin: 0;
+}
+form.resposta {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 40rem;
+  margin-top: 1rem;
+}
+form.resposta label {
+  display: grid;
+  gap: 0.25rem;
+}

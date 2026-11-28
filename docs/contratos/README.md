@@ -35,6 +35,7 @@ válida: **401 `SESSAO_INVALIDA`**. Públicas: `POST /sessoes`, `/webhooks/whats
 | POST   | `/fichas`                        | painel         | cria ficha sem WhatsApp (201, 409 telefone repetido, 422 inválido)                                                                                             |
 | GET    | `/fichas/{id}`                   | painel         | ficha completa (404)                                                                                                                                           |
 | PUT    | `/fichas/{id}/documentos/{tipo}` | painel         | muda situação; avisa o agricultor se o próximo passo mudar                                                                                                     |
+| POST   | `/fichas/{id}/mensagens`         | painel         | responde ao agricultor pelo mesmo número do WhatsApp (201, 404, 422) |
 | POST   | `/fichas/{id}/checagens/embargo` | painel         | checa o embargo do Ibama pelo CPF da ficha e grava `consulta-embargo` (200, 404, 422 `CPF_NAO_INFORMADO`, 503 `BASE_DE_EMBARGOS_INDISPONIVEL`); desde a v1.1.0 |
 | GET    | `/webhooks/whatsapp`             | Meta           | verificação (`hub.challenge`)                                                                                                                                  |
 | POST   | `/webhooks/whatsapp`             | Meta           | mensagens recebidas; responde sempre 200                                                                                                                       |
@@ -47,14 +48,28 @@ Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis
 `TIPO_DE_POSSE_INVALIDO`, `ATIVIDADES_VAZIAS`, `ATIVIDADE_INVALIDA`, `PARENTESCO_INVALIDO`,
 `IDADE_INVALIDA`, `DATA_INVALIDA`, `MAIS_DE_UM_RESPONSAVEL` e, do acompanhamento,
 `TRANSICAO_INVALIDA`, `MOTIVO_OBRIGATORIO`, `PENDENCIAS_ABERTAS`, `INSTITUICAO_OBRIGATORIA`,
-`AUTOR_OBRIGATORIO` e, de acesso, `CREDENCIAIS_INVALIDAS` (401), `SESSAO_INVALIDA` (401),
+`AUTOR_OBRIGATORIO`, da conversa, `MENSAGEM_VAZIA` e `MENSAGEM_LONGA_DEMAIS` e, de acesso, `CREDENCIAIS_INVALIDAS` (401), `SESSAO_INVALIDA` (401),
 `ACESSO_NEGADO` (403), `INTERMEDIARIO_INVALIDO` (422) e, das checagens, `CPF_NAO_INFORMADO` (422), `CONSENTIMENTO_AUSENTE` (403, só na checagem automática, sem rota ainda) e `BASE_DE_EMBARGOS_INDISPONIVEL` (503).
 
 ### Acompanhamento do cadastro
 
-`FichaResumo` traz `etapa`, `instituicaoId` e `intermediarioId`; `FichaDetalhe` traz `eventos`, a linha do
-tempo (`ficha-criada`, `etapa-alterada`, `ficha-atribuida`), do mais antigo ao mais novo.
-O `autor` de cada evento é o usuário da sessão (até a v0.3.0 ele vinha no corpo).
+`FichaResumo` traz `etapa`, `instituicaoId`, `intermediarioId` e `aguardandoResposta`; `FichaDetalhe` traz
+`eventos`, a linha do tempo, do mais antigo ao mais novo. O `autor` de cada evento é o usuário da sessão
+(até a v0.3.0 ele vinha no corpo), `sistema` (bot e automações) ou `agricultor` (mensagem recebida).
+
+### Linha do tempo (v1.1.0, #21)
+
+Tipos de evento: `ficha-criada`, `etapa-alterada`, `ficha-atribuida` e, desde a v1.1.0,
+`mensagem-recebida` (`formato`: `texto` ou `transcricao`, esta é rascunho), `mensagem-enviada`
+(`automatica`: `true` para o bot e avisos), `documento-alterado` (`documento`, `de`, `para`) e
+`dado-alterado` (`campo`, `acao`: `registrado` ou `confirmado`; **nunca traz o valor**, porque pode ser CPF).
+
+- `mensagem-recebida.encaminhada = true` (pedido de ajuda) fica em destaque, na fila e na ficha
+  (`aguardandoResposta`), **até uma pessoa responder**. Resposta automática do bot não conta.
+- `POST /fichas/{id}/mensagens` (`{ "texto": "..." }`, 1 a 4096 caracteres) envia pela porta
+  `Mensageiro` (mesmo número do WhatsApp) e só então registra o evento; se o envio falhar, nada é registrado.
+  Respeita a visibilidade por instituição (ficha de outra instituição responde 404).
+- A fila mostra primeiro as fichas com `aguardandoResposta`, depois as com documento irregular.
 
 ### Dados cadastrais (`FichaDetalhe.dadosCadastrais`)
 

@@ -32,6 +32,7 @@ export class AtualizarDocumento {
       entrada.situacao,
       this.relogio.agora(),
       entrada.observacao,
+      entrada.ator.usuarioId,
     );
     await this.acesso.salvar(ficha);
 
@@ -39,7 +40,10 @@ export class AtualizarDocumento {
     const mudou =
       passoAntes?.tipo !== passoDepois?.tipo || passoAntes?.situacao !== passoDepois?.situacao;
     if (mudou) {
-      await this.mensageiro.enviarTexto(ficha.telefone.valor, textoDoProximoPasso(ficha));
+      const aviso = textoDoProximoPasso(ficha);
+      await this.mensageiro.enviarTexto(ficha.telefone.valor, aviso);
+      ficha.registrarMensagemAutomatica(aviso, this.relogio.agora());
+      await this.acesso.salvar(ficha);
     }
     return ficha;
   }

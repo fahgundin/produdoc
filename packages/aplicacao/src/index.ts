@@ -33,6 +33,10 @@ export {
   type EntradaAtualizarDocumento,
 } from './casos-de-uso/atualizar-documento';
 export {
+  ResponderAoAgricultor,
+  type EntradaResponderAoAgricultor,
+} from './casos-de-uso/responder-ao-agricultor';
+export {
   AtenderMensagemWhatsApp,
   type MensagemRecebida,
   type ResultadoDoAtendimento,

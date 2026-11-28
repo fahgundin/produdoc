@@ -34,6 +34,29 @@ describe('ListarFichas', () => {
     expect(fila.map((f) => f.id)).toEqual(['c', 'b', 'a']);
   });
 
+  it('mensagem encaminhada sem resposta vai para o topo da fila, até alguém responder', async () => {
+    const { repositorio } = cenario();
+    const daCoop = (id: string, telefone: string) => {
+      const f = novaFicha({ id, telefone });
+      f.atribuir({ instituicaoId: 'coop-1' }, 'sistema', INSTANTE);
+      return f;
+    };
+    const comProblema = daCoop('c', '65999990001');
+    comProblema.atualizarDocumento('car', 'irregular', INSTANTE, 'CAR suspenso');
+    const pediuAjuda = daCoop('p', '65999990002');
+    pediuAjuda.registrarMensagemRecebida(
+      { texto: 'socorro', formato: 'texto', encaminhada: true },
+      INSTANTE,
+    );
+    for (const f of [comProblema, pediuAjuda]) await repositorio.salvar(f);
+    const listar = new ListarFichas(repositorio);
+    expect((await listar.executar(coop)).map((f) => f.id)).toEqual(['p', 'c']);
+
+    pediuAjuda.responderAoAgricultor('Já vou ver', coop.usuarioId, INSTANTE);
+    await repositorio.salvar(pediuAjuda);
+    expect((await listar.executar(coop)).map((f) => f.id)).toEqual(['c', 'p']);
+  });
+
   it('não mostra fichas de outra instituição nem as que ainda não viraram lead', async () => {
     const { repositorio } = cenario();
     const daCoop = novaFicha({ id: 'coop', telefone: '65999990001' });

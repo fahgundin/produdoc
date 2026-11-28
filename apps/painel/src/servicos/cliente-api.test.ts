@@ -76,4 +76,43 @@ describe('cliente da API', () => {
     criarClienteHttp({ armazenamento: guarda }).sair();
     expect(guarda.m.size).toBe(0);
   });
+
+  it('responderAoAgricultor faz POST em /fichas/:id/mensagens e valida a ficha devolvida', async () => {
+    const ficha = {
+      id: 'f 1',
+      nomeResponsavel: 'Ana Teste',
+      municipio: 'Poconé',
+      uf: 'MT',
+      origem: 'whatsapp',
+      progresso: 0,
+      proximoPasso: null,
+      etapa: 'novo-lead',
+      aguardandoResposta: false,
+      instituicaoId: null,
+      intermediarioId: null,
+      atualizadaEm: '2026-11-28T12:00:00.000Z',
+      telefone: '5565999990001',
+      cpfMascarado: null,
+      documentos: [],
+      dadosCadastrais: {},
+      eventos: [
+        {
+          tipo: 'mensagem-enviada',
+          em: '2026-11-28T12:00:00.000Z',
+          autor: 'tecnico',
+          texto: 'Oi',
+          automatica: false,
+        },
+      ],
+      criadaEm: '2026-11-28T12:00:00.000Z',
+    };
+    const buscar = vi.fn().mockResolvedValue(resposta(201, ficha));
+    const api = criarClienteHttp({ buscar });
+    expect((await api.responderAoAgricultor('f 1', 'Oi')).eventos).toHaveLength(1);
+    expect(buscar).toHaveBeenCalledWith('/api/fichas/f%201/mensagens', {
+      method: 'POST',
+      body: JSON.stringify({ texto: 'Oi' }),
+      headers: { 'content-type': 'application/json' },
+    });
+  });
 });

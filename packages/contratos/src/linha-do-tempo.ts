@@ -1,0 +1,71 @@
+import { EtapaSchema } from './acompanhamento';
+import { NomeDoCampoSchema } from './dados-cadastrais';
+import { SituacaoDeDocumentoSchema, TipoDeDocumentoSchema } from './tipos-de-documento';
+import { z } from './zod';
+
+/**
+ * Linha do tempo da ficha: tudo o que aconteceu com a família, do mais antigo ao mais novo.
+ * O `autor` é o id do intermediário, `sistema` (automações e bot) ou `agricultor` (mensagem recebida).
+ */
+const base = { em: z.iso.datetime(), autor: z.string() };
+
+export const EventoDaFichaSchema = z
+  .discriminatedUnion('tipo', [
+    z.object({ tipo: z.literal('ficha-criada'), ...base, origem: z.enum(['whatsapp', 'painel']) }),
+    z.object({
+      tipo: z.literal('etapa-alterada'),
+      ...base,
+      de: EtapaSchema,
+      para: EtapaSchema,
+      observacao: z.string().optional(),
+    }),
+    z.object({
+      tipo: z.literal('ficha-atribuida'),
+      ...base,
+      instituicaoId: z.string(),
+      intermediarioId: z.string().optional(),
+      observacao: z.string().optional(),
+    }),
+    z.object({
+      tipo: z.literal('mensagem-recebida'),
+      ...base,
+      formato: z.enum(['texto', 'transcricao']).openapi({
+        description: 'Transcrição de áudio é rascunho: pode ter erros e nunca vira dado sozinha.',
+      }),
+      texto: z.string(),
+      encaminhada: z.boolean().openapi({
+        description: 'Passada para uma pessoa; fica em destaque até alguém responder.',
+      }),
+    }),
+    z.object({
+      tipo: z.literal('mensagem-enviada'),
+      ...base,
+      texto: z.string(),
+      automatica: z.boolean().openapi({
+        description: 'Resposta do bot ou aviso automático. Só a resposta de uma pessoa é `false`.',
+      }),
+    }),
+    z.object({
+      tipo: z.literal('documento-alterado'),
+      ...base,
+      documento: TipoDeDocumentoSchema,
+      de: SituacaoDeDocumentoSchema,
+      para: SituacaoDeDocumentoSchema,
+      observacao: z.string().optional(),
+    }),
+    z.object({
+      tipo: z.literal('dado-alterado'),
+      ...base,
+      campo: NomeDoCampoSchema,
+      acao: z.enum(['registrado', 'confirmado']),
+    }),
+  ])
+  .openapi('EventoDaFicha');
+
+/** O autor é o usuário da sessão. A mensagem sai pelo mesmo número do WhatsApp da plataforma. */
+export const EnviarMensagemEntradaSchema = z
+  .object({ texto: z.string().min(1).max(4096) })
+  .openapi('EnviarMensagemEntrada');
+
+export type EventoDaFichaDto = z.infer<typeof EventoDaFichaSchema>;
+export type EnviarMensagemEntradaDto = z.infer<typeof EnviarMensagemEntradaSchema>;

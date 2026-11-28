@@ -42,6 +42,8 @@ export interface ClienteApi {
     situacao: SituacaoDeDocumentoDto,
     observacao?: string,
   ): Promise<FichaDetalheDto>;
+  /** Responde ao agricultor pelo mesmo número do WhatsApp; devolve a ficha com a linha do tempo atualizada. */
+  responderAoAgricultor(id: string, texto: string): Promise<FichaDetalheDto>;
 }
 
 type Armazenamento = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -106,6 +108,13 @@ export function criarClienteHttp(
         await pedir(`/fichas/${encodeURIComponent(id)}/documentos/${tipo}`, {
           method: 'PUT',
           body: JSON.stringify({ situacao, ...(observacao ? { observacao } : {}) }),
+        }),
+      ),
+    responderAoAgricultor: async (id, texto) =>
+      FichaDetalheSchema.parse(
+        await pedir(`/fichas/${encodeURIComponent(id)}/mensagens`, {
+          method: 'POST',
+          body: JSON.stringify({ texto }),
         }),
       ),
   };

@@ -29,6 +29,18 @@ describe('RegistrarDadoCadastral', () => {
     });
   });
 
+  it('registra na linha do tempo quem informou e quem conferiu, sem o valor', async () => {
+    const { repositorio, registrar, confirmar } = await montar();
+    await registrar.executar({ ator, fichaId: 'f1', campo: 'areaHectares', valor: 7.5 });
+    await confirmar.executar({ ator, fichaId: 'f1', campo: 'comunidade' });
+    const eventos = (await repositorio.buscarPorId('f1'))?.eventos.slice(-2);
+    expect(eventos).toMatchObject([
+      { tipo: 'dado-alterado', autor: 'tec-coop', campo: 'areaHectares', acao: 'registrado' },
+      { tipo: 'dado-alterado', autor: 'tec-coop', campo: 'comunidade', acao: 'confirmado' },
+    ]);
+    expect(JSON.stringify(eventos)).not.toContain('7.5');
+  });
+
   it('recusa valor que não é do tipo do campo', async () => {
     const { registrar } = await montar();
     await expect(

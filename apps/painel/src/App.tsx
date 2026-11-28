@@ -85,10 +85,24 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
       {aberta ? (
         <FichaDaFamilia
           ficha={aberta}
+          usuarioId={usuario.id}
           aoVoltar={() => {
             setAberta(null);
             void recarregar();
           }}
+          aoResponder={(texto) =>
+            api.responderAoAgricultor(aberta.id, texto).then(
+              (ficha) => {
+                setAberta(ficha);
+                setErro(null);
+                return true;
+              },
+              (e: unknown) => {
+                tratar(e);
+                return false;
+              },
+            )
+          }
           aoAtualizar={(tipo, situacao, obs) =>
             api.atualizarDocumento(aberta.id, tipo, situacao, obs).then(setAberta).catch(tratar)
           }

@@ -20,6 +20,7 @@ describe('contratos', () => {
       '/fichas/{id}/dados/{campo}/confirmacao',
       '/fichas/{id}/documentos/{tipo}',
       '/fichas/{id}/etapa',
+      '/fichas/{id}/mensagens',
       '/sessoes',
       '/sessoes/atual',
       '/webhooks/whatsapp',

@@ -10,6 +10,7 @@ import {
 } from './fichas';
 import { ChecagemDeEmbargoSchema } from './checagens';
 import { AtribuirFichaEntradaSchema, MudarEtapaEntradaSchema } from './acompanhamento';
+import { EnviarMensagemEntradaSchema } from './linha-do-tempo';
 import { NomeDoCampoSchema, RegistrarDadoEntradaSchema } from './dados-cadastrais';
 import { AcessosDaFichaSchema, EntrarEntradaSchema, SessaoSchema, UsuarioSchema } from './sessao';
 import {
@@ -225,6 +226,26 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       404: erro('Não encontrada'),
       422: erro('CPF_NAO_INFORMADO: a ficha não tem CPF'),
       503: erro('BASE_DE_EMBARGOS_INDISPONIVEL: a base do Ibama ainda não foi carregada'),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/mensagens',
+    tags: ['Painel'],
+    summary:
+      'Intermediário responde ao agricultor pelo mesmo número do WhatsApp; entra na linha do tempo',
+    request: {
+      params: IdDaFicha,
+      body: { content: { 'application/json': { schema: EnviarMensagemEntradaSchema } } },
+    },
+    responses: {
+      201: {
+        description: 'Mensagem enviada; ficha com a linha do tempo atualizada',
+        content: { 'application/json': { schema: FichaDetalheSchema } },
+      },
+      404: erro('Não encontrada'),
+      422: erro('MENSAGEM_VAZIA, MENSAGEM_LONGA_DEMAIS ou entrada inválida'),
     },
   });
 

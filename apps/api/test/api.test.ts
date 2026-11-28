@@ -600,3 +600,146 @@ describe('POST /fichas/:id/checagens/embargo', () => {
     expect(await new SemConsentimentoRegistrado().registrado()).toBe(false);
   });
 });
+
+const webhookDe = (telefone: string, mensagem: Record<string, unknown>) => ({
+  object: 'whatsapp_business_account',
+  entry: [
+    {
+      changes: [
+        {
+          value: {
+            messages: [{ from: telefone, id: 'w1', timestamp: '1', ...mensagem }],
+          },
+        },
+      ],
+    },
+  ],
+});
+
+describe('linha do tempo da ficha (#21)', () => {
+  it('traz mensagens recebidas (texto e transcrição) e enviadas, mudanças de documento e de campo, com autor e data', async () => {
+    const { app, pedir } = await montar();
+    const receber = (mensagem: Record<string, unknown>) =>
+      app.inject({
+        method: 'POST',
+        url: '/webhooks/whatsapp',
+        payload: webhookDe('5565999990001', mensagem),
+      });
+    await receber({ type: 'text', text: { body: 'Bom dia' } });
+    await receber({ type: 'audio', audio: { id: 'midia-1' } });
+    await pedir({
+      method: 'PUT',
+      url: '/fichas/demo-1/documentos/car',
+      payload: { situacao: 'irregular', observacao: 'CAR suspenso' },
+    });
+    await pedir({
+      method: 'PUT',
+      url: '/fichas/demo-1/dados/areaHectares',
+      payload: { valor: 20 },
+    });
+    await pedir({ method: 'POST', url: '/fichas/demo-1/mensagens', payload: { texto: 'Oi!' } });
+
+    const r = await pedir({ url: '/fichas/demo-1' });
+    expect(r.statusCode).toBe(200);
+    const eventos = FichaDetalheSchema.parse(r.json()).eventos;
+    const resumo = eventos.map((e) => [
+      e.tipo,
+      e.autor,
+      'formato' in e ? e.formato : undefined,
+      'automatica' in e ? e.automatica : undefined,
+    ]);
+    expect(resumo.slice(-8)).toEqual([
+      ['mensagem-recebida', 'agricultor', 'texto', undefined],
+      ['mensagem-enviada', 'sistema', undefined, true],
+      ['mensagem-recebida', 'agricultor', 'transcricao', undefined],
+      ['mensagem-enviada', 'sistema', undefined, true],
+      ['documento-alterado', 'tecnico-exemplo', undefined, undefined],
+      ['mensagem-enviada', 'sistema', undefined, true],
+      ['dado-alterado', 'tecnico-exemplo', undefined, undefined],
+      ['mensagem-enviada', 'tecnico-exemplo', undefined, false],
+    ]);
+    expect(eventos.every((e) => !Number.isNaN(Date.parse(e.em)))).toBe(true);
+    expect(eventos).toContainEqual(
+      expect.objectContaining({ tipo: 'mensagem-recebida', texto: 'Bom dia' }) as never,
+    );
+  });
+
+  it('mensagem encaminhada fica em destaque na fila e na ficha até uma pessoa responder', async () => {
+    const { app, pedir } = await montar();
+    const antes = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+    expect(antes.aguardandoResposta).toBe(false);
+
+    await app.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      payload: webhookDe('5565999990001', { type: 'text', text: { body: 'socorro' } }),
+    });
+    const fila = ListaDeFichasSchema.parse((await pedir({ url: '/fichas' })).json());
+    expect(fila.itens.filter((f) => f.aguardandoResposta).map((f) => f.id)).toEqual([
+      'demo-3',
+      'demo-1',
+    ]);
+    expect(fila.itens[0]?.aguardandoResposta).toBe(true);
+    expect(fila.itens[1]?.aguardandoResposta).toBe(true);
+
+    await pedir({ method: 'POST', url: '/fichas/demo-1/mensagens', payload: { texto: 'Já vou' } });
+    const depois = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+    expect(depois.aguardandoResposta).toBe(false);
+    const filaDepois = ListaDeFichasSchema.parse((await pedir({ url: '/fichas' })).json());
+    expect(filaDepois.itens.find((f) => f.id === 'demo-3')?.aguardandoResposta).toBe(true);
+    expect(filaDepois.itens.find((f) => f.id === 'demo-1')?.aguardandoResposta).toBe(false);
+  });
+
+  it('POST /fichas/:id/mensagens envia pelo mesmo número do WhatsApp e devolve a ficha (201)', async () => {
+    const { pedir, mensageiro } = await montar();
+    const r = await pedir({
+      method: 'POST',
+      url: '/fichas/demo-1/mensagens',
+      payload: { texto: 'Bom dia, Maria! Sou da cooperativa.' },
+    });
+    expect(r.statusCode).toBe(201);
+    const ficha = FichaDetalheSchema.parse(r.json());
+    expect(ficha.eventos.at(-1)).toMatchObject({
+      tipo: 'mensagem-enviada',
+      autor: 'tecnico-exemplo',
+      automatica: false,
+      texto: 'Bom dia, Maria! Sou da cooperativa.',
+    });
+    expect(mensageiro.enviadas).toEqual([
+      { telefone: '5565999990001', texto: 'Bom dia, Maria! Sou da cooperativa.' },
+    ]);
+  });
+
+  it('respeita a instituição: outra instituição recebe 404 e nada é enviado; sem sessão, 401', async () => {
+    const { app, pedir, mensageiro } = await montar();
+    const r = await pedir(
+      { method: 'POST', url: '/fichas/demo-1/mensagens', payload: { texto: 'Oi' } },
+      'empaer',
+    );
+    expect(r.statusCode).toBe(404);
+    expect(ErroSchema.parse(r.json()).codigo).toBe('FICHA_NAO_ENCONTRADA');
+    const semSessao = await app.inject({
+      method: 'POST',
+      url: '/fichas/demo-1/mensagens',
+      payload: { texto: 'Oi' },
+    });
+    expect(semSessao.statusCode).toBe(401);
+    expect(mensageiro.enviadas).toEqual([]);
+  });
+
+  it('mensagem vazia ou longa demais → 422 e nada é enviado', async () => {
+    const { pedir, mensageiro } = await montar();
+    for (const texto of ['', '   ', 'x'.repeat(4097)]) {
+      const r = await pedir({
+        method: 'POST',
+        url: '/fichas/demo-1/mensagens',
+        payload: { texto },
+      });
+      expect(r.statusCode).toBe(422);
+      expect(ErroSchema.parse(r.json()).codigo).toMatch(
+        /^(ENTRADA_INVALIDA|MENSAGEM_VAZIA|MENSAGEM_LONGA_DEMAIS)$/,
+      );
+    }
+    expect(mensageiro.enviadas).toEqual([]);
+  });
+});

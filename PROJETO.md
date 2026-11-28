@@ -52,7 +52,7 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
       [docs/integracoes/whatsapp.md](docs/integracoes/whatsapp.md)
 - [ ] Receber foto de documento e marcar como `enviado`
 - [ ] Transcrição de áudio (adaptador da porta `Transcritor`)
-- [ ] Fila de atendimento humano para mensagens encaminhadas
+- [x] Fila de atendimento humano para mensagens encaminhadas (destaque até uma pessoa responder, #21)
 
 ### Frente 2 — Painel do intermediário
 
@@ -60,6 +60,7 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
 - [x] Ficha completa com documentos por camada; mudar situação (irregular pede observação)
 - [x] Criar ficha sem WhatsApp (API)
 - [ ] Formulário de criação de ficha no painel
+- [x] Linha do tempo da ficha (mensagens, etapa, documento e campo) e resposta ao agricultor pelo painel
 - [x] Autenticação do intermediário e visibilidade por instituição (logins de demonstração no README)
 - [x] Persistência real (PostgreSQL), com memória como alternativa de desenvolvimento
 
