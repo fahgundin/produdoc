@@ -25,3 +25,16 @@ export function textoDoProximoPasso(ficha: FichaFamilia): string {
   }
   return `${primeiroNome}, o próximo passo é ${NOME_SIMPLES[passo.tipo]}. Pode mandar uma foto aqui mesmo.`;
 }
+
+/**
+ * Boas-vindas para a família cadastrada pelo intermediário (não foi ela que puxou a conversa).
+ * Texto curado: mudança exige revisão humana no PR (AGENTS.md, seção 1).
+ */
+export function textoDeBoasVindasDoPainel(ficha: FichaFamilia): string {
+  const primeiroNome = ficha.nomeResponsavel.split(' ')[0];
+  return (
+    `Olá, ${primeiroNome}! Um técnico cadastrou você para ajudar a juntar os documentos do crédito, ` +
+    'um passo de cada vez, por aqui. Se não quiser receber mensagens, é só avisar o técnico. ' +
+    textoDoProximoPasso(ficha)
+  );
+}
