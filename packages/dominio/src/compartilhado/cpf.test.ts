@@ -39,3 +39,28 @@ describe('Cpf', () => {
     });
   });
 });
+
+describe('Cpf.procurarEmTexto', () => {
+  it.each([
+    '529.982.247-25',
+    'meu cpf é 529 982 247 25, viu',
+    '5 2 9, 9 8 2, 2 4 7, 2 5.',
+    'cinco dois nove nove oito dois dois quatro sete dois cinco',
+    'É cinco, dois, nove, nove, oito, dois, dois, quatro, sete, traço dois, cinco.',
+    'meu telefone é 65 99999 0000 e o cpf 52998224725',
+  ])('acha o CPF em "%s"', (texto) => {
+    expect(Cpf.procurarEmTexto(texto)).toEqual({ cpf: Cpf.criar('52998224725') });
+  });
+
+  it.each([
+    '529.982.247-26',
+    'meu cpf é 529 982 247',
+    'um dois três quatro cinco seis sete oito nove',
+  ])('marca como tentativa inválida: "%s"', (texto) => {
+    expect(Cpf.procurarEmTexto(texto)).toEqual({ invalido: true });
+  });
+
+  it.each(['tenho 20 hectares', 'tenho um filho e duas vacas', 'oi'])('ignora "%s"', (texto) => {
+    expect(Cpf.procurarEmTexto(texto)).toBeUndefined();
+  });
+});

@@ -1,5 +1,25 @@
 import { ErroDeDominio } from './erro-de-dominio';
 
+/** Como os algarismos são ditos num áudio ("meia" é seis). */
+const DIGITOS_FALADOS: Record<string, string> = {
+  zero: '0',
+  um: '1',
+  uma: '1',
+  dois: '2',
+  duas: '2',
+  três: '3',
+  tres: '3',
+  quatro: '4',
+  cinco: '5',
+  seis: '6',
+  meia: '6',
+  sete: '7',
+  oito: '8',
+  nove: '9',
+};
+/** Ditas no meio do número, não o interrompem. */
+const SEPARADORES_FALADOS = new Set(['ponto', 'traço', 'traco', 'tracinho', 'hífen', 'hifen']);
+
 /** CPF válido (dígitos verificadores conferidos), guardado só com números. */
 export class Cpf {
   private constructor(readonly valor: string) {}
@@ -10,6 +30,26 @@ export class Cpf {
       throw new ErroDeDominio('CPF_INVALIDO', 'CPF inválido');
     }
     return new Cpf(digitos);
+  }
+
+  /**
+   * Procura um CPF no que a pessoa escreveu ou falou, em algarismos ou um número por vez em palavras.
+   * `invalido`: há uma sequência com cara de CPF (9 a 13 algarismos) que não confere.
+   * Número dito por extenso ("quinhentos e vinte e nove") não é reconhecido.
+   */
+  static procurarEmTexto(texto: string): { cpf: Cpf } | { invalido: true } | undefined {
+    const sequencias = [''];
+    for (const parte of texto
+      .normalize('NFC')
+      .toLowerCase()
+      .match(/\d+|\p{L}+/gu) ?? []) {
+      const digitos = /^\d+$/.test(parte) ? parte : DIGITOS_FALADOS[parte];
+      if (digitos) sequencias[sequencias.length - 1] += digitos;
+      else if (!SEPARADORES_FALADOS.has(parte)) sequencias.push('');
+    }
+    const valida = sequencias.find((s) => Cpf.valido(s));
+    if (valida) return { cpf: new Cpf(valida) };
+    return sequencias.some((s) => s.length >= 9 && s.length <= 13) ? { invalido: true } : undefined;
   }
 
   /** Formato para exibição: 000.000.000-00 */

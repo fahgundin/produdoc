@@ -1,4 +1,10 @@
-import { ErroDeDominio, FichaFamilia, Telefone, type TipoDeDocumento } from '@produdoc/dominio';
+import {
+  Cpf,
+  ErroDeDominio,
+  FichaFamilia,
+  Telefone,
+  type TipoDeDocumento,
+} from '@produdoc/dominio';
 import { SEM_LEITOR, type LeitorDeDocumento } from '../portas/leitor-de-documento';
 import { SEM_DOWNLOAD, type ArmazemDeMidia } from '../portas/armazem-de-midia';
 import type { DescarteDeAudio } from '../portas/descarte-de-audio';
@@ -12,6 +18,8 @@ import type { RegistrarRelatoDoAgricultor } from './registrar-relato-do-agricult
 import {
   ARQUIVO_GRANDE_DEMAIS,
   ARQUIVO_NAO_RECEBIDO,
+  CPF_ANOTADO,
+  CPF_NAO_CONFERE,
   FORMATO_NAO_ACEITO,
   NOME_SIMPLES,
   PERGUNTA_QUAL_DOCUMENTO,
@@ -73,6 +81,17 @@ const PEDIU_AJUDA_SEM_ACEITE = '[pediu ajuda antes do consentimento]';
 const NOME_PROVISORIO = 'Agricultor(a)';
 
 /**
+ * Só lê um número como CPF se ele ainda falta e é o próximo passo, ou se a pessoa disse "CPF":
+ * outros números longos (telefone, por exemplo) não são tomados por CPF.
+ */
+function cpfNaMensagem(ficha: FichaFamilia, texto: string) {
+  const { situacao } = ficha.documentos.find((d) => d.tipo === 'cpf')!;
+  if (situacao !== 'pendente' && situacao !== 'irregular') return undefined;
+  if (ficha.proximoPasso()?.tipo !== 'cpf' && !/\bcpf\b/i.test(texto)) return undefined;
+  return Cpf.procurarEmTexto(texto);
+}
+
+/**
  * Sem aceite, só se ouve quem recebeu a pergunta e ainda não respondeu, e só áudio curto.
  * Quem já disse NÃO precisa escrever para mudar de ideia.
  */
@@ -95,6 +114,8 @@ const AUDIO_NAO_ENTENDIDO = '[áudio não entendido]';
  * - "Apagar meus dados": revoga o aceite e registra o pedido para o intermediário.
  * - Áudio que não deu para transcrever: pede para repetir ou escrever.
  * - Pedido de ajuda: encaminha para uma pessoa (o bot resolve o simples e passa o resto adiante).
+ * - CPF escrito ou falado, quando é o que se pede (ou a pessoa diz "CPF"): entra na ficha para
+ *   conferência; o número não fica na conversa nem na transcrição e não vai ao extrator.
  * - Demais casos: o que o agricultor contou vira rascunho nos dados cadastrais (RegistrarRelato...) e
  *   a resposta é o próximo passo, um por vez. A devolutiva do que foi entendido é de outra issue.
  */
@@ -195,6 +216,11 @@ export class AtenderMensagemWhatsApp {
     const encaminhada = !naoEntendido && PEDIDOS_DE_AJUDA.test(texto);
     const idExterno = mensagem.id ? { idExterno: mensagem.id } : {};
 
+    const achado = naoEntendido || encaminhada ? undefined : cpfNaMensagem(existente, texto);
+    if (achado) {
+      return this.receberCpf(existente, achado, { formato, ...idExterno }, responder);
+    }
+
     existente.registrarMensagemRecebida({ texto, formato, encaminhada, ...idExterno }, agora());
     await this.repositorio.salvar(existente);
     if (naoEntendido) {
@@ -212,6 +238,36 @@ export class AtenderMensagemWhatsApp {
     return encaminhada
       ? { acao: 'encaminhado-para-humano', fichaId: existente.id, texto }
       : { acao: 'proximo-passo-enviado', fichaId: existente.id };
+  }
+
+  /** Na linha do tempo fica só o CPF mascarado; a fala e a transcrição não são guardadas. */
+  private async receberCpf(
+    ficha: FichaFamilia,
+    achado: NonNullable<ReturnType<typeof Cpf.procurarEmTexto>>,
+    mensagem: { formato: 'texto' | 'transcricao'; idExterno?: string },
+    responder: Responder,
+  ): Promise<ResultadoDoAtendimento> {
+    const cpf = 'cpf' in achado ? achado.cpf : undefined;
+    const anotado = !!cpf && ficha.informarCpf(cpf, this.relogio.agora());
+    const encaminhada = !!cpf && !anotado;
+    const marca = cpf ? `[CPF informado: ${cpf.mascarado()}]` : '[número de CPF não reconhecido]';
+    ficha.registrarMensagemRecebida(
+      { ...mensagem, texto: marca, encaminhada },
+      this.relogio.agora(),
+    );
+    await this.repositorio.salvar(ficha);
+    // A marca começa com "[": nada vai ao extrator, mas a validação do cadastro roda.
+    if (anotado) await this.registrarRelato(ficha.id, marca, 'texto');
+    const atual = (await this.repositorio.buscarPorId(ficha.id)) ?? ficha;
+    const resposta = encaminhada
+      ? CHAMAR_PESSOA
+      : anotado
+        ? `${CPF_ANOTADO} ${textoDoProximoPasso(atual)}`
+        : CPF_NAO_CONFERE;
+    const falha = await responder(atual, resposta);
+    if (falha) return { acao: 'recebida-sem-resposta', fichaId: ficha.id, motivo: falha };
+    if (encaminhada) return { acao: 'encaminhado-para-humano', fichaId: ficha.id, texto: marca };
+    return { acao: anotado ? 'documento-recebido' : 'proximo-passo-enviado', fichaId: ficha.id };
   }
 
   private async atenderSemConsentimento(

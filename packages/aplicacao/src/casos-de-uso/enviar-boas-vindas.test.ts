@@ -47,8 +47,7 @@ describe('EnviarBoasVindas', () => {
     expect(mensageiro.enviadas).toHaveLength(1);
     expect(mensageiro.enviadas[0]?.telefone).toBe('5565999990002');
     const texto = mensageiro.enviadas[0]?.texto ?? '';
-    expect(texto).toContain('João, o próximo passo');
-    expect(texto.match(/João/g)).toHaveLength(1);
+    expect(texto).toContain('Ótimo, o próximo passo');
     expect(texto).not.toMatch(/técnico cadastrou/);
     const salva = await repositorio.buscarPorId('f1');
     // O texto que saiu entra na linha do tempo como mensagem automática (#21).

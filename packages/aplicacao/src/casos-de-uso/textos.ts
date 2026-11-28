@@ -40,6 +40,11 @@ export const ARQUIVO_GRANDE_DEMAIS =
 export const FORMATO_NAO_ACEITO = 'Só consigo receber foto ou PDF. Pode mandar de novo?';
 export const ARQUIVO_NAO_RECEBIDO = 'Não consegui receber o arquivo. Pode mandar de novo?';
 
+/** O CPF vem como número; foto só é pedida dos documentos (#73). */
+const COMO_MANDAR_O_CPF = 'Pode mandar escrito ou falado num áudio, um número de cada vez.';
+export const CPF_ANOTADO = 'Anotei o seu CPF. Um técnico vai conferir.';
+export const CPF_NAO_CONFERE = `Não consegui confirmar esse CPF. São 11 números. ${COMO_MANDAR_O_CPF}`;
+
 export const PEDIDO_PARA_REPETIR =
   'Não consegui entender o seu áudio. Pode mandar outro, falando com clareza, ' +
   'num lugar com menos barulho? Se preferir, mande uma mensagem de texto.';
@@ -53,6 +58,9 @@ export function textoDoProximoPasso(ficha: FichaFamilia): string {
   if (passo.situacao === 'irregular') {
     return `${primeiroNome}, tem um problema com ${NOME_SIMPLES[passo.tipo]}: ${passo.observacao ?? ''}. Responda "ajuda" que um técnico fala com você.`;
   }
+  if (passo.tipo === 'cpf') {
+    return `Ótimo, o próximo passo é o número do seu CPF. ${COMO_MANDAR_O_CPF}`;
+  }
   const convite = passo.tipo === 'consulta-embargo' ? '' : ' Pode mandar uma foto aqui mesmo.';
   return `${primeiroNome}, o próximo passo é ${NOME_SIMPLES[passo.tipo]}.${convite}`;
 }
@@ -60,7 +68,7 @@ export function textoDoProximoPasso(ficha: FichaFamilia): string {
 /**
  * Boas-vindas para a família que o intermediário cadastrou no painel (não foi ela que puxou a conversa).
  * O texto é neutro sobre quem atendeu (pode ser técnico, banco, cooperativa ou ONG) e só promete o que
- * existe: pedir para parar de receber é falar com quem atendeu. O próximo passo já começa com o nome.
+ * existe: pedir para parar de receber é falar com quem atendeu. O próximo passo vem logo em seguida.
  *
  * Fonte: implicação 1, "o consultor é a porta de entrada, e o WhatsApp vem depois" —
  * https://github.com/fahgundin/desafio3-hackathon-impacthub/blob/main/pesquisa/analises/analise-ideia-central-projeto.md
