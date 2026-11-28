@@ -27,6 +27,8 @@ export function podeVerFicha(ator: Ator, ficha: FichaFamilia): boolean {
 /**
  * Abre uma ficha para um ator: confere a visibilidade e registra o acesso na trilha.
  * Ficha invisível responde como inexistente, para não revelar que ela existe.
+ * `guarda` (opcional) roda depois da visibilidade e ANTES de registrar na trilha: se lançar, nada é
+ * registrado (ex.: política que recusa a ação sem que ela tenha acontecido).
  */
 export class AcessoAFichas {
   constructor(
@@ -35,11 +37,17 @@ export class AcessoAFichas {
     private readonly relogio: Relogio,
   ) {}
 
-  async abrir(ator: Ator, fichaId: string, acao: AcaoAuditada): Promise<FichaFamilia> {
+  async abrir(
+    ator: Ator,
+    fichaId: string,
+    acao: AcaoAuditada,
+    guarda?: (ficha: FichaFamilia) => void,
+  ): Promise<FichaFamilia> {
     const ficha = await this.repositorio.buscarPorId(fichaId);
     if (!ficha || !podeVerFicha(ator, ficha)) {
       throw new ErroDeAplicacao('FICHA_NAO_ENCONTRADA', 'Ficha não encontrada');
     }
+    guarda?.(ficha);
     await this.trilha.registrar({
       fichaId,
       usuarioId: ator.usuarioId,

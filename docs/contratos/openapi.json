@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "2.3.0",
+    "version": "2.4.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -2570,7 +2570,7 @@
             }
           },
           "503": {
-            "description": "BASE_DE_EMBARGOS_INDISPONIVEL (não carregada ou corrompida) ou BASE_DE_EMBARGOS_DESATUALIZADA (mais velha que EMBARGOS_IDADE_MAXIMA_DIAS)",
+            "description": "BASE_DE_EMBARGOS_INDISPONIVEL (não carregada, corrompida, ilegível ou com data inválida ou futura) ou BASE_DE_EMBARGOS_DESATUALIZADA (mais velha que EMBARGOS_IDADE_MAXIMA_DIAS)",
             "content": {
               "application/json": {
                 "schema": {

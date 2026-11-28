@@ -29,7 +29,7 @@ import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '2.3.0';
+export const VERSAO_DO_CONTRATO = '2.4.0';
 
 const erro = (description: string) => ({
   description,
@@ -278,7 +278,7 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       ),
       422: erro('CPF_NAO_INFORMADO: a ficha não tem CPF'),
       503: erro(
-        'BASE_DE_EMBARGOS_INDISPONIVEL (não carregada ou corrompida) ou BASE_DE_EMBARGOS_DESATUALIZADA (mais velha que EMBARGOS_IDADE_MAXIMA_DIAS)',
+        'BASE_DE_EMBARGOS_INDISPONIVEL (não carregada, corrompida, ilegível ou com data inválida ou futura) ou BASE_DE_EMBARGOS_DESATUALIZADA (mais velha que EMBARGOS_IDADE_MAXIMA_DIAS)',
       ),
     },
   });
