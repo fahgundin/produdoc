@@ -199,13 +199,17 @@ export const caminhoDaBaseDeEmbargos = () =>
 const segredoDaSessao = () => process.env.SESSAO_SEGREDO ?? randomBytes(48).toString('base64url');
 
 /**
- * Extrator padrão: por regras (determinístico). Com ANTHROPIC_API_KEY, tenta o Claude e, se ele
- * falhar ou estourar o teto de custo, cai nas regras (docs/adr/0008).
+ * Extrator padrão: por regras (determinístico). O Claude só liga com ANTHROPIC_API_KEY **e**
+ * EXTRACAO_COM_CLAUDE=sim: a fala do agricultor vai a um terceiro, e o consentimento registrado (#9)
+ * ainda não existe. Ligado, cai nas regras se falhar ou estourar o teto de custo (docs/adr/0008).
  */
+const extracaoComClaudeLigada = () =>
+  Boolean(process.env.ANTHROPIC_API_KEY) && process.env.EXTRACAO_COM_CLAUDE === 'sim';
+
 function extratorPadrao(relogio: Relogio, aoFalhar: (erro: unknown) => void): ExtratorDeDados {
   const regras = new ExtratorPorRegras();
   const chave = process.env.ANTHROPIC_API_KEY;
-  if (!chave) return regras;
+  if (!chave || !extracaoComClaudeLigada()) return regras;
   const limiteDiario = Number(process.env.ANTHROPIC_LIMITE_DIARIO);
   const claude = new ExtratorComClaude(
     criarClienteAnthropic(chave),
@@ -364,13 +368,13 @@ function prepararDebug(d: Dependencias) {
       },
       {
         porta: 'extrator de dados do relato',
-        adaptador: process.env.ANTHROPIC_API_KEY
+        adaptador: extracaoComClaudeLigada()
           ? 'Claude (modelo de linguagem), com regras como reserva'
           : 'regras em português (determinístico)',
         tipo: 'real',
-        observacao: process.env.ANTHROPIC_API_KEY
-          ? 'Só a fala e os nomes dos campos vão ao provedor; sem CPF nem telefone (ADR 0008)'
-          : 'Sem ANTHROPIC_API_KEY: só regras, sem rede (ADR 0008)',
+        observacao: extracaoComClaudeLigada()
+          ? 'A fala (com números longos omitidos, mas com nomes) vai ao provedor; só com dados fictícios até a #9 (ADR 0008)'
+          : 'Claude desligado (precisa de ANTHROPIC_API_KEY e EXTRACAO_COM_CLAUDE=sim): só regras, sem rede (ADR 0008)',
       },
       {
         porta: 'consulta de embargos (Ibama)',
