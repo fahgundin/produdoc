@@ -7,7 +7,7 @@ o agricultor é atendido pelo **WhatsApp** (texto e áudio, um passo por vez) e 
 - Pesquisa que fundamenta o projeto: [desafio3-hackathon-impacthub](https://github.com/fahgundin/desafio3-hackathon-impacthub)
 - Escopo do produto e do MVP: [PROJETO.md](PROJETO.md)
 - **Regras de colaboração (humanos e agentes de IA): [AGENTS.md](AGENTS.md)**
-- Arquitetura: [docs/arquitetura](docs/arquitetura/README.md) · Contratos: [docs/contratos](docs/contratos/README.md) · Decisões: [docs/adr](docs/adr/) e [DECISOES.md](DECISOES.md)
+- Arquitetura: [docs/arquitetura](docs/arquitetura/README.md) · Contratos: [docs/contratos](docs/contratos/README.md) · Persistência: [docs/persistencia.md](docs/persistencia.md) · Decisões: [docs/adr](docs/adr/) e [DECISOES.md](DECISOES.md)
 
 ## Começando
 
@@ -21,6 +21,9 @@ cp .env.exemplo .env
 pnpm dev          # API em http://localhost:3333 · painel em http://localhost:5173
 pnpm verificar    # tudo o que o CI roda
 ```
+
+Sem `DATABASE_URL`, os dados ficam em memória; para guardar no PostgreSQL, veja
+[docs/persistencia.md](docs/persistencia.md).
 
 A API sobe com três famílias **fictícias** de MT e com os logins de demonstração abaixo. As mensagens que
 iriam para o WhatsApp aparecem no log.
