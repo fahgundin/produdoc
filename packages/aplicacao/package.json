@@ -1,0 +1,17 @@
+{
+  "name": "@produdoc/aplicacao",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Casos de uso e portas (interfaces) da arquitetura hexagonal. Depende só do domínio.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testes": "./src/testes/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@produdoc/dominio": "workspace:*"
+  }
+}
