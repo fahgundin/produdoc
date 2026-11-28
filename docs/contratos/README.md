@@ -27,7 +27,7 @@ válida: **401 `SESSAO_INVALIDA`**. Públicas: `POST /sessoes`, `/webhooks/whats
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v1.0.0)
+### Rotas (v1.1.0)
 
 | Método | Rota                             | Quem usa       | Descrição                                                          |
 | ------ | -------------------------------- | -------------- | ------------------------------------------------------------------ |
