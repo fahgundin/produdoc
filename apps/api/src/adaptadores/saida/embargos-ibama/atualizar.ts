@@ -2,7 +2,9 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import type { ReadableStream as FluxoWeb } from 'node:stream/web';
-import { gravarBase } from './base';
+import { dataDaBaseValida, dataNoFuturo, gravarBase } from './base';
+
+export { dataDaBaseValida };
 import { registrosCsv } from './csv';
 import { dataLegivel, indexarTermos } from './indexar';
 
@@ -18,16 +20,11 @@ export interface OpcoesDeAtualizacao {
   destino: string;
   /** `AAAA-MM-DD`. Padrão: `ULTIMA_ATUALIZACAO_RELATORIO` do CSV; sem ela, `Last-Modified` ou a modificação do arquivo. */
   dataDaBase?: string;
+  /** Relógio injetável (testes). Padrão: agora. A data da base não pode estar no futuro. */
+  agora?: () => Date;
 }
 
 const dia = (data: Date) => data.toISOString().slice(0, 10);
-
-/** `AAAA-MM-DD` de um calendário real (recusa `27/11/2026` e `2026-02-31`). */
-export function dataDaBaseValida(texto: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false;
-  const data = new Date(`${texto}T00:00:00Z`);
-  return !Number.isNaN(data.getTime()) && dia(data) === texto;
-}
 
 /**
  * Carga da base: lê o CSV do Ibama (baixado em fluxo, sem guardar o bruto em disco, ou de um arquivo
@@ -42,6 +39,13 @@ export async function atualizarBaseDeEmbargos(
     throw new Error(`Data da base inválida: "${dataDaBase}" (use AAAA-MM-DD)`);
   }
   const explicita = dataDaBase;
+  const agora = opcoes.agora?.() ?? new Date();
+  const recusarFutura = (data: string) => {
+    if (dataNoFuturo(data, agora)) {
+      throw new Error(`Data da base futura: "${data}" (hoje é ${dia(agora)}). Base recusada.`);
+    }
+  };
+  if (explicita) recusarFutura(explicita);
 
   if ('arquivo' in opcoes.origem) {
     dataDaBase ??= dia((await stat(opcoes.origem.arquivo)).mtime);
@@ -63,17 +67,21 @@ export async function atualizarBaseDeEmbargos(
   // A fonte melhor é o próprio CSV (`ULTIMA_ATUALIZACAO_RELATORIO`); a explícita vence, o resto é reserva.
   let doRelatorio: string | undefined;
   const registros = (async function* () {
+    let primeiro = true;
     for await (const r of registrosCsv(fonte)) {
-      if (doRelatorio === undefined && r.ULTIMA_ATUALIZACAO_RELATORIO) {
+      // De propósito só o primeiro registro: a data limite da indexação é uma só, a mesma da base gravada.
+      if (primeiro && r.ULTIMA_ATUALIZACAO_RELATORIO) {
         const d = dataLegivel(r.ULTIMA_ATUALIZACAO_RELATORIO);
         if (d && dataDaBaseValida(d)) doRelatorio = d;
       }
+      primeiro = false;
       yield r;
     }
   })();
   const reserva = dataDaBase;
   const termos = await indexarTermos(registros, () => explicita ?? doRelatorio ?? reserva);
   dataDaBase = explicita ?? doRelatorio ?? reserva;
+  recusarFutura(dataDaBase);
   if (termos.length === 0) {
     throw new Error('A base do Ibama veio sem nenhum termo ativo: arquivo recusado');
   }
