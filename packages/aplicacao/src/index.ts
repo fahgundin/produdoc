@@ -16,6 +16,7 @@ export type { Transcritor } from './portas/transcritor';
 export type {
   ConsultaDeEmbargos,
   ConsentimentoDeConsulta,
+  PoliticaDeChecagemDeEmbargo,
   ResultadoDaConsultaDeEmbargos,
   TermoDeEmbargo,
 } from './portas/consulta-de-embargos';
