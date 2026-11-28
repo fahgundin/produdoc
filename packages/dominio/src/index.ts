@@ -48,3 +48,11 @@ export {
   type Atribuicao,
   type EventoDaFicha,
 } from './ficha/acompanhamento';
+export { Email } from './acesso/email';
+export {
+  Usuario,
+  PAPEIS,
+  type Papel,
+  type DadosNovoUsuario,
+  type FotoDoUsuario,
+} from './acesso/usuario';
