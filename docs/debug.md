@@ -95,14 +95,8 @@ Reiniciar a API volta as fichas `demo-*` ao estado inicial e limpa conversas e e
 - **Execução ✔ com etapas ✔:** o fluxo inteiro funcionou.
 - **Execução ✖ com `mensageiro.enviarTexto` ✖:** a ficha foi gravada, mas a resposta não saiu. Com a
   falha simulada, isso é esperado. O webhook real continua respondendo 200 e segue com as próximas
-  <<<<<<< HEAD
-  mensagens, para a Meta não reenviar o lote inteiro (risco registrado em `DECISOES.md`: uma queda do
-  banco perde a mensagem; o log avisa quantas falharam no lote).
-  \=======
-  mensagens, para a Evolution não reenviar a mensagem.
-
-> > > > > > > 3590061 (feat(api)!: webhook e envio pela Evolution API no lugar da Cloud API)
-
+  mensagens, para a Evolution não reenviar (risco registrado em `DECISOES.md`: uma queda do banco
+  perde a mensagem; o log avisa cada mensagem perdida).
 - **Execução ✖ com `transcritor.transcrever` ✖:** o áudio não foi entendido, e o produtor **não recebe
   resposta** hoje. Mensagens de texto continuam funcionando. O que dizer ao produtor nesse caso é
   decisão de produto (#10).
