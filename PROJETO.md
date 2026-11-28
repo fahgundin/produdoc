@@ -92,7 +92,7 @@ a base legal da LGPD (ver "Perguntas em aberto").
 - [x] Dados cadastrais extraídos do que o agricultor conta (rascunho; confiança baixa marcada para revisão; texto hoje, áudio quando houver transcrição)
 - [ ] Transcrição de áudio (adaptador da porta `Transcritor`)
 - [ ] Coleta por áudio guiada, uma pergunta por vez, com extração dos dados cadastrais (#11, #12)
-- [ ] Devolutiva ao agricultor dos dados extraídos, para confirmar ou corrigir (#13)
+- [x] Devolutiva ao agricultor dos dados extraídos, para confirmar ou corrigir, e resumo em "minha ficha" (texto; áudio pendente) (#13)
 - [x] Fila de atendimento humano para mensagens encaminhadas (destaque até uma pessoa responder, #21)
 
 ### Frente 2 — Painel do intermediário

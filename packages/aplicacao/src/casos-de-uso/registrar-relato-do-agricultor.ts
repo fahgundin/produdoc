@@ -41,7 +41,7 @@ const vazio = (): ResultadoDoRelato => ({
 const semConteudo = (texto: string) => texto.trim().length < 3 || texto.trim().startsWith('[');
 
 /**
- * O agricultor contou algo (texto ou áudio): extrai os dados cadastrais ainda vazios e os guarda como
+ * O agricultor contou algo (texto ou áudio): extrai os dados cadastrais ainda vazios (ou contestados, #13) e os guarda como
  * rascunho, com a origem do relato. Nunca sobrescreve dado conferido (o domínio recusa e aqui só se
  * descarta a sugestão). Falha do extrator não derruba o atendimento: o relato só deixa de ser lido.
  * A extração é uma chamada de rede: depois dela a ficha é relida, para não apagar o que o painel ou o
@@ -70,7 +70,7 @@ export class RegistrarRelatoDoAgricultor {
     const ficha = await this.repositorio.buscarPorId(entrada.fichaId);
     if (!ficha) return vazio();
 
-    const vazios = NOMES_DOS_CAMPOS.filter((n) => !ficha.dados.campo(n));
+    const vazios = NOMES_DOS_CAMPOS.filter((n) => ficha.dados.emAberto(n));
     if (vazios.length === 0) return vazio();
 
     let extraido;
@@ -83,7 +83,7 @@ export class RegistrarRelatoDoAgricultor {
     // A extração pode demorar (provedor externo): a ficha é lida de novo para gravar sobre a versão
     // mais nova, sem desfazer uma conferência feita no painel nesse intervalo.
     const atual = (await this.repositorio.buscarPorId(entrada.fichaId)) ?? ficha;
-    const vaziosAgora = new Set(NOMES_DOS_CAMPOS.filter((n) => !atual.dados.campo(n)));
+    const vaziosAgora = new Set(NOMES_DOS_CAMPOS.filter((n) => atual.dados.emAberto(n)));
     const naoSabe = new Set(extraido.naoSabe);
 
     const agora = this.relogio.agora();

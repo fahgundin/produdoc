@@ -103,6 +103,8 @@ interface Registro<V> {
    * antigos, que valem como `false`. Sai quando o intermediário confirma ou corrige o campo.
    */
   readonly precisaRevisao?: boolean;
+  /** O agricultor disse que está errado (#13): o campo volta a ser ouvido. */
+  readonly contestado?: boolean;
 }
 
 /** Opções ao registrar um dado do agricultor. */
@@ -235,6 +237,24 @@ export class DadosCadastrais {
     return NOMES_DOS_CAMPOS.filter((n) => this.campos[n]);
   }
 
+  /** Ainda falta ouvir: nunca foi dito, ou o agricultor disse que o que há está errado. */
+  emAberto(nome: NomeDoCampo): boolean {
+    const atual = this.campos[nome];
+    return !atual || atual.contestado === true;
+  }
+
+  /** O agricultor disse que está errado. O que o intermediário conferiu não é reaberto por isso. */
+  contestar(nome: NomeDoCampo): void {
+    const atual = this.campos[nome];
+    if (!atual || atual.confirmacao === 'confirmado-pelo-intermediario') return;
+    this.campos[nome] = {
+      ...atual,
+      confirmacao: 'rascunho',
+      precisaRevisao: true,
+      contestado: true,
+    };
+  }
+
   registrar<C extends NomeDoCampo>(
     nome: C,
     entrada: EntradaDoCampo[C],
@@ -255,7 +275,7 @@ export class DadosCadastrais {
     const igual =
       atual !== undefined &&
       JSON.stringify(paraEntrada(nome, atual.valor)) === JSON.stringify(paraEntrada(nome, valor));
-    if (igual && !doIntermediario) return;
+    if (igual && !doIntermediario && !atual.contestado) return;
 
     const { historico = [], ...anterior } = atual ?? {};
     this.campos[nome] = {
@@ -281,8 +301,10 @@ export class DadosCadastrais {
     const nova: Confirmacao =
       por === 'intermediario' ? 'confirmado-pelo-intermediario' : 'confirmado-pelo-agricultor';
     if (NIVEL[nova] <= NIVEL[atual.confirmacao]) return;
+    const { contestado, ...resto } = atual;
+    void contestado;
     this.campos[nome] = {
-      ...atual,
+      ...resto,
       confirmacao: nova,
       confirmadoEm: agora,
       ...(por === 'intermediario' ? { precisaRevisao: false } : {}),

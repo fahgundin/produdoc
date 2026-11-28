@@ -71,6 +71,8 @@ export interface FotoDaFicha {
   consentimentoPedidoEm?: Date;
   consentimento?: Consentimento;
   arquivoSemTipo?: string;
+  /** Campos devolvidos ao agricultor que esperam o SIM ou NÃO dele (#13). */
+  devolutivaPendente?: NomeDoCampo[];
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
   criadaEm: Date;
@@ -102,6 +104,7 @@ export class FichaFamilia {
     private _consentimento?: Consentimento,
     private _arquivoSemTipo?: string,
     private _validacao: RelatorioDeValidacao | undefined = undefined,
+    private _devolutivaPendente: NomeDoCampo[] = [],
   ) {}
 
   static criar(dados: DadosNovaFicha): FichaFamilia {
@@ -165,6 +168,7 @@ export class FichaFamilia {
       foto.validacao
         ? { ...foto.validacao, itens: foto.validacao.itens.map((i) => ({ ...i })) }
         : undefined,
+      [...(foto.devolutivaPendente ?? [])],
     );
   }
 
@@ -460,6 +464,34 @@ export class FichaFamilia {
     this._atualizadaEm = agora;
   }
 
+  get devolutivaPendente(): NomeDoCampo[] {
+    return [...this._devolutivaPendente];
+  }
+
+  pedirConfirmacaoDosDados(campos: readonly NomeDoCampo[], agora: Date): void {
+    this._devolutivaPendente = [...campos];
+    this._atualizadaEm = agora;
+  }
+
+  /**
+   * SIM confirma os campos devolvidos como `confirmado-pelo-agricultor`; NÃO os reabre. Campo que o
+   * intermediário conferiu nesse intervalo não muda.
+   */
+  responderDevolutiva(certo: boolean, agora: Date): void {
+    for (const campo of this._devolutivaPendente) {
+      if (this.dados.campo(campo)?.confirmacao !== 'rascunho') continue;
+      if (certo) this.confirmarDado(campo, 'agricultor', agora);
+      else this.dados.contestar(campo);
+    }
+    this.encerrarDevolutiva(agora);
+  }
+
+  /** A conversa seguiu sem resposta: os campos continuam rascunho. */
+  encerrarDevolutiva(agora: Date): void {
+    this._devolutivaPendente = [];
+    this._atualizadaEm = agora;
+  }
+
   /**
    * Guarda na linha do tempo uma mensagem que o agricultor mandou.
    * `encaminhada`: foi passada para uma pessoa e fica em destaque até alguém responder.
@@ -579,6 +611,7 @@ export class FichaFamilia {
         : {}),
       ...(this._consentimento ? { consentimento: { ...this._consentimento } } : {}),
       ...(this._arquivoSemTipo ? { arquivoSemTipo: this._arquivoSemTipo } : {}),
+      ...(this._devolutivaPendente.length ? { devolutivaPendente: this.devolutivaPendente } : {}),
       ...(this._validacao
         ? {
             validacao: {
