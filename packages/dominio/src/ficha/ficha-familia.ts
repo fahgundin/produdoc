@@ -73,6 +73,8 @@ export interface FotoDaFicha {
   arquivosSemTipo?: string[];
   /** A própria família disse o nome (ficha do WhatsApp). */
   nomeInformado?: boolean;
+  /** A família respondeu SIM ao nome e CPF. */
+  identificacaoConfirmada?: boolean;
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
   criadaEm: Date;
@@ -107,6 +109,7 @@ export class FichaFamilia {
     private _arquivosSemTipo: string[] = [],
     private _validacao: RelatorioDeValidacao | undefined = undefined,
     private _nomeInformado = false,
+    private _identificacaoConfirmada = false,
   ) {}
 
   static criar(dados: DadosNovaFicha): FichaFamilia {
@@ -177,6 +180,7 @@ export class FichaFamilia {
         ? { ...foto.validacao, itens: foto.validacao.itens.map((i) => ({ ...i })) }
         : undefined,
       foto.nomeInformado ?? false,
+      foto.identificacaoConfirmada ?? false,
     );
   }
 
@@ -256,6 +260,28 @@ export class FichaFamilia {
     }
     this._nomeResponsavel = nome.trim();
     this._nomeInformado = true;
+    this._atualizadaEm = agora;
+  }
+
+  /** Nome e CPF ditos pela família, ainda sem o SIM dela. */
+  get precisaConfirmarIdentificacao(): boolean {
+    return (
+      this._nomeInformado &&
+      !this._identificacaoConfirmada &&
+      !!this._cpf &&
+      this._documentos.get('cpf')!.situacao === 'enviado'
+    );
+  }
+
+  /** NÃO descarta o nome e o CPF informados, para a família dizer de novo. */
+  responderIdentificacao(correta: boolean, agora: Date): void {
+    if (correta) {
+      this._identificacaoConfirmada = true;
+    } else {
+      this._nomeInformado = false;
+      this._cpf = undefined;
+      this.atualizarDocumento('cpf', 'pendente', agora, undefined, AUTOR_AGRICULTOR);
+    }
     this._atualizadaEm = agora;
   }
 
@@ -633,6 +659,7 @@ export class FichaFamilia {
           }
         : {}),
       ...(this._nomeInformado ? { nomeInformado: true } : {}),
+      ...(this._identificacaoConfirmada ? { identificacaoConfirmada: true } : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,
     };

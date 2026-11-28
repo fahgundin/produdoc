@@ -23,7 +23,8 @@ import {
   CPF_ANOTADO,
   CPF_NAO_CONFERE,
   FORMATO_NAO_ACEITO,
-  NOME_ANOTADO,
+  PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO,
+  saudacaoPeloNome,
   NOME_SIMPLES,
   PERGUNTA_QUAL_DOCUMENTO,
   TIPOS_POR_NUMERO,
@@ -229,6 +230,24 @@ export class AtenderMensagemWhatsApp {
       return this.receberCpf(existente, achado, { formato, ...idExterno }, responder);
     }
 
+    if (!naoEntendido && existente.precisaConfirmarIdentificacao) {
+      const correta = ACEITE.test(texto);
+      if (correta || RECUSA.test(texto)) {
+        existente.registrarMensagemRecebida({ texto, formato, encaminhada, ...idExterno }, agora());
+        existente.responderIdentificacao(correta, agora());
+        await this.repositorio.salvar(existente);
+        await this.guardar(existente.id, mensagem, transcricao);
+        const proximo = textoDoProximoPasso(existente);
+        const falha = await responder(
+          existente,
+          correta ? proximo : `${PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO} ${proximo}`,
+        );
+        return falha
+          ? { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha }
+          : { acao: 'proximo-passo-enviado', fichaId: existente.id };
+      }
+    }
+
     const nome =
       !naoEntendido && !encaminhada && existente.precisaInformarNome
         ? nomeCompletoNoTexto(texto)
@@ -238,7 +257,10 @@ export class AtenderMensagemWhatsApp {
     await this.repositorio.salvar(existente);
     if (nome) {
       await this.guardar(existente.id, mensagem, transcricao);
-      const falha = await responder(existente, `${NOME_ANOTADO} ${textoDoProximoPasso(existente)}`);
+      const falha = await responder(
+        existente,
+        `${saudacaoPeloNome(nome)} ${textoDoProximoPasso(existente)}`,
+      );
       return falha
         ? { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha }
         : { acao: 'proximo-passo-enviado', fichaId: existente.id };

@@ -52,7 +52,8 @@ export const CONVITE_AO_OUTRO_LADO = 'Se faltou algum lado, pode mandar também.
 
 /** Fonte: fluxo da #89 (identificar a família antes dos documentos). */
 export const PEDIDO_DO_NOME = 'Qual é o seu nome completo? Pode escrever ou falar num áudio.';
-export const NOME_ANOTADO = 'Anotei o seu nome.';
+export const saudacaoPeloNome = (nome: string) => `Ótimo, olá ${nome.split(' ')[0]}.`;
+export const PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO = 'Tudo bem, vamos corrigir.';
 
 export const PEDIDO_PARA_REPETIR =
   'Não consegui entender o seu áudio. Pode mandar outro, falando com clareza, ' +
@@ -62,6 +63,12 @@ export function textoDoProximoPasso(ficha: FichaFamilia): string {
   const passo = ficha.proximoPasso();
   const primeiroNome = ficha.nomeResponsavel.split(' ')[0];
   if (ficha.precisaInformarNome) return PEDIDO_DO_NOME;
+  if (ficha.precisaConfirmarIdentificacao) {
+    return (
+      `Confira: nome ${ficha.nomeResponsavel}, CPF ${ficha.cpf!.mascarado()}. ` +
+      'Está certo? Responda SIM ou NÃO.'
+    );
+  }
   if (!passo) {
     // Fonte (#53): PROJETO.md, "um passo por vez" e situações do documento (enviado não é conferido).
     return ficha.situacaoDoChecklist() === 'aguardando-conferencia'

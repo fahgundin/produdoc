@@ -658,7 +658,7 @@ describe('AtenderMensagemWhatsApp: CPF por texto ou áudio (#73)', () => {
     expect((await ficha()).cpf?.valor).toBe(CPF);
     expect(await documentoCpf()).toMatchObject({ situacao: 'enviado' });
     expect(mensageiro.enviadas.at(-1)?.texto).toMatch(
-      /Anotei o seu CPF.*RG ou a CNH.*frente e do verso.*documento aberto/,
+      /Anotei o seu CPF.*nome Zé Exemplo, CPF \*\*\*\.982\.247-\*\*.*SIM ou NÃO/,
     );
     const guardado = JSON.stringify([
       (await ficha()).eventos,
@@ -719,7 +719,7 @@ describe('AtenderMensagemWhatsApp: nome completo (#89)', () => {
     await caso.executar(mensagem);
     expect((await ficha()).nomeResponsavel).toBe(nome);
     expect((await ficha()).precisaInformarNome).toBe(false);
-    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/Anotei o seu nome.*CPF/);
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/^Ótimo, olá (José|Maria)\. .*CPF/);
   });
 
   it.each([
@@ -734,5 +734,48 @@ describe('AtenderMensagemWhatsApp: nome completo (#89)', () => {
     await caso.executar(texto(fala));
     expect((await ficha()).precisaInformarNome).toBe(true);
     expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/nome completo/);
+  });
+});
+
+describe('AtenderMensagemWhatsApp: confirmação de nome e CPF (#89)', () => {
+  const preparar = async () => {
+    const m = await comAceite();
+    await m.caso.executar(texto('José da Silva'));
+    await m.caso.executar(texto('529.982.247-25'));
+    const ficha = async () => (await m.repositorio.buscarPorId('ficha-1'))!;
+    const ultima = () => m.mensageiro.enviadas.at(-1)?.texto;
+    return { ...m, ficha, ultima };
+  };
+
+  it('depois do nome e do CPF pergunta se está certo, com o CPF mascarado', async () => {
+    const { ultima } = await preparar();
+    expect(ultima()).toMatch(/nome José da Silva, CPF \*\*\*\.982\.247-\*\*\. Está certo/);
+    expect(ultima()).not.toMatch(/529/);
+  });
+
+  it('SIM segue para o RG ou a CNH', async () => {
+    const { caso, ficha, ultima } = await preparar();
+    await caso.executar(texto('Sim.'));
+    expect((await ficha()).precisaConfirmarIdentificacao).toBe(false);
+    expect(ultima()).toMatch(/RG ou a CNH/);
+  });
+
+  it('NÃO apaga o que a família informou e pergunta o nome de novo', async () => {
+    const { caso, ficha, ultima } = await preparar();
+    await caso.executar(texto('não'));
+    expect((await ficha()).cpf).toBeUndefined();
+    expect((await ficha()).precisaInformarNome).toBe(true);
+    expect((await ficha()).documentos.find((d) => d.tipo === 'cpf')?.situacao).toBe('pendente');
+    expect(ultima()).toMatch(/vamos corrigir.*nome completo/);
+    await caso.executar(texto('José de Souza'));
+    await caso.executar(texto('111.444.777-35'));
+    expect(ultima()).toMatch(/José de Souza, CPF \*\*\*\.444\.777-\*\*/);
+  });
+
+  it('outra resposta repete a pergunta', async () => {
+    const { caso, ficha, ultima } = await preparar();
+    await caso.executar(texto('talvez'));
+    expect((await ficha()).precisaConfirmarIdentificacao).toBe(true);
+    expect(ultima()).toMatch(/Está certo/);
   });
 });
