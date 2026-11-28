@@ -22,6 +22,7 @@ import {
   type OrigemDoDado,
   type QuemConfirma,
 } from './dados-cadastrais';
+import type { RelatorioDeValidacao } from './validacao';
 import {
   TIPOS_DE_DOCUMENTO,
   type Documento,
@@ -59,6 +60,8 @@ export interface FotoDaFicha {
   instituicaoId?: string;
   intermediarioId?: string;
   eventos: EventoDaFicha[];
+  /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
+  validacao?: RelatorioDeValidacao;
   criadaEm: Date;
   atualizadaEm: Date;
 }
@@ -84,6 +87,7 @@ export class FichaFamilia {
     private _etapa: Etapa,
     private _atribuicao: Atribuicao | undefined,
     private readonly _eventos: EventoDaFicha[],
+    private _validacao: RelatorioDeValidacao | undefined = undefined,
   ) {}
 
   static criar(dados: DadosNovaFicha): FichaFamilia {
@@ -141,6 +145,9 @@ export class FichaFamilia {
           }
         : undefined,
       [...(foto.eventos ?? [])],
+      foto.validacao
+        ? { ...foto.validacao, itens: foto.validacao.itens.map((i) => ({ ...i })) }
+        : undefined,
     );
   }
 
@@ -170,6 +177,11 @@ export class FichaFamilia {
 
   get eventos(): readonly EventoDaFicha[] {
     return this._eventos;
+  }
+
+  /** Relatório do validador anexado à ficha, se já foi validada. */
+  get validacao(): RelatorioDeValidacao | undefined {
+    return this._validacao;
   }
 
   get documentos(): Documento[] {
@@ -243,6 +255,21 @@ export class FichaFamilia {
       ...(obs ? { observacao: obs } : {}),
     });
     this._etapa = para;
+    this._atualizadaEm = agora;
+  }
+
+  /**
+   * Anexa o relatório do validador. Só durante `em-validacao`: o laudo vale para a coleta que acabou
+   * de ser fechada, e o intermediário o recebe junto com o lead. Não muda nenhum dado da ficha.
+   */
+  registrarValidacao(relatorio: RelatorioDeValidacao, agora: Date): void {
+    if (this._etapa !== 'em-validacao') {
+      throw new ErroDeDominio(
+        'VALIDACAO_FORA_DA_ETAPA',
+        'O relatório de validação só é anexado enquanto a ficha está em validação',
+      );
+    }
+    this._validacao = { ...relatorio, itens: relatorio.itens.map((i) => ({ ...i })) };
     this._atualizadaEm = agora;
   }
 
@@ -449,6 +476,14 @@ export class FichaFamilia {
       etapa: this._etapa,
       ...(this._atribuicao ?? {}),
       eventos: [...this._eventos],
+      ...(this._validacao
+        ? {
+            validacao: {
+              ...this._validacao,
+              itens: this._validacao.itens.map((i) => ({ ...i })),
+            },
+          }
+        : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,
     };
