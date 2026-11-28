@@ -26,8 +26,15 @@ describe.skipIf(!url)('PostgreSQL', () => {
   });
 
   contratoDaPersistencia('PostgreSQL', async () => {
-    await conexao.pool.query('truncate fichas, usuarios, acessos_a_fichas restart identity');
-    return { fichas: conexao.repositorio, usuarios: conexao.usuarios, trilha: conexao.trilha };
+    await conexao.pool.query(
+      'truncate fichas, usuarios, acessos_a_fichas, requisitos, modelos_de_checklist restart identity',
+    );
+    return {
+      fichas: conexao.repositorio,
+      catalogo: conexao.requisitos,
+      usuarios: conexao.usuarios,
+      trilha: conexao.trilha,
+    };
   });
 
   contratoDasCaixas('PostgreSQL', async () => {
@@ -41,6 +48,8 @@ describe.skipIf(!url)('PostgreSQL', () => {
     expect(rows.map((r: { versao: string }) => r.versao)).toEqual([
       '0001_inicial',
       '0002_caixas_do_whatsapp',
+
+      '0003_catalogo_de_requisitos',
     ]);
   });
 

@@ -1,4 +1,5 @@
 import {
+  ehTipoDeDocumento,
   ASSUNTOS_DO_ITEM,
   AUTOR_SISTEMA,
   Cpf,
@@ -88,7 +89,10 @@ export function entradaDoValidador(
       parentesco: m.parentesco,
       ...(m.idade !== undefined ? { idade: m.idade } : {}),
     })),
-    documentos: ficha.documentos.map((d) => ({ tipo: d.tipo, situacao: d.situacao })),
+    documentos: ficha.checklist.ativos.map((d) => ({
+      tipo: ehTipoDeDocumento(d.id) ? d.id : 'item-personalizado',
+      situacao: d.situacao,
+    })),
     falas: ficha.eventos
       .flatMap((e) => (e.tipo === 'mensagem-recebida' ? [limpar(e.texto)] : []))
       .slice(-MAX_FALAS),

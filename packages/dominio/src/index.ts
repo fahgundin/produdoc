@@ -1,15 +1,58 @@
 export { ErroDeDominio } from './compartilhado/erro-de-dominio';
 export { Cpf } from './compartilhado/cpf';
+export { nomeCompletoNoTexto } from './ficha/nome-falado';
 export { Telefone } from './compartilhado/telefone';
 export {
   TIPOS_DE_DOCUMENTO,
-  SITUACOES_DE_DOCUMENTO,
   CAMADA_DO_DOCUMENTO,
   ehTipoDeDocumento,
   type TipoDeDocumento,
-  type SituacaoDeDocumento,
   type Documento,
+  SITUACOES_DE_DOCUMENTO,
+  type SituacaoDeDocumento,
 } from './ficha/documento';
+export { CAMADAS, type Camada } from './checklist/validacoes';
+export {
+  criarRegra,
+  regraAplica,
+  regrasAplicam,
+  type PerfilDaFicha,
+  type RegraDeAplicabilidade,
+} from './checklist/regra-de-aplicabilidade';
+export {
+  Requisito,
+  SITUACOES_DO_REQUISITO,
+  type SituacaoDoRequisito,
+  type DadosDoRequisito,
+  type DadosNovoRequisito,
+  type FotoDoRequisito,
+  type RevisaoDoRequisito,
+} from './checklist/requisito';
+export {
+  ModeloDeChecklist,
+  escolherModelo,
+  type DadosDoModelo,
+  type DadosNovoModelo,
+  type FotoDoModelo,
+  type RevisaoDoModelo,
+} from './checklist/modelo-de-checklist';
+export {
+  ChecklistDaFicha,
+  type OrigemDoItem as OrigemDoItemDoChecklist,
+  type Dispensa,
+  type ItemDoChecklist,
+  type EntradaDeItemAvulso,
+  type AlteracaoDeItem,
+  type MudancaDeCampo,
+  type EventoDoChecklist,
+  type FotoDoChecklist,
+  type LeituraDoChecklist,
+} from './checklist/checklist-da-ficha';
+export {
+  catalogoInicialDeMT,
+  ID_DO_MODELO_INICIAL_DE_MT,
+  REVISOR_DO_SEED,
+} from './checklist/catalogo-inicial';
 export {
   FichaFamilia,
   type Consentimento,
@@ -17,6 +60,7 @@ export {
   type FotoDaFicha,
   type OrigemDaFicha,
   TAMANHO_MAXIMO_DA_MENSAGEM,
+  type SituacaoDoChecklist,
 } from './ficha/ficha-familia';
 export {
   DadosCadastrais,

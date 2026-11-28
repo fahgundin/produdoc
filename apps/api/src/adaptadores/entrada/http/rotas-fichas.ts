@@ -10,6 +10,7 @@ import type {
   ListarFichas,
   MudarEtapa,
   RegistrarDadoCadastral,
+  RevisarDadoCadastral,
   ResponderAoAgricultor,
 } from '@produdoc/aplicacao';
 import {
@@ -23,7 +24,6 @@ import {
   MudarEtapaEntradaSchema,
   NomeDoCampoSchema,
   registrarDadoEntradaDoCampo,
-  TipoDeDocumentoSchema,
   type AcessosDaFichaDto,
   type ChecagemDeEmbargoDto,
   type BoasVindasEnviadasDto,
@@ -32,6 +32,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { paraDetalhe, paraResumo } from './mapeadores';
+import { semVazios } from './sem-vazios';
 import { atorDe } from './sessao';
 
 export interface CasosDeUsoDoPainel {
@@ -41,6 +42,7 @@ export interface CasosDeUsoDoPainel {
   listarFichas: ListarFichas;
   atualizarDocumento: AtualizarDocumento;
   registrarDado: RegistrarDadoCadastral;
+  revisarDado: RevisarDadoCadastral;
   confirmarDado: ConfirmarDadoCadastral;
   mudarEtapa: MudarEtapa;
   atribuirFicha: AtribuirFicha;
@@ -48,12 +50,6 @@ export interface CasosDeUsoDoPainel {
   listarAcessos: ListarAcessosDaFicha;
   checarEmbargo: ChecarEmbargoDaFicha;
 }
-
-/** Remove chaves com `undefined` (exactOptionalPropertyTypes). */
-const semVazios = <T extends object>(o: T) =>
-  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as {
-    [K in keyof T]: Exclude<T[K], undefined>;
-  };
 
 const ParamsDoCampo = z.object({ id: z.string(), campo: NomeDoCampoSchema });
 
@@ -96,15 +92,13 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
     return paraDetalhe(await casos.consultarFicha.executar(atorDe(req), id));
   });
 
-  app.put('/fichas/:id/documentos/:tipo', async (req) => {
-    const { id, tipo } = z
-      .object({ id: z.string(), tipo: TipoDeDocumentoSchema })
-      .parse(req.params);
+  app.put('/fichas/:id/documentos/:itemId', async (req) => {
+    const { id, itemId } = z.object({ id: z.string(), itemId: z.string() }).parse(req.params);
     const { situacao, observacao } = AtualizarDocumentoEntradaSchema.parse(req.body);
     const { ficha, avisoNaoEnviado } = await casos.atualizarDocumento.executar({
       ator: atorDe(req),
       fichaId: id,
-      tipo,
+      itemId,
       situacao,
       ...(observacao ? { observacao } : {}),
     });
@@ -116,12 +110,13 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
   // Pelo painel, quem informa é o intermediário: o dado já nasce conferido por ele.
   app.put('/fichas/:id/dados/:campo', async (req) => {
     const { id, campo } = ParamsDoCampo.parse(req.params);
-    const { valor } = registrarDadoEntradaDoCampo(campo).parse(req.body);
+    const { valor, versaoDosMembros } = registrarDadoEntradaDoCampo(campo).parse(req.body);
     const ficha = await casos.registrarDado.executar({
       ator: atorDe(req),
       fichaId: id,
       campo,
       valor: valor as never,
+      ...(versaoDosMembros ? { versaoDosMembros } : {}),
     });
     return paraDetalhe(ficha);
   });
@@ -131,6 +126,20 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
     return paraDetalhe(
       await casos.confirmarDado.executar({ ator: atorDe(req), fichaId: id, campo }),
     );
+  });
+
+  app.post('/fichas/:id/dados/:campo/perguntar-novamente', async (req) => {
+    const { id, campo } = ParamsDoCampo.parse(req.params);
+    return paraDetalhe(await casos.revisarDado.marcar({ ator: atorDe(req), fichaId: id, campo }));
+  });
+
+  app.get('/fichas/:id/dados/:campo/audio', async (req, resposta) => {
+    const { id, campo } = ParamsDoCampo.parse(req.params);
+    const audio = await casos.revisarDado.ouvir({ ator: atorDe(req), fichaId: id, campo });
+    return resposta
+      .header('cache-control', 'private, no-store')
+      .type('audio/ogg')
+      .send(Buffer.from(audio));
   });
 
   app.put('/fichas/:id/etapa', async (req) => {

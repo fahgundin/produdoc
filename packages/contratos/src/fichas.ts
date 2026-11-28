@@ -1,4 +1,5 @@
 import { EtapaSchema } from './acompanhamento';
+import { ChecklistDaFichaSchema, ItemDoChecklistSchema } from './checklist';
 import { DadosCadastraisSchema } from './dados-cadastrais';
 import { EventoDaFichaSchema } from './linha-do-tempo';
 import { SituacaoDeDocumentoSchema, TipoDeDocumentoSchema } from './tipos-de-documento';
@@ -11,6 +12,7 @@ import { z } from './zod';
  * com PR que altere docs/contratos (ver docs/contratos/README.md). Um teste garante que estão em sincronia.
  */
 export { SituacaoDeDocumentoSchema, TipoDeDocumentoSchema };
+export type TipoDeDocumentoDto = z.infer<typeof TipoDeDocumentoSchema>;
 
 export const DocumentoSchema = z
   .object({
@@ -34,8 +36,10 @@ export const FichaResumoSchema = z
       .int()
       .min(0)
       .max(100)
-      .openapi({ description: '% de documentos conferidos' }),
-    proximoPasso: DocumentoSchema.nullable(),
+      .openapi({ description: '% dos itens do checklist (não dispensados) conferidos' }),
+    proximoPasso: ItemDoChecklistSchema.nullable().openapi({
+      description: 'Próximo item do checklist da ficha (irregular primeiro, depois pendente)',
+    }),
     etapa: EtapaSchema,
     aguardandoResposta: z.boolean().openapi({
       description:
@@ -54,7 +58,7 @@ export const FichaResumoSchema = z
 export const FichaDetalheSchema = FichaResumoSchema.extend({
   telefone: z.string().openapi({ example: '5565999990001' }),
   cpfMascarado: z.string().nullable().openapi({ example: '***.982.247-**' }),
-  documentos: z.array(DocumentoSchema),
+  checklist: ChecklistDaFichaSchema,
   dadosCadastrais: DadosCadastraisSchema,
   eventos: z
     .array(EventoDaFichaSchema)
@@ -128,9 +132,6 @@ export const ErroSchema = z
   })
   .openapi('Erro');
 
-export type TipoDeDocumentoDto = z.infer<typeof TipoDeDocumentoSchema>;
-export type SituacaoDeDocumentoDto = z.infer<typeof SituacaoDeDocumentoSchema>;
-export type DocumentoDto = z.infer<typeof DocumentoSchema>;
 export type FichaResumoDto = z.infer<typeof FichaResumoSchema>;
 export type FichaDetalheDto = z.infer<typeof FichaDetalheSchema>;
 export type FichaAposAtualizarDocumentoDto = z.infer<typeof FichaAposAtualizarDocumentoSchema>;

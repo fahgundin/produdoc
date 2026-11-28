@@ -11,6 +11,42 @@ export type {
 export { Entrar, IdentificarSessao } from './casos-de-uso/sessao';
 export { ListarAcessosDaFicha } from './casos-de-uso/acessos-da-ficha';
 export type { RepositorioDeFichas, FiltroDeFichas } from './portas/repositorio-de-fichas';
+export type {
+  RepositorioDeRequisitos,
+  FiltroDeRequisitos,
+  FiltroDeModelos,
+} from './portas/repositorio-de-requisitos';
+export { MontadorDeChecklist } from './montador-de-checklist';
+export { CarregarCatalogoInicial } from './casos-de-uso/carregar-catalogo-inicial';
+export {
+  CadastrarRequisito,
+  RevisarRequisito,
+  AlterarSituacaoDoRequisito,
+  ListarRequisitos,
+  ConsultarRequisito,
+  CadastrarModelo,
+  RevisarModelo,
+  AlterarSituacaoDoModelo,
+  ListarModelos,
+  ConsultarModelo,
+  type EntradaCadastrarRequisito,
+  type EntradaRevisarRequisito,
+  type EntradaAlterarSituacao,
+  type EntradaCadastrarModelo,
+  type EntradaRevisarModelo,
+} from './casos-de-uso/catalogo';
+export {
+  MontarChecklistDaFicha,
+  AcrescentarItemAoChecklist,
+  DispensarItemDoChecklist,
+  ReativarItemDoChecklist,
+  AlterarItemDoChecklist,
+  type EntradaMontarChecklist,
+  type EntradaAcrescentarItem,
+  type EntradaDispensarItem,
+  type EntradaItemDoChecklist,
+  type EntradaAlterarItem,
+} from './casos-de-uso/checklist-da-ficha';
 export type { Mensageiro } from './portas/mensageiro';
 export type { Transcritor, Transcricao } from './portas/transcritor';
 export {
@@ -80,7 +116,7 @@ export {
   type MensagemRecebida,
   type ResultadoDoAtendimento,
 } from './casos-de-uso/atender-mensagem-whatsapp';
-export { textoDoProximoPasso, NOME_SIMPLES } from './casos-de-uso/textos';
+export { textoDoProximoPasso, DIAS_DE_RETENCAO_DO_AUDIO } from './casos-de-uso/textos';
 export {
   RegistrarDadoCadastral,
   ConfirmarDadoCadastral,
@@ -108,3 +144,6 @@ export type {
   NovaResposta,
   RespostaDaCaixa,
 } from './portas/caixa-de-saida';
+
+export { RevisarDadoCadastral } from './casos-de-uso/revisar-dado-cadastral';
+export type { LeituraDeAudio } from './portas/leitura-de-audio';

@@ -9,9 +9,25 @@ import {
   FichaDetalheSchema,
   FiltroDeFichasSchema,
   ListaDeFichasSchema,
-  TipoDeDocumentoSchema,
 } from './fichas';
 import { ChecagemDeEmbargoSchema } from './checagens';
+import {
+  AcrescentarItemEntradaSchema,
+  AlterarItemEntradaSchema,
+  AlterarSituacaoEntradaSchema,
+  CriarModeloEntradaSchema,
+  CriarRequisitoEntradaSchema,
+  DispensarItemEntradaSchema,
+  FiltroDeModelosSchema,
+  FiltroDeRequisitosSchema,
+  ListaDeModelosSchema,
+  ListaDeRequisitosSchema,
+  ModeloDeChecklistSchema,
+  MontarChecklistEntradaSchema,
+  RequisitoSchema,
+  RevisarModeloEntradaSchema,
+  RevisarRequisitoEntradaSchema,
+} from './checklist';
 import { AtribuirFichaEntradaSchema, MudarEtapaEntradaSchema } from './acompanhamento';
 import { EnviarMensagemEntradaSchema } from './linha-do-tempo';
 import { NomeDoCampoSchema, RegistrarDadoEntradaSchema } from './dados-cadastrais';
@@ -30,7 +46,7 @@ import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '2.8.0';
+export const VERSAO_DO_CONTRATO = '3.2.0';
 
 const erro = (description: string) => ({
   description,
@@ -171,11 +187,12 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
 
   r.registerPath({
     method: 'put',
-    path: '/fichas/{id}/documentos/{tipo}',
+    path: '/fichas/{id}/documentos/{itemId}',
     tags: ['Painel'],
-    summary: 'Atualiza a situação de um documento; avisa o agricultor se o próximo passo mudar',
+    summary:
+      'Atualiza a situação de um item do checklist da ficha; avisa o agricultor se o próximo passo mudar',
     request: {
-      params: IdDaFicha.extend({ tipo: TipoDeDocumentoSchema }),
+      params: IdDaFicha.extend({ itemId: z.string() }),
       body: { content: { 'application/json': { schema: AtualizarDocumentoEntradaSchema } } },
     },
     responses: {
@@ -183,7 +200,7 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
         description: 'Ficha atualizada',
         content: { 'application/json': { schema: FichaAposAtualizarDocumentoSchema } },
       },
-      404: erro('Não encontrada'),
+      404: erro('Ficha ou item não encontrado'),
       422: erro('Dados inválidos'),
     },
   });
@@ -203,6 +220,7 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
         content: { 'application/json': { schema: FichaDetalheSchema } },
       },
       404: erro('Não encontrada'),
+      409: erro('DADO_DESATUALIZADO'),
       422: erro('Valor inválido para o campo'),
     },
   });
@@ -223,6 +241,35 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
     },
   });
 
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/dados/{campo}/perguntar-novamente',
+    tags: ['Painel'],
+    summary: 'Marca um campo para perguntar novamente ao agricultor',
+    request: { params: IdDaFicha.extend({ campo: NomeDoCampoSchema }) },
+    responses: {
+      200: {
+        description: 'Ficha atualizada',
+        content: { 'application/json': { schema: FichaDetalheSchema } },
+      },
+      404: erro('Não encontrada'),
+      422: erro('Campo vazio'),
+    },
+  });
+  r.registerPath({
+    method: 'get',
+    path: '/fichas/{id}/dados/{campo}/audio',
+    tags: ['Painel'],
+    summary: 'Reproduz o áudio associado ao campo com consentimento',
+    request: { params: IdDaFicha.extend({ campo: NomeDoCampoSchema }) },
+    responses: {
+      200: {
+        description: 'Áudio original',
+        content: { 'audio/ogg': { schema: z.string().openapi({ format: 'binary' }) } },
+      },
+      404: erro('Ficha ou áudio indisponível'),
+    },
+  });
   r.registerPath({
     method: 'put',
     path: '/fichas/{id}/etapa',
@@ -258,6 +305,220 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       },
       404: erro('Não encontrada'),
       422: erro('Entrada inválida'),
+    },
+  });
+
+  // ---- Catálogo de requisitos e modelos de checklist (global; só o administrador escreve) ----
+  const IdDoRequisito = z.object({ id: z.string() });
+  const respostaDoRequisito = (description: string) => ({
+    description,
+    content: { 'application/json': { schema: RequisitoSchema } },
+  });
+  const respostaDoModelo = (description: string) => ({
+    description,
+    content: { 'application/json': { schema: ModeloDeChecklistSchema } },
+  });
+  const corpo = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
+
+  r.registerPath({
+    method: 'get',
+    path: '/requisitos',
+    tags: ['Painel'],
+    summary: 'Catálogo de requisitos (documentos e normas exigidos)',
+    request: { query: FiltroDeRequisitosSchema },
+    responses: {
+      200: {
+        description: 'Lista',
+        content: { 'application/json': { schema: ListaDeRequisitosSchema } },
+      },
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/requisitos',
+    tags: ['Painel'],
+    summary: 'Cadastra um requisito (só administrador). Sem link de referência é recusado',
+    request: { body: corpo(CriarRequisitoEntradaSchema) },
+    responses: {
+      201: respostaDoRequisito('Criado'),
+      403: erro('ACESSO_NEGADO'),
+      422: erro(
+        'LINK_DE_REFERENCIA_OBRIGATORIO, LINK_DE_REFERENCIA_INVALIDO ou outra entrada inválida',
+      ),
+    },
+  });
+
+  r.registerPath({
+    method: 'get',
+    path: '/requisitos/{id}',
+    tags: ['Painel'],
+    summary: 'Um requisito do catálogo',
+    request: { params: IdDoRequisito },
+    responses: { 200: respostaDoRequisito('Requisito'), 404: erro('REQUISITO_NAO_ENCONTRADO') },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/requisitos/{id}',
+    tags: ['Painel'],
+    summary: 'Revisa um requisito (só administrador); registra a data e quem revisou',
+    request: { params: IdDoRequisito, body: corpo(RevisarRequisitoEntradaSchema) },
+    responses: {
+      200: respostaDoRequisito('Requisito revisado'),
+      403: erro('ACESSO_NEGADO'),
+      404: erro('REQUISITO_NAO_ENCONTRADO'),
+      422: erro('Entrada inválida'),
+    },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/requisitos/{id}/situacao',
+    tags: ['Painel'],
+    summary:
+      'Ativa ou inativa um requisito (só administrador). Inativo não entra em checklist novo',
+    request: { params: IdDoRequisito, body: corpo(AlterarSituacaoEntradaSchema) },
+    responses: {
+      200: respostaDoRequisito('Requisito'),
+      403: erro('ACESSO_NEGADO'),
+      404: erro('REQUISITO_NAO_ENCONTRADO'),
+    },
+  });
+
+  r.registerPath({
+    method: 'get',
+    path: '/modelos-de-checklist',
+    tags: ['Painel'],
+    summary: 'Modelos de checklist (ex.: Pronaf custeio — MT)',
+    request: { query: FiltroDeModelosSchema },
+    responses: {
+      200: {
+        description: 'Lista',
+        content: { 'application/json': { schema: ListaDeModelosSchema } },
+      },
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/modelos-de-checklist',
+    tags: ['Painel'],
+    summary: 'Cadastra um modelo que agrupa requisitos do catálogo (só administrador)',
+    request: { body: corpo(CriarModeloEntradaSchema) },
+    responses: {
+      201: respostaDoModelo('Criado'),
+      403: erro('ACESSO_NEGADO'),
+      404: erro('REQUISITO_NAO_ENCONTRADO: algum requisito não está no catálogo'),
+      422: erro('Entrada inválida'),
+    },
+  });
+
+  r.registerPath({
+    method: 'get',
+    path: '/modelos-de-checklist/{id}',
+    tags: ['Painel'],
+    summary: 'Um modelo de checklist',
+    request: { params: IdDoRequisito },
+    responses: { 200: respostaDoModelo('Modelo'), 404: erro('MODELO_NAO_ENCONTRADO') },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/modelos-de-checklist/{id}',
+    tags: ['Painel'],
+    summary: 'Revisa um modelo (só administrador); fichas já montadas não mudam',
+    request: { params: IdDoRequisito, body: corpo(RevisarModeloEntradaSchema) },
+    responses: {
+      200: respostaDoModelo('Modelo revisado'),
+      403: erro('ACESSO_NEGADO'),
+      404: erro('MODELO_NAO_ENCONTRADO ou REQUISITO_NAO_ENCONTRADO'),
+      422: erro('Entrada inválida'),
+    },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/modelos-de-checklist/{id}/situacao',
+    tags: ['Painel'],
+    summary: 'Ativa ou inativa um modelo (só administrador)',
+    request: { params: IdDoRequisito, body: corpo(AlterarSituacaoEntradaSchema) },
+    responses: {
+      200: respostaDoModelo('Modelo'),
+      403: erro('ACESSO_NEGADO'),
+      404: erro('MODELO_NAO_ENCONTRADO'),
+    },
+  });
+
+  // ---- Checklist próprio de cada ficha ----
+  const respostaDaFicha = {
+    description: 'Ficha atualizada',
+    content: { 'application/json': { schema: FichaDetalheSchema } },
+  };
+  const IdDoItem = IdDaFicha.extend({ itemId: z.string() });
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/checklist/montagem',
+    tags: ['Painel'],
+    summary:
+      'Monta ou completa o checklist da ficha a partir do modelo e das regras (nunca remove nem reabre itens)',
+    request: { params: IdDaFicha, body: corpo(MontarChecklistEntradaSchema) },
+    responses: {
+      200: respostaDaFicha,
+      404: erro('FICHA_NAO_ENCONTRADA ou MODELO_NAO_ENCONTRADO'),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/checklist/itens',
+    tags: ['Painel'],
+    summary: 'Acrescenta um requisito do catálogo ou uma exigência avulsa ao checklist da ficha',
+    request: { params: IdDaFicha, body: corpo(AcrescentarItemEntradaSchema) },
+    responses: {
+      201: respostaDaFicha,
+      404: erro('FICHA_NAO_ENCONTRADA ou REQUISITO_NAO_ENCONTRADO'),
+      422: erro('REQUISITO_INATIVO, ITEM_JA_NO_CHECKLIST ou entrada inválida'),
+    },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/fichas/{id}/checklist/itens/{itemId}',
+    tags: ['Painel'],
+    summary: 'Altera um item só nesta ficha (texto, camada, link, validade); fica no histórico',
+    request: { params: IdDoItem, body: corpo(AlterarItemEntradaSchema) },
+    responses: {
+      200: respostaDaFicha,
+      404: erro('Ficha ou item não encontrado'),
+      422: erro('ITEM_DISPENSADO ou entrada inválida'),
+    },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/fichas/{id}/checklist/itens/{itemId}/dispensa',
+    tags: ['Painel'],
+    summary: 'Dispensa o item nesta ficha, com motivo obrigatório; fica no histórico',
+    request: { params: IdDoItem, body: corpo(DispensarItemEntradaSchema) },
+    responses: {
+      200: respostaDaFicha,
+      404: erro('Ficha ou item não encontrado'),
+      422: erro('MOTIVO_OBRIGATORIO ou ITEM_JA_DISPENSADO'),
+    },
+  });
+
+  r.registerPath({
+    method: 'delete',
+    path: '/fichas/{id}/checklist/itens/{itemId}/dispensa',
+    tags: ['Painel'],
+    summary: 'Reativa um item dispensado',
+    request: { params: IdDoItem },
+    responses: {
+      200: respostaDaFicha,
+      404: erro('Ficha ou item não encontrado'),
+      422: erro('ITEM_NAO_DISPENSADO'),
     },
   });
 

@@ -1,4 +1,4 @@
-import type { FichaFamilia, SituacaoDeDocumento, TipoDeDocumento } from '@produdoc/dominio';
+import type { FichaFamilia, SituacaoDeDocumento } from '@produdoc/dominio';
 import type { AcessoAFichas, Ator } from '../acesso';
 import type { Mensageiro } from '../portas/mensageiro';
 import type { Relogio } from '../portas/relogio';
@@ -7,7 +7,8 @@ import { textoDoProximoPasso } from './textos';
 export interface EntradaAtualizarDocumento {
   ator: Ator;
   fichaId: string;
-  tipo: TipoDeDocumento;
+  /** Id do item no checklist da ficha. */
+  itemId: string;
   situacao: SituacaoDeDocumento;
   observacao?: string;
 }
@@ -19,7 +20,7 @@ export interface ResultadoAtualizarDocumento {
 }
 
 /**
- * O intermediário atualiza um documento pelo painel.
+ * O intermediário atualiza um item do checklist da ficha (documento) pelo painel.
  * Quando o próximo passo da família muda, o agricultor é avisado pelo WhatsApp.
  * Falha no envio não desfaz nem esconde a mudança: volta como `avisoNaoEnviado`.
  */
@@ -34,8 +35,9 @@ export class AtualizarDocumento {
     const ficha = await this.acesso.abrir(entrada.ator, entrada.fichaId, 'alterou');
 
     const passoAntes = ficha.proximoPasso();
+    const checklistAntes = ficha.situacaoDoChecklist();
     ficha.atualizarDocumento(
-      entrada.tipo,
+      entrada.itemId,
       entrada.situacao,
       this.relogio.agora(),
       entrada.observacao,
@@ -45,7 +47,9 @@ export class AtualizarDocumento {
 
     const passoDepois = ficha.proximoPasso();
     const mudou =
-      passoAntes?.tipo !== passoDepois?.tipo || passoAntes?.situacao !== passoDepois?.situacao;
+      checklistAntes !== ficha.situacaoDoChecklist() ||
+      passoAntes?.id !== passoDepois?.id ||
+      passoAntes?.situacao !== passoDepois?.situacao;
     if (mudou) {
       const aviso = textoDoProximoPasso(ficha);
       try {

@@ -230,13 +230,13 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
           return d.atualizarDocumento.executar({
             ator,
             fichaId: ficha.id,
-            tipo: passo.tipo,
+            itemId: passo.id,
             situacao: 'conferido',
           });
         },
         (r) => ({
           fichaId: r.ficha.id,
-          acao: `documento ${passo?.tipo ?? ''} conferido${r.avisoNaoEnviado ? ' (aviso não enviado)' : ''}`,
+          acao: `documento ${passo?.id ?? ''} conferido${r.avisoNaoEnviado ? ' (aviso não enviado)' : ''}`,
         }),
       );
       return execucao;

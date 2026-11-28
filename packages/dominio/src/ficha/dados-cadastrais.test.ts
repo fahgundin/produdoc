@@ -110,11 +110,18 @@ describe('DadosCadastrais', () => {
       ['tipoDePosse', 'grilada', 'TIPO_DE_POSSE_INVALIDO'],
       ['atividades', [], 'ATIVIDADES_VAZIAS'],
       ['atividades', ['mineracao'], 'ATIVIDADE_INVALIDA'],
+      ['linhaDeCredito', 'Pronaf Custeio!', 'LINHA_DE_CREDITO_INVALIDA'],
     ] as const)('%s = %o → %s', (campo, valor, codigo) => {
       expect(() =>
         // @ts-expect-error valores inválidos de propósito
         DadosCadastrais.vazio().registrar(campo, valor, 'intermediario', t0),
       ).toThrow(erro(codigo));
+    });
+
+    it('a linha de crédito pretendida vira identificador em minúsculas', () => {
+      const dados = DadosCadastrais.vazio();
+      dados.registrar('linhaDeCredito', ' Pronaf-Custeio ', 'texto', t0);
+      expect(dados.campo('linhaDeCredito')?.valor).toBe('pronaf-custeio');
     });
 
     it('normaliza texto e remove atividades repetidas', () => {
@@ -236,5 +243,56 @@ describe('DadosCadastrais', () => {
       });
       expect(antiga.campo('areaHectares')?.precisaRevisao).toBeFalsy();
     });
+  });
+});
+
+describe('campo contestado pelo agricultor (devolutiva, #13)', () => {
+  const quando = new Date('2026-11-28T12:00:00Z');
+  const comArea = () => {
+    const dados = DadosCadastrais.vazio();
+    dados.registrar('areaHectares', 20, 'audio', quando);
+    return dados;
+  };
+
+  it('fica em aberto, marcado para revisão, sem perder o que foi dito', () => {
+    const dados = comArea();
+    expect(dados.emAberto('areaHectares')).toBe(false);
+    dados.contestar('areaHectares');
+    expect(dados.emAberto('areaHectares')).toBe(true);
+    expect(dados.campo('areaHectares')).toMatchObject({
+      valor: 20,
+      confirmacao: 'rascunho',
+      precisaRevisao: true,
+    });
+  });
+
+  it('dizer de novo, mesmo valor ou outro, fecha o campo', () => {
+    for (const valor of [20, 25]) {
+      const dados = comArea();
+      dados.contestar('areaHectares');
+      dados.registrar('areaHectares', valor, 'texto', quando);
+      expect(dados.emAberto('areaHectares')).toBe(false);
+      expect(dados.campo('areaHectares')?.valor).toBe(valor);
+    }
+  });
+
+  it('confirmação fecha o campo', () => {
+    const dados = comArea();
+    dados.contestar('areaHectares');
+    dados.confirmar('areaHectares', 'intermediario', quando);
+    expect(dados.emAberto('areaHectares')).toBe(false);
+  });
+
+  it('não reabre o que o intermediário conferiu', () => {
+    const dados = comArea();
+    dados.confirmar('areaHectares', 'intermediario', quando);
+    dados.contestar('areaHectares');
+    expect(dados.emAberto('areaHectares')).toBe(false);
+  });
+
+  it('a marca sobrevive à gravação', () => {
+    const dados = comArea();
+    dados.contestar('areaHectares');
+    expect(DadosCadastrais.restaurar(dados.foto()).emAberto('areaHectares')).toBe(true);
   });
 });

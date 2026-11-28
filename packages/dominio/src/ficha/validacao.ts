@@ -4,7 +4,7 @@ import {
   type FotoDosDadosCadastrais,
   type NomeDoCampo,
 } from './dados-cadastrais';
-import type { Documento } from './documento';
+import type { FotoDoChecklist } from '../checklist/checklist-da-ficha';
 import { ehMunicipioDeMT } from './municipios-de-mt';
 
 /**
@@ -73,6 +73,7 @@ const cpfValido = (texto: string) => {
 };
 
 const ROTULO: Record<NomeDoCampo, string> = {
+  linhaDeCredito: 'linha de crédito',
   comunidade: 'comunidade',
   areaHectares: 'área',
   tipoDePosse: 'tipo de posse',
@@ -194,12 +195,12 @@ export function verificacoesDeterministicas(foto: CadastroParaVerificar): ItemDo
     );
   }
 
-  for (const d of foto.documentos.filter((x) => x.situacao === 'irregular')) {
+  for (const d of foto.checklist.itens.filter((x) => !x.dispensa && x.situacao === 'irregular')) {
     itens.push(
       item(
         'documentos',
         'inconsistente',
-        `O documento "${d.tipo}" está marcado como irregular.`,
+        `O documento "${d.id}" está marcado como irregular.`,
         d.observacao ?? 'Sem observação',
       ),
     );
@@ -234,5 +235,5 @@ export interface CadastroParaVerificar {
   municipio: string;
   cpf?: string;
   dadosCadastrais: FotoDosDadosCadastrais;
-  documentos: readonly Documento[];
+  checklist: FotoDoChecklist;
 }

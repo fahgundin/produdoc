@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "2.8.0",
+    "version": "3.2.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -61,10 +61,10 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 100,
-            "description": "% de documentos conferidos"
+            "description": "% dos itens do checklist (não dispensados) conferidos"
           },
           "proximoPasso": {
-            "$ref": "#/components/schemas/Documento"
+            "$ref": "#/components/schemas/ItemDoChecklist"
           },
           "etapa": {
             "$ref": "#/components/schemas/Etapa"
@@ -117,19 +117,59 @@
           "atualizadaEm"
         ]
       },
-      "Documento": {
+      "ItemDoChecklist": {
         "type": [
           "object",
           "null"
         ],
         "properties": {
-          "tipo": {
-            "$ref": "#/components/schemas/TipoDeDocumento"
+          "id": {
+            "type": "string",
+            "description": "Único na ficha. Item do catálogo usa o id do requisito."
+          },
+          "requisitoId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origem": {
+            "type": "string",
+            "enum": [
+              "modelo",
+              "intermediario"
+            ]
+          },
+          "nome": {
+            "type": "string"
+          },
+          "nomeSimples": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
           },
           "camada": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4
+            "$ref": "#/components/schemas/Camada"
+          },
+          "orgaoEmissor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "linkDeReferencia": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "validadeEmDias": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0
           },
           "situacao": {
             "$ref": "#/components/schemas/SituacaoDeDocumento"
@@ -140,26 +180,54 @@
           "atualizadoEm": {
             "type": "string",
             "format": "date-time"
+          },
+          "dispensa": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "motivo": {
+                "type": "string"
+              },
+              "por": {
+                "type": "string"
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "motivo",
+              "por",
+              "em"
+            ],
+            "description": "Item dispensado não conta para o próximo passo nem o progresso"
           }
         },
         "required": [
-          "tipo",
+          "id",
+          "requisitoId",
+          "origem",
+          "nome",
+          "nomeSimples",
+          "descricao",
           "camada",
+          "orgaoEmissor",
+          "linkDeReferencia",
+          "validadeEmDias",
           "situacao",
-          "atualizadoEm"
-        ]
+          "atualizadoEm",
+          "dispensa"
+        ],
+        "description": "Próximo item do checklist da ficha (irregular primeiro, depois pendente)"
       },
-      "TipoDeDocumento": {
-        "type": "string",
-        "enum": [
-          "cpf",
-          "identidade",
-          "comprovante-residencia",
-          "caf",
-          "comprovante-terra",
-          "car",
-          "consulta-embargo"
-        ]
+      "Camada": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4,
+        "description": "1 pessoais, 2 enquadramento, 3 terra, 4 ambiental"
       },
       "SituacaoDeDocumento": {
         "type": "string",
@@ -236,11 +304,8 @@
                 ],
                 "example": "***.982.247-**"
               },
-              "documentos": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/Documento"
-                }
+              "checklist": {
+                "$ref": "#/components/schemas/ChecklistDaFicha"
               },
               "dadosCadastrais": {
                 "$ref": "#/components/schemas/DadosCadastrais"
@@ -292,10 +357,275 @@
             "required": [
               "telefone",
               "cpfMascarado",
-              "documentos",
+              "checklist",
               "dadosCadastrais",
               "eventos",
               "criadaEm"
+            ]
+          }
+        ]
+      },
+      "ChecklistDaFicha": {
+        "type": "object",
+        "properties": {
+          "modeloId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Último modelo aplicado"
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemDoChecklist"
+            },
+            "description": "Inclui dispensados; na ordem das camadas. Cópia independente do catálogo."
+          },
+          "historico": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventoDoChecklist"
+            },
+            "description": "Do mais antigo ao mais novo"
+          }
+        },
+        "required": [
+          "modeloId",
+          "itens",
+          "historico"
+        ]
+      },
+      "EventoDoChecklist": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "modelo-aplicado"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "modeloId": {
+                "type": "string"
+              },
+              "itens": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "modeloId",
+              "itens"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "item-acrescentado"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "requisitoId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "itemId"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "item-dispensado"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "motivo": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "itemId",
+              "motivo"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "item-reativado"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "itemId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "itemId"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "item-alterado"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "alteracoes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "campo": {
+                      "type": "string"
+                    },
+                    "de": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "para": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "campo",
+                    "de",
+                    "para"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "itemId",
+              "alteracoes"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "situacao-alterada"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "de": {
+                "$ref": "#/components/schemas/SituacaoDeDocumento"
+              },
+              "para": {
+                "$ref": "#/components/schemas/SituacaoDeDocumento"
+              },
+              "observacao": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "itemId",
+              "de",
+              "para"
             ]
           }
         ]
@@ -327,6 +657,24 @@
               "precisaRevisao": {
                 "type": "boolean",
                 "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
               },
               "historico": {
                 "type": "array",
@@ -406,6 +754,24 @@
                 "type": "boolean",
                 "description": "Extraído com confiança baixa: o intermediário deve conferir."
               },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -482,6 +848,24 @@
               "precisaRevisao": {
                 "type": "boolean",
                 "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
               },
               "historico": {
                 "type": "array",
@@ -561,6 +945,24 @@
               "precisaRevisao": {
                 "type": "boolean",
                 "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
               },
               "historico": {
                 "type": "array",
@@ -643,6 +1045,24 @@
                 "type": "boolean",
                 "description": "Extraído com confiança baixa: o intermediário deve conferir."
               },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -652,6 +1072,105 @@
                       "type": "number",
                       "minimum": 0,
                       "description": "Reais por ano"
+                    },
+                    "origem": {
+                      "$ref": "#/components/schemas/OrigemDoDado"
+                    },
+                    "confirmacao": {
+                      "$ref": "#/components/schemas/Confirmacao"
+                    },
+                    "registradoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "confirmadoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "precisaRevisao": {
+                      "type": "boolean",
+                      "description": "Extraído com confiança baixa: o intermediário deve conferir."
+                    },
+                    "substituidoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "valor",
+                    "origem",
+                    "confirmacao",
+                    "registradoEm",
+                    "precisaRevisao",
+                    "substituidoEm"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "valor",
+              "origem",
+              "confirmacao",
+              "registradoEm",
+              "precisaRevisao",
+              "historico"
+            ]
+          },
+          "linhaDeCredito": {
+            "type": "object",
+            "properties": {
+              "valor": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Linha de crédito pretendida (kebab-case); ajuda a escolher o modelo de checklist",
+                "example": "pronaf-custeio"
+              },
+              "origem": {
+                "$ref": "#/components/schemas/OrigemDoDado"
+              },
+              "confirmacao": {
+                "$ref": "#/components/schemas/Confirmacao"
+              },
+              "registradoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "confirmadoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "precisaRevisao": {
+                "type": "boolean",
+                "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
+              },
+              "historico": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "valor": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Linha de crédito pretendida (kebab-case); ajuda a escolher o modelo de checklist",
+                      "example": "pronaf-custeio"
                     },
                     "origem": {
                       "$ref": "#/components/schemas/OrigemDoDado"
@@ -722,6 +1241,24 @@
               "precisaRevisao": {
                 "type": "boolean",
                 "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
               },
               "historico": {
                 "type": "array",
@@ -1172,6 +1709,18 @@
           }
         ]
       },
+      "TipoDeDocumento": {
+        "type": "string",
+        "enum": [
+          "cpf",
+          "identidade",
+          "comprovante-residencia",
+          "caf",
+          "comprovante-terra",
+          "car",
+          "consulta-embargo"
+        ]
+      },
       "NomeDoCampo": {
         "type": "string",
         "enum": [
@@ -1180,6 +1729,7 @@
           "tipoDePosse",
           "atividades",
           "rendaAnualEstimada",
+          "linhaDeCredito",
           "membros"
         ]
       },
@@ -1337,6 +1887,10 @@
       "RegistrarDadoEntrada": {
         "type": "object",
         "properties": {
+          "versaoDosMembros": {
+            "type": "string",
+            "format": "date-time"
+          },
           "valor": {
             "anyOf": [
               {
@@ -1354,6 +1908,12 @@
                 "description": "Reais por ano"
               },
               {
+                "type": "string",
+                "minLength": 1,
+                "description": "Linha de crédito pretendida (kebab-case); ajuda a escolher o modelo de checklist",
+                "example": "pronaf-custeio"
+              },
+              {
                 "$ref": "#/components/schemas/TipoDePosse"
               },
               {
@@ -1366,7 +1926,20 @@
               {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/MembroEntrada"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/MembroEntrada"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "preservarCpfDaPosicao": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             ]
@@ -1432,6 +2005,486 @@
           }
         },
         "description": "A ficha vai sempre para a instituição de quem está logado."
+      },
+      "ListaDeRequisitos": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Requisito"
+            }
+          }
+        },
+        "required": [
+          "itens"
+        ]
+      },
+      "Requisito": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string",
+            "example": "CPF"
+          },
+          "nomeSimples": {
+            "type": "string",
+            "description": "Como o agricultor lê, já com artigo. Texto curado.",
+            "example": "o CPF"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "camada": {
+            "$ref": "#/components/schemas/Camada"
+          },
+          "orgaoEmissor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "linkDeReferencia": {
+            "type": "string",
+            "description": "Norma ou documentação de referência (http/https). Obrigatório.",
+            "example": "https://www.gov.br/incra/pt-br"
+          },
+          "validadeEmDias": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "regras": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegraDeAplicabilidade"
+            }
+          },
+          "situacao": {
+            "$ref": "#/components/schemas/SituacaoDoRequisito"
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revisadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revisadoPor": {
+            "type": "string",
+            "description": "Id do usuário que revisou por último"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "nomeSimples",
+          "descricao",
+          "camada",
+          "orgaoEmissor",
+          "linkDeReferencia",
+          "validadeEmDias",
+          "regras",
+          "situacao",
+          "criadoEm",
+          "revisadoEm",
+          "revisadoPor"
+        ]
+      },
+      "RegraDeAplicabilidade": {
+        "type": "object",
+        "properties": {
+          "tiposDePosse": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TipoDePosse"
+            },
+            "minItems": 1
+          },
+          "atividades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtividadeProdutiva"
+            },
+            "minItems": 1
+          },
+          "ufs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2
+            },
+            "minItems": 1
+          },
+          "municipios": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "areaMinimaHectares": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Inclusive"
+          },
+          "areaMaximaHectares": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Exclusive"
+          },
+          "linhasDeCredito": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "example": [
+              "pronaf-custeio"
+            ]
+          }
+        },
+        "description": "Todos os critérios informados precisam valer (E); dentro de cada lista basta um valor (OU). Critério sem dado no perfil da ficha não vale. Requisito sem regras vale para toda ficha do modelo; com regras, basta uma regra valer."
+      },
+      "SituacaoDoRequisito": {
+        "type": "string",
+        "enum": [
+          "ativo",
+          "inativo"
+        ]
+      },
+      "CriarRequisitoEntrada": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "nomeSimples": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "camada": {
+            "type": "integer"
+          },
+          "orgaoEmissor": {
+            "type": "string"
+          },
+          "linkDeReferencia": {
+            "type": "string",
+            "description": "Norma ou documentação de referência (http/https). Obrigatório.",
+            "example": "https://www.gov.br/incra/pt-br"
+          },
+          "validadeEmDias": {
+            "type": "integer"
+          },
+          "regras": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegraDeAplicabilidade"
+            }
+          }
+        },
+        "required": [
+          "nome",
+          "nomeSimples",
+          "camada",
+          "linkDeReferencia"
+        ],
+        "description": "O revisor e a data de revisão vêm da sessão."
+      },
+      "RevisarRequisitoEntrada": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "nomeSimples": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "camada": {
+            "type": "integer"
+          },
+          "orgaoEmissor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "linkDeReferencia": {
+            "type": "string",
+            "description": "Norma ou documentação de referência (http/https). Obrigatório.",
+            "example": "https://www.gov.br/incra/pt-br"
+          },
+          "validadeEmDias": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "regras": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegraDeAplicabilidade"
+            }
+          }
+        },
+        "description": "Só o que for enviado muda; `null` apaga órgão emissor ou validade."
+      },
+      "AlterarSituacaoEntrada": {
+        "type": "object",
+        "properties": {
+          "situacao": {
+            "$ref": "#/components/schemas/SituacaoDoRequisito"
+          }
+        },
+        "required": [
+          "situacao"
+        ]
+      },
+      "ListaDeModelos": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModeloDeChecklist"
+            }
+          }
+        },
+        "required": [
+          "itens"
+        ]
+      },
+      "ModeloDeChecklist": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string",
+            "example": "Pronaf custeio — MT"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "uf": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2
+          },
+          "linhaDeCredito": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requisitoIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Na ordem em que entram na ficha"
+          },
+          "situacao": {
+            "$ref": "#/components/schemas/SituacaoDoRequisito"
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revisadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revisadoPor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "descricao",
+          "uf",
+          "linhaDeCredito",
+          "requisitoIds",
+          "situacao",
+          "criadoEm",
+          "revisadoEm",
+          "revisadoPor"
+        ]
+      },
+      "CriarModeloEntrada": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "uf": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2
+          },
+          "linhaDeCredito": {
+            "type": "string"
+          },
+          "requisitoIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "nome",
+          "uf",
+          "requisitoIds"
+        ]
+      },
+      "RevisarModeloEntrada": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "uf": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2
+          },
+          "linhaDeCredito": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requisitoIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MontarChecklistEntrada": {
+        "type": "object",
+        "properties": {
+          "modeloId": {
+            "type": "string"
+          }
+        },
+        "description": "Sem `modeloId`, o modelo é escolhido pela UF e pela linha de crédito da ficha. Só inclui o que falta: nunca remove nem reabre item."
+      },
+      "AcrescentarItemEntrada": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "requisitoId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "requisitoId"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "nome": {
+                "type": "string"
+              },
+              "nomeSimples": {
+                "type": "string"
+              },
+              "descricao": {
+                "type": "string"
+              },
+              "camada": {
+                "type": "integer"
+              },
+              "orgaoEmissor": {
+                "type": "string"
+              },
+              "linkDeReferencia": {
+                "type": "string"
+              },
+              "validadeEmDias": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "nome",
+              "nomeSimples",
+              "camada"
+            ]
+          }
+        ],
+        "description": "Um requisito ativo do catálogo (`requisitoId`) ou uma exigência avulsa só desta ficha."
+      },
+      "AlterarItemEntrada": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "nomeSimples": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "camada": {
+            "type": "integer"
+          },
+          "orgaoEmissor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "linkDeReferencia": {
+            "type": "string"
+          },
+          "validadeEmDias": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "description": "Altera o item só nesta ficha."
+      },
+      "DispensarItemEntrada": {
+        "type": "object",
+        "properties": {
+          "motivo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "motivo"
+        ]
       },
       "ChecagemDeEmbargo": {
         "type": "object",
@@ -2276,12 +3329,12 @@
         }
       }
     },
-    "/fichas/{id}/documentos/{tipo}": {
+    "/fichas/{id}/documentos/{itemId}": {
       "put": {
         "tags": [
           "Painel"
         ],
-        "summary": "Atualiza a situação de um documento; avisa o agricultor se o próximo passo mudar",
+        "summary": "Atualiza a situação de um item do checklist da ficha; avisa o agricultor se o próximo passo mudar",
         "security": [
           {
             "sessao": []
@@ -2298,10 +3351,10 @@
           },
           {
             "schema": {
-              "$ref": "#/components/schemas/TipoDeDocumento"
+              "type": "string"
             },
             "required": true,
-            "name": "tipo",
+            "name": "itemId",
             "in": "path"
           }
         ],
@@ -2336,7 +3389,7 @@
             }
           },
           "404": {
-            "description": "Não encontrada",
+            "description": "Ficha ou item não encontrado",
             "content": {
               "application/json": {
                 "schema": {
@@ -2427,6 +3480,16 @@
               }
             }
           },
+          "409": {
+            "description": "DADO_DESATUALIZADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Valor inválido para o campo",
             "content": {
@@ -2502,6 +3565,143 @@
           },
           "422": {
             "description": "Campo vazio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/dados/{campo}/perguntar-novamente": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Marca um campo para perguntar novamente ao agricultor",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/NomeDoCampo"
+            },
+            "required": true,
+            "name": "campo",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Campo vazio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/dados/{campo}/audio": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Reproduz o áudio associado ao campo com consentimento",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/NomeDoCampo"
+            },
+            "required": true,
+            "name": "campo",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Áudio original",
+            "content": {
+              "audio/ogg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ficha ou áudio indisponível",
             "content": {
               "application/json": {
                 "schema": {
@@ -2650,6 +3850,1045 @@
           },
           "422": {
             "description": "Entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/requisitos": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Catálogo de requisitos (documentos e normas exigidos)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/SituacaoDoRequisito"
+            },
+            "required": false,
+            "name": "situacao",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4
+            },
+            "required": false,
+            "name": "camada",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeRequisitos"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Cadastra um requisito (só administrador). Sem link de referência é recusado",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarRequisitoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Criado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Requisito"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "LINK_DE_REFERENCIA_OBRIGATORIO, LINK_DE_REFERENCIA_INVALIDO ou outra entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/requisitos/{id}": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Um requisito do catálogo",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Requisito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Requisito"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUISITO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Revisa um requisito (só administrador); registra a data e quem revisou",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisarRequisitoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Requisito revisado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Requisito"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUISITO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/requisitos/{id}/situacao": {
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Ativa ou inativa um requisito (só administrador). Inativo não entra em checklist novo",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlterarSituacaoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Requisito",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Requisito"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUISITO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/modelos-de-checklist": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Modelos de checklist (ex.: Pronaf custeio — MT)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/SituacaoDoRequisito"
+            },
+            "required": false,
+            "name": "situacao",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2
+            },
+            "required": false,
+            "name": "uf",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeModelos"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Cadastra um modelo que agrupa requisitos do catálogo (só administrador)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarModeloEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Criado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModeloDeChecklist"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUISITO_NAO_ENCONTRADO: algum requisito não está no catálogo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/modelos-de-checklist/{id}": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Um modelo de checklist",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Modelo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModeloDeChecklist"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "MODELO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Revisa um modelo (só administrador); fichas já montadas não mudam",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisarModeloEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Modelo revisado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModeloDeChecklist"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "MODELO_NAO_ENCONTRADO ou REQUISITO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/modelos-de-checklist/{id}/situacao": {
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Ativa ou inativa um modelo (só administrador)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlterarSituacaoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Modelo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModeloDeChecklist"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "MODELO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/checklist/montagem": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Monta ou completa o checklist da ficha a partir do modelo e das regras (nunca remove nem reabre itens)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MontarChecklistEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FICHA_NAO_ENCONTRADA ou MODELO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/checklist/itens": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Acrescenta um requisito do catálogo ou uma exigência avulsa ao checklist da ficha",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcrescentarItemEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FICHA_NAO_ENCONTRADA ou REQUISITO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "REQUISITO_INATIVO, ITEM_JA_NO_CHECKLIST ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/checklist/itens/{itemId}": {
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Altera um item só nesta ficha (texto, camada, link, validade); fica no histórico",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "itemId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlterarItemEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ficha ou item não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ITEM_DISPENSADO ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/checklist/itens/{itemId}/dispensa": {
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Dispensa o item nesta ficha, com motivo obrigatório; fica no histórico",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "itemId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispensarItemEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ficha ou item não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MOTIVO_OBRIGATORIO ou ITEM_JA_DISPENSADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Reativa um item dispensado",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "itemId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ficha ou item não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ITEM_NAO_DISPENSADO",
             "content": {
               "application/json": {
                 "schema": {

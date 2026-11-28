@@ -1,7 +1,6 @@
 import type {
   CampoCadastral,
   DadosCadastrais,
-  Documento,
   EventoDaFicha,
   FichaFamilia,
   MembroDaFamilia,
@@ -9,25 +8,18 @@ import type {
   RelatorioDeValidacao,
   ValoresCadastrais,
 } from '@produdoc/dominio';
-import { CAMADA_DO_DOCUMENTO, NOMES_DOS_CAMPOS } from '@produdoc/dominio';
+import { NOMES_DOS_CAMPOS } from '@produdoc/dominio';
 import type {
   DadosCadastraisDto,
-  DocumentoDto,
   EventoDaFichaDto,
   FichaDetalheDto,
   FichaResumoDto,
   MembroDto,
   RelatorioDeValidacaoDto,
 } from '@produdoc/contratos';
+import { paraChecklist, paraItem } from './mapeadores-checklist';
 
 /** Domínio → contrato. Único lugar onde a forma pública é montada. CPF nunca sai sem máscara. */
-const documento = (d: Documento): DocumentoDto => ({
-  tipo: d.tipo,
-  camada: CAMADA_DO_DOCUMENTO[d.tipo],
-  situacao: d.situacao,
-  ...(d.observacao ? { observacao: d.observacao } : {}),
-  atualizadoEm: d.atualizadoEm.toISOString(),
-});
 
 const membro = ({ cpf, ...resto }: MembroDaFamilia): MembroDto => ({
   ...resto,
@@ -40,13 +32,26 @@ const valor = <C extends NomeDoCampo>(nome: C, v: ValoresCadastrais[C]) =>
 
 const data = (d: Date | undefined) => (d ? { confirmadoEm: d.toISOString() } : {});
 
-const campo = <C extends NomeDoCampo>(nome: C, c: CampoCadastral<ValoresCadastrais[C]>) => ({
+const campo = <C extends NomeDoCampo>(
+  nome: C,
+  c: CampoCadastral<ValoresCadastrais[C]>,
+  consentiu: boolean,
+) => ({
   valor: valor(nome, c.valor),
   origem: c.origem,
   confirmacao: c.confirmacao,
   registradoEm: c.registradoEm.toISOString(),
   ...data(c.confirmadoEm),
   precisaRevisao: c.precisaRevisao === true,
+  ...(c.perguntarNovamente ? { perguntarNovamente: true } : {}),
+  ...(consentiu && c.confirmacao === 'rascunho' && c.evidenciaDeAudio
+    ? {
+        evidenciaDeAudio: {
+          transcricao: c.evidenciaDeAudio.transcricao,
+          audioDisponivel: Boolean(c.evidenciaDeAudio.referencia),
+        },
+      }
+    : {}),
   historico: c.historico.map((h) => ({
     valor: valor(nome, h.valor),
     origem: h.origem,
@@ -58,11 +63,14 @@ const campo = <C extends NomeDoCampo>(nome: C, c: CampoCadastral<ValoresCadastra
   })),
 });
 
-export const paraDadosCadastrais = (dados: DadosCadastrais): DadosCadastraisDto =>
+export const paraDadosCadastrais = (
+  dados: DadosCadastrais,
+  consentiu = false,
+): DadosCadastraisDto =>
   Object.fromEntries(
     NOMES_DOS_CAMPOS.flatMap((nome) => {
       const c = dados.campo(nome);
-      return c ? [[nome, campo(nome, c)]] : [];
+      return c ? [[nome, campo(nome, c, consentiu)]] : [];
     }),
   ) as DadosCadastraisDto;
 
@@ -84,7 +92,7 @@ export const paraResumo = (f: FichaFamilia): FichaResumoDto => {
     uf: f.uf,
     origem: f.origem,
     progresso: f.progresso(),
-    proximoPasso: passo ? documento(passo) : null,
+    proximoPasso: passo ? paraItem(passo) : null,
     etapa: f.etapa,
     aguardandoResposta: f.aguardandoResposta,
     instituicaoId: f.instituicaoId ?? null,
@@ -98,8 +106,8 @@ export const paraDetalhe = (f: FichaFamilia): FichaDetalheDto => ({
   ...paraResumo(f),
   telefone: f.telefone.valor,
   cpfMascarado: f.cpf?.mascarado() ?? null,
-  documentos: f.documentos.map(documento),
-  dadosCadastrais: paraDadosCadastrais(f.dados),
+  checklist: paraChecklist(f.checklist),
+  dadosCadastrais: paraDadosCadastrais(f.dados, f.consentiu),
   eventos: f.eventos.map(evento),
   validacao: f.validacao ? relatorio(f.validacao) : null,
   criadaEm: f.criadaEm.toISOString(),
