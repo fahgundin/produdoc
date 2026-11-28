@@ -1,0 +1,21 @@
+name: Mudança de escopo ou decisão
+description: Propor algo fora do PROJETO.md, nova tecnologia ou mudança de arquitetura/contrato
+title: 'escopo: '
+labels: [escopo]
+body:
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Proposta
+    validations:
+      required: true
+  - type: textarea
+    id: motivo
+    attributes:
+      label: Por que (evidência da pesquisa, pedido de parceiro, limite técnico)
+    validations:
+      required: true
+  - type: textarea
+    id: impacto
+    attributes:
+      label: Impacto (PROJETO.md, ADR, contrato, dados pessoais)

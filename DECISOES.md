@@ -1,0 +1,8 @@
+# Registro de decisões
+
+Append-only. Formato: `- AAAA-MM-DD — decisão — quem decidiu`. Decisões de arquitetura têm ADR em `docs/adr/`.
+
+- 2026-11-28 — Repositório de código do projeto separado do repositório de pesquisa; escopo do MVP em `PROJETO.md` (MT, camadas 1 a 4, WhatsApp + painel) — fahgundin
+- 2026-11-28 — Monorepo TypeScript (pnpm workspaces), arquitetura hexagonal, TDD e contratos Zod → OpenAPI (ADRs 0001 a 0004) — fahgundin
+- 2026-11-28 — Toda mudança via issue → branch `<tipo>/<n>-<descricao>` → PR; `main` protegida, sem aprovação mínima obrigatória por enquanto — fahgundin
+- 2026-11-28 — Nomes do domínio e dos casos de uso em português (linguagem ubíqua do problema); termos técnicos de biblioteca seguem em inglês — fahgundin

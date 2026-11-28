@@ -1,0 +1,24 @@
+name: Tarefa técnica
+description: Refatoração, testes, CI, documentação, dependências
+labels: [tecnica]
+body:
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: Tipo
+      options: [refactor, test, docs, ci, chore]
+    validations:
+      required: true
+  - type: textarea
+    id: descricao
+    attributes:
+      label: O que e por quê
+    validations:
+      required: true
+  - type: textarea
+    id: pronto
+    attributes:
+      label: Pronto quando
+      placeholder: '- [ ] ...'
+    validations:
+      required: true

@@ -1,0 +1,48 @@
+name: Funcionalidade
+description: Algo novo para o produto (dentro do escopo do PROJETO.md)
+title: 'feat: '
+labels: [funcionalidade]
+body:
+  - type: dropdown
+    id: frente
+    attributes:
+      label: Frente
+      options:
+        - WhatsApp (agricultor)
+        - Painel (intermediário)
+        - Ambas / núcleo (domínio, casos de uso)
+        - Infraestrutura (CI, persistência, deploy)
+    validations:
+      required: true
+  - type: input
+    id: escopo
+    attributes:
+      label: Item do PROJETO.md
+      description: Qual item do MVP esta issue entrega? Se não estiver no PROJETO.md, abra antes uma issue de escopo.
+    validations:
+      required: true
+  - type: textarea
+    id: historia
+    attributes:
+      label: História
+      placeholder: Como <agricultor | intermediário>, quero <...> para <...>.
+    validations:
+      required: true
+  - type: textarea
+    id: aceite
+    attributes:
+      label: Critérios de aceite (viram testes)
+      placeholder: |
+        - [ ] Dado ..., quando ..., então ...
+    validations:
+      required: true
+  - type: textarea
+    id: camadas
+    attributes:
+      label: Camadas afetadas
+      description: domínio, caso de uso, porta/adaptador, contrato (muda a API?), painel
+  - type: textarea
+    id: fontes
+    attributes:
+      label: Fundamento na pesquisa
+      description: Link para a nota/análise do repositório de pesquisa que sustenta isto (obrigatório para textos e regras de documento).

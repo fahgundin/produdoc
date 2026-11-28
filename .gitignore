@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.vite/
+.env
+.env.*
+!.env.exemplo
+*.log
+.DS_Store
+# configurações locais de agentes e editores
+.claude/settings.local.json
+.vscode/
+.idea/
