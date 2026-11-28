@@ -42,8 +42,11 @@ export class AtualizarDocumento {
     if (mudou) {
       const aviso = textoDoProximoPasso(ficha);
       await this.mensageiro.enviarTexto(ficha.telefone.valor, aviso);
-      ficha.registrarMensagemAutomatica(aviso, this.relogio.agora());
-      await this.acesso.salvar(ficha);
+      // Relê antes de registrar o aviso: outra pessoa (ou o webhook) pode ter gravado durante o envio.
+      const atual = await this.acesso.recarregar(ficha.id);
+      atual.registrarMensagemAutomatica(aviso, this.relogio.agora());
+      await this.acesso.salvar(atual);
+      return atual;
     }
     return ficha;
   }

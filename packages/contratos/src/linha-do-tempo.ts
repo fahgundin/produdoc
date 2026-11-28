@@ -32,7 +32,7 @@ export const EventoDaFichaSchema = z
       formato: z.enum(['texto', 'transcricao']).openapi({
         description: 'Transcrição de áudio é rascunho: pode ter erros e nunca vira dado sozinha.',
       }),
-      texto: z.string(),
+      texto: z.string().openapi({ description: 'CPF digitado pelo agricultor vem mascarado' }),
       encaminhada: z.boolean().openapi({
         description: 'Passada para uma pessoa; fica em destaque até alguém responder.',
       }),
@@ -62,9 +62,15 @@ export const EventoDaFichaSchema = z
   ])
   .openapi('EventoDaFicha');
 
-/** O autor é o usuário da sessão. A mensagem sai pelo mesmo número do WhatsApp da plataforma. */
+/**
+ * O autor é o usuário da sessão. A mensagem sai pelo mesmo número do WhatsApp da plataforma.
+ * O tamanho (1 a 4096 caracteres, sem contar espaços nas pontas) é regra do domínio e volta como
+ * `MENSAGEM_VAZIA` ou `MENSAGEM_LONGA_DEMAIS`; CPF no texto é mascarado na linha do tempo.
+ */
 export const EnviarMensagemEntradaSchema = z
-  .object({ texto: z.string().min(1).max(4096) })
+  .object({
+    texto: z.string().openapi({ description: '1 a 4096 caracteres (regra do domínio)' }),
+  })
   .openapi('EnviarMensagemEntrada');
 
 export type EventoDaFichaDto = z.infer<typeof EventoDaFichaSchema>;

@@ -115,4 +115,55 @@ describe('cliente da API', () => {
       headers: { 'content-type': 'application/json' },
     });
   });
+
+  describe('linha do tempo tolerante a variantes novas do contrato', () => {
+    const fichaCom = (eventos: unknown[]) => ({
+      id: 'f1',
+      nomeResponsavel: 'Ana Teste',
+      municipio: 'Poconé',
+      uf: 'MT',
+      origem: 'whatsapp',
+      progresso: 0,
+      proximoPasso: null,
+      etapa: 'novo-lead',
+      aguardandoResposta: false,
+      instituicaoId: null,
+      intermediarioId: null,
+      atualizadaEm: '2026-11-28T12:00:00.000Z',
+      telefone: '5565999990001',
+      cpfMascarado: null,
+      documentos: [],
+      dadosCadastrais: {},
+      eventos,
+      criadaEm: '2026-11-28T12:00:00.000Z',
+    });
+    const criada = {
+      tipo: 'ficha-criada',
+      em: '2026-11-28T12:00:00.000Z',
+      autor: 'sistema',
+      origem: 'whatsapp',
+    };
+
+    it('ignora evento de tipo que o painel ainda não conhece, sem derrubar a ficha', async () => {
+      const novo = {
+        tipo: 'arquivo-recebido',
+        em: '2026-11-28T12:00:00.000Z',
+        autor: 'agricultor',
+      };
+      const buscar = vi.fn().mockResolvedValue(resposta(200, fichaCom([criada, novo])));
+      const ficha = await criarClienteHttp({ buscar }).buscarFicha('f1');
+      expect(ficha.eventos.map((e) => e.tipo)).toEqual(['ficha-criada']);
+    });
+
+    it('evento de tipo conhecido e malformado continua sendo erro de contrato', async () => {
+      const ruim = { tipo: 'mensagem-recebida', em: 'ontem', autor: 'agricultor' };
+      const buscar = vi.fn().mockResolvedValue(resposta(200, fichaCom([criada, ruim])));
+      await expect(criarClienteHttp({ buscar }).buscarFicha('f1')).rejects.toThrow();
+    });
+
+    it('evento sem tipo também é erro de contrato', async () => {
+      const buscar = vi.fn().mockResolvedValue(resposta(200, fichaCom([{ autor: 'x' }])));
+      await expect(criarClienteHttp({ buscar }).buscarFicha('f1')).rejects.toThrow();
+    });
+  });
 });

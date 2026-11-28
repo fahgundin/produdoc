@@ -77,7 +77,10 @@ export type EventoDaFicha =
       em: Date;
       autor: Autor;
       formato: FormatoDaMensagem;
+      /** Texto com CPF mascarado (LGPD): o CPF só entra na ficha pelo campo próprio. */
       texto: string;
+      /** Id da mensagem no WhatsApp: a Meta pode entregar a mesma mensagem mais de uma vez. */
+      idExterno?: string;
       /** Foi passada para uma pessoa (pedido de ajuda): fica em destaque até alguém responder. */
       encaminhada: boolean;
     }
@@ -85,6 +88,7 @@ export type EventoDaFicha =
       tipo: 'mensagem-enviada';
       em: Date;
       autor: Autor;
+      /** Texto com CPF mascarado. */
       texto: string;
       /** `true` para respostas do bot e avisos; só a resposta de uma pessoa encerra o destaque. */
       automatica: boolean;

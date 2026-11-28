@@ -311,7 +311,13 @@ export class FichaFamilia {
    * `encaminhada`: foi passada para uma pessoa e fica em destaque até alguém responder.
    */
   registrarMensagemRecebida(
-    mensagem: { texto: string; formato: FormatoDaMensagem; encaminhada: boolean },
+    mensagem: {
+      texto: string;
+      formato: FormatoDaMensagem;
+      encaminhada: boolean;
+      /** Id da mensagem no WhatsApp, para não registrar duas vezes a mesma entrega. */
+      idExterno?: string;
+    },
     agora: Date,
   ): void {
     this._eventos.push({
@@ -319,10 +325,16 @@ export class FichaFamilia {
       em: agora,
       autor: AUTOR_AGRICULTOR,
       formato: mensagem.formato,
-      texto: mensagem.texto,
+      texto: Cpf.mascararEmTexto(mensagem.texto),
+      ...(mensagem.idExterno ? { idExterno: mensagem.idExterno } : {}),
       encaminhada: mensagem.encaminhada,
     });
     this._atualizadaEm = agora;
+  }
+
+  /** Esta mensagem do WhatsApp (id da Meta) já foi registrada na linha do tempo? */
+  jaRegistrouMensagem(idExterno: string): boolean {
+    return this._eventos.some((e) => e.tipo === 'mensagem-recebida' && e.idExterno === idExterno);
   }
 
   /** Guarda uma mensagem do bot ou aviso automático enviado ao agricultor. Não encerra o destaque. */
@@ -331,7 +343,7 @@ export class FichaFamilia {
       tipo: 'mensagem-enviada',
       em: agora,
       autor: AUTOR_SISTEMA,
-      texto,
+      texto: Cpf.mascararEmTexto(texto),
       automatica: true,
     });
     this._atualizadaEm = agora;
@@ -339,7 +351,8 @@ export class FichaFamilia {
 
   /**
    * Resposta de uma pessoa ao agricultor: encerra o destaque das mensagens encaminhadas.
-   * Devolve o texto já normalizado, que é o que deve ser enviado.
+   * Devolve o texto normalizado (sem espaços nas pontas), que é o que deve ser enviado ao agricultor.
+   * O que fica na linha do tempo tem CPF mascarado.
    */
   responderAoAgricultor(texto: string, autor: Autor, agora: Date): string {
     const quem = FichaFamilia.autorValido(autor);
@@ -355,7 +368,7 @@ export class FichaFamilia {
       tipo: 'mensagem-enviada',
       em: agora,
       autor: quem,
-      texto: conteudo,
+      texto: Cpf.mascararEmTexto(conteudo),
       automatica: false,
     });
     this._atualizadaEm = agora;

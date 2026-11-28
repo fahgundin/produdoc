@@ -296,4 +296,23 @@ describe('Linha do tempo da ficha', () => {
       'Oi',
     );
   });
+
+  it('resposta que chega depois de o usuário voltar para a fila não reabre a ficha antiga', async () => {
+    const api = await abrir(comConversa);
+    let concluir: (ficha: FichaDetalheDto) => void = () => {};
+    vi.mocked(api.responderAoAgricultor).mockReturnValue(
+      new Promise<FichaDetalheDto>((resolver) => {
+        concluir = resolver;
+      }),
+    );
+    fireEvent.change(screen.getByLabelText('Responder pelo WhatsApp'), { target: { value: 'Oi' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    fireEvent.click(screen.getByRole('button', { name: /Voltar para a fila/ }));
+    expect(await screen.findByRole('row', { name: /Ana Teste/ })).toBeTruthy();
+
+    concluir(comConversa);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole('list', { name: 'Linha do tempo' })).toBeNull();
+    expect(screen.getByRole('row', { name: /Ana Teste/ })).toBeTruthy();
+  });
 });

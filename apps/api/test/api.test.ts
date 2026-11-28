@@ -625,8 +625,8 @@ describe('linha do tempo da ficha (#21)', () => {
         url: '/webhooks/whatsapp',
         payload: webhookDe('5565999990001', mensagem),
       });
-    await receber({ type: 'text', text: { body: 'Bom dia' } });
-    await receber({ type: 'audio', audio: { id: 'midia-1' } });
+    await receber({ id: 'wamid.1', type: 'text', text: { body: 'Bom dia' } });
+    await receber({ id: 'wamid.2', type: 'audio', audio: { id: 'midia-1' } });
     await pedir({
       method: 'PUT',
       url: '/fichas/demo-1/documentos/car',
@@ -672,7 +672,11 @@ describe('linha do tempo da ficha (#21)', () => {
     await app.inject({
       method: 'POST',
       url: '/webhooks/whatsapp',
-      payload: webhookDe('5565999990001', { type: 'text', text: { body: 'socorro' } }),
+      payload: webhookDe('5565999990001', {
+        id: 'wamid.3',
+        type: 'text',
+        text: { body: 'socorro' },
+      }),
     });
     const fila = ListaDeFichasSchema.parse((await pedir({ url: '/fichas' })).json());
     expect(fila.itens.filter((f) => f.aguardandoResposta).map((f) => f.id)).toEqual([
@@ -727,19 +731,89 @@ describe('linha do tempo da ficha (#21)', () => {
     expect(mensageiro.enviadas).toEqual([]);
   });
 
-  it('mensagem vazia ou longa demais → 422 e nada é enviado', async () => {
+  it('mensagem vazia, longa demais ou sem texto → 422 com o código exato', async () => {
     const { pedir, mensageiro } = await montar();
-    for (const texto of ['', '   ', 'x'.repeat(4097)]) {
+    const casos: [Record<string, unknown>, string][] = [
+      [{ texto: '' }, 'MENSAGEM_VAZIA'],
+      [{ texto: '   ' }, 'MENSAGEM_VAZIA'],
+      [{ texto: 'x'.repeat(4097) }, 'MENSAGEM_LONGA_DEMAIS'],
+      [{}, 'ENTRADA_INVALIDA'],
+    ];
+    for (const [payload, codigo] of casos) {
+      const r = await pedir({ method: 'POST', url: '/fichas/demo-1/mensagens', payload });
+      expect([r.statusCode, ErroSchema.parse(r.json()).codigo]).toEqual([422, codigo]);
+    }
+    expect(mensageiro.enviadas).toEqual([]);
+  });
+
+  describe('LGPD: CPF digitado em mensagem não volta pela API', () => {
+    it('mensagem recebida do agricultor sai mascarada em GET /fichas/:id', async () => {
+      const { app, pedir } = await montar();
+      await app.inject({
+        method: 'POST',
+        url: '/webhooks/whatsapp',
+        payload: webhookDe('5565999990001', {
+          id: 'wamid.cpf',
+          type: 'text',
+          text: { body: 'meu cpf é 529.982.247-25 ou 52998224725' },
+        }),
+      });
+      const r = await pedir({ url: '/fichas/demo-1' });
+      const corpo = r.body;
+      expect(corpo).not.toContain('52998224725');
+      expect(corpo).not.toContain('529.982.247-25');
+      const eventos = FichaDetalheSchema.parse(r.json()).eventos;
+      expect(
+        eventos.some(
+          (e) =>
+            e.tipo === 'mensagem-recebida' &&
+            e.texto === 'meu cpf é ***.982.247-** ou ***.982.247-**',
+        ),
+      ).toBe(true);
+    });
+
+    it('resposta do intermediário sai mascarada na ficha, mas inteira para o agricultor', async () => {
+      const { pedir, mensageiro } = await montar();
       const r = await pedir({
         method: 'POST',
         url: '/fichas/demo-1/mensagens',
-        payload: { texto },
+        payload: { texto: 'Confirme o CPF 529.982.247-25' },
       });
-      expect(r.statusCode).toBe(422);
-      expect(ErroSchema.parse(r.json()).codigo).toMatch(
-        /^(ENTRADA_INVALIDA|MENSAGEM_VAZIA|MENSAGEM_LONGA_DEMAIS)$/,
-      );
-    }
-    expect(mensageiro.enviadas).toEqual([]);
+      expect(r.statusCode).toBe(201);
+      expect(r.body).not.toContain('529.982.247-25');
+      expect(r.body).toContain('Confirme o CPF ***.982.247-**');
+      expect(mensageiro.enviadas[0]?.texto).toBe('Confirme o CPF 529.982.247-25');
+    });
+  });
+});
+
+describe('webhook: entrega repetida e falha do bot (#21)', () => {
+  const entregar = (app: Awaited<ReturnType<typeof montar>>['app'], id: string, texto: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      payload: webhookDe('5565999990001', { id, type: 'text', text: { body: texto } }),
+    });
+
+  it('a Meta reenviando o mesmo id não duplica a mensagem na linha do tempo', async () => {
+    const { app, pedir, mensageiro } = await montar();
+    expect((await entregar(app, 'wamid.7', 'oi')).statusCode).toBe(200);
+    expect((await entregar(app, 'wamid.7', 'oi')).statusCode).toBe(200);
+    const eventos = FichaDetalheSchema.parse(
+      (await pedir({ url: '/fichas/demo-1' })).json(),
+    ).eventos;
+    expect(eventos.filter((e) => e.tipo === 'mensagem-recebida' && e.texto === 'oi')).toHaveLength(
+      1,
+    );
+    expect(mensageiro.enviadas).toHaveLength(1);
+  });
+
+  it('responde 200 mesmo se o envio da resposta do bot falhar, e a mensagem fica guardada', async () => {
+    const { app, pedir, mensageiro } = await montar();
+    mensageiro.enviarTexto = () => Promise.reject(new Error('Meta fora do ar'));
+    expect((await entregar(app, 'wamid.8', 'socorro')).statusCode).toBe(200);
+    const ficha = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+    expect(ficha.aguardandoResposta).toBe(true);
+    expect(ficha.eventos.at(-1)).toMatchObject({ tipo: 'mensagem-recebida', texto: 'socorro' });
   });
 });

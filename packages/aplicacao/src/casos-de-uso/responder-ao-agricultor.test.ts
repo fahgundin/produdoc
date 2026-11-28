@@ -71,4 +71,31 @@ describe('ResponderAoAgricultor', () => {
     ).rejects.toMatchObject({ codigo: 'FICHA_NAO_ENCONTRADA' });
     expect(mensageiro.enviadas).toEqual([]);
   });
+
+  it('LGPD: CPF na resposta sai inteiro para o agricultor, mas fica mascarado na linha do tempo', async () => {
+    const { repositorio, mensageiro, caso } = await montar();
+    await caso.executar({ ator, fichaId: 'f1', texto: 'Confirme o CPF 529.982.247-25' });
+    expect(mensageiro.enviadas[0]?.texto).toBe('Confirme o CPF 529.982.247-25');
+    const ficha = await repositorio.buscarPorId('f1');
+    expect(JSON.stringify(ficha?.foto().eventos)).not.toContain('529.982.247-25');
+    expect(ficha?.eventos.at(-1)).toMatchObject({ texto: 'Confirme o CPF ***.982.247-**' });
+  });
+
+  it('corrida: o que o webhook grava durante o envio não é apagado pela resposta', async () => {
+    const { repositorio, mensageiro, caso } = await montar();
+    mensageiro.enviarTexto = async () => {
+      const f = await repositorio.buscarPorId('f1');
+      f?.registrarMensagemRecebida(
+        { texto: 'chegou no meio', formato: 'texto', encaminhada: true },
+        new Date('2026-11-30T12:00:00Z'),
+      );
+      if (f) await repositorio.salvar(f);
+    };
+    const devolvida = await caso.executar({ ator, fichaId: 'f1', texto: 'Oi' });
+    const eventos = (await repositorio.buscarPorId('f1'))?.eventos ?? [];
+    expect(eventos.map((e) => e.tipo).slice(-2)).toEqual(['mensagem-recebida', 'mensagem-enviada']);
+    expect(devolvida.eventos).toHaveLength(eventos.length);
+    // A mensagem que chegou antes da resposta foi respondida; o destaque acaba.
+    expect((await repositorio.buscarPorId('f1'))?.aguardandoResposta).toBe(false);
+  });
 });

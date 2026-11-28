@@ -16,7 +16,7 @@ export function extrairMensagens(payload: WebhookWhatsAppDto): MensagemRecebida[
       );
       for (const m of mudanca.value.messages ?? []) {
         const nome = nomes.get(m.from);
-        const base = { telefone: m.from, ...(nome ? { nomePerfil: nome } : {}) };
+        const base = { id: m.id, telefone: m.from, ...(nome ? { nomePerfil: nome } : {}) };
         if (m.type === 'text' && m.text)
           mensagens.push({ ...base, tipo: 'texto', texto: m.text.body });
         if (m.type === 'audio' && m.audio) {
@@ -64,6 +64,12 @@ export async function processarWebhook(
   return { valido: true, resultados };
 }
 
+/** O que vai para o log: nunca o conteúdo da mensagem (pode ter CPF e dado de família). */
+export function resumoParaLog(resultado: ResultadoDoAtendimento) {
+  const { acao } = resultado;
+  return 'fichaId' in resultado ? { acao, fichaId: resultado.fichaId } : { acao };
+}
+
 /** Adaptador de entrada da frente do agricultor (WhatsApp Cloud API). */
 export function rotasDoWhatsApp(
   app: FastifyInstance,
@@ -85,8 +91,18 @@ export function rotasDoWhatsApp(
       return resposta.status(200).send();
     }
     for (const r of processado.resultados) {
-      if (r.ok) req.log.info({ resultado: r.resultado }, 'mensagem do WhatsApp atendida');
-      else req.log.error({ err: r.erro }, 'falha ao atender mensagem do WhatsApp');
+      if (!r.ok) {
+        req.log.error({ err: r.erro }, 'falha ao atender mensagem do WhatsApp');
+        continue;
+      }
+      // Nunca o conteúdo da mensagem no log (pode ter CPF e dado de família).
+      const resumo = resumoParaLog(r.resultado);
+      if (r.resultado.acao === 'recebida-sem-resposta') {
+        // Mensagem salva, resposta do bot não saiu: segue 200 para a Meta não reenviar.
+        req.log.warn({ ...resumo, motivo: r.resultado.motivo }, 'resposta do bot ao WhatsApp falhou');
+      } else {
+        req.log.info(resumo, 'mensagem do WhatsApp atendida');
+      }
     }
     return resposta.status(200).send();
   });

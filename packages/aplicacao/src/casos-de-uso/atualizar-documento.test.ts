@@ -71,6 +71,24 @@ describe('AtualizarDocumento', () => {
     expect(eventos).toMatchObject([{ tipo: 'documento-alterado', documento: 'caf' }]);
   });
 
+  it('corrida: o que chega durante o envio do aviso não é apagado', async () => {
+    const { repositorio, mensageiro, caso } = await montar();
+    mensageiro.enviarTexto = async () => {
+      const f = await repositorio.buscarPorId('f1');
+      f?.registrarMensagemRecebida({ texto: 'oi', formato: 'texto', encaminhada: false }, INSTANTE);
+      if (f) await repositorio.salvar(f);
+    };
+    const devolvida = await caso.executar({
+      ator,
+      fichaId: 'f1',
+      tipo: 'cpf',
+      situacao: 'conferido',
+    });
+    const tipos = (await repositorio.buscarPorId('f1'))?.eventos.map((e) => e.tipo).slice(-3);
+    expect(tipos).toEqual(['documento-alterado', 'mensagem-recebida', 'mensagem-enviada']);
+    expect(devolvida.eventos.at(-1)?.tipo).toBe('mensagem-enviada');
+  });
+
   it('ficha de outra instituição é inexistente para o ator', async () => {
     const { caso } = await montar();
     await expect(

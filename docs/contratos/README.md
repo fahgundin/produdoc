@@ -66,9 +66,23 @@ Tipos de evento: `ficha-criada`, `etapa-alterada`, `ficha-atribuida` e, desde a 
 
 - `mensagem-recebida.encaminhada = true` (pedido de ajuda) fica em destaque, na fila e na ficha
   (`aguardandoResposta`), **até uma pessoa responder**. Resposta automática do bot não conta.
-- `POST /fichas/{id}/mensagens` (`{ "texto": "..." }`, 1 a 4096 caracteres) envia pela porta
-  `Mensageiro` (mesmo número do WhatsApp) e só então registra o evento; se o envio falhar, nada é registrado.
-  Respeita a visibilidade por instituição (ficha de outra instituição responde 404).
+- `POST /fichas/{id}/mensagens` (`{ "texto": "..." }`) envia pela porta `Mensageiro` (mesmo número do
+  WhatsApp) e só então registra o evento; se o envio falhar, nada é registrado. O tamanho é regra do
+  domínio: vazio (ou só espaços) responde 422 `MENSAGEM_VAZIA`, mais de 4096 caracteres 422
+  `MENSAGEM_LONGA_DEMAIS`, corpo sem `texto` 422 `ENTRADA_INVALIDA`. Respeita a visibilidade por
+  instituição (ficha de outra instituição responde 404).
+- **CPF em mensagem:** qualquer sequência de 11 dígitos (com ou sem pontos, traço ou espaços) é
+  mascarada (`***.982.247-**`) antes de entrar na linha do tempo, na mensagem do agricultor e na do
+  intermediário (a mensagem enviada ao agricultor sai como foi escrita). Telefone com DDD, que também
+  tem 11 dígitos, é mascarado junto: preferimos errar para o lado da privacidade.
+- **Webhook do WhatsApp:** cada mensagem recebida guarda o id da Meta (`idExterno`, interno, não vai no
+  contrato HTTP) e uma entrega repetida do mesmo id é ignorada. Depois de salvar a mensagem, o webhook
+  responde 200 mesmo que a resposta do bot falhe (a falha vai para o log sem o texto da mensagem).
+- **Falhas e concorrência:** se o envio der certo e o salvamento falhar, a mensagem saiu mas não fica na
+  linha do tempo (caixa de saída/outbox virá com a persistência real, #15). Depois de enviar, a ficha é
+  relida e o evento é aplicado sobre a versão mais recente, para não apagar o que o webhook gravou durante
+  o envio; bloqueio otimista de verdade também é do #15.
+- **Autores reservados:** `sistema` e `agricultor` não podem ser id de usuário.
 - A fila mostra primeiro as fichas com `aguardandoResposta`, depois as com documento irregular.
 
 ### Dados cadastrais (`FichaDetalhe.dadosCadastrais`)
@@ -80,6 +94,13 @@ Só aparecem os já informados. Cada um tem `valor`, `origem` (`audio`, `texto`,
 Membros saem com `cpfMascarado`; o CPF aberto só é aceito na entrada.
 
 **Dados pessoais:** CPF (do responsável e dos membros) só sai mascarado (`cpfMascarado`). Nunca acrescente CPF aberto a um contrato.
+
+### Variantes novas em respostas
+
+Variante nova em uma união de **saída** (como um tipo novo de evento da linha do tempo) conta como mudança
+**compatível** (sobe a minor), e por isso **todo cliente deve tolerar tipos desconhecidos**. O painel
+ignora evento de tipo que não conhece (`apps/painel/src/servicos/cliente-api.ts`); evento de tipo
+conhecido e malformado continua sendo erro de contrato.
 
 ### Como mudar a API
 

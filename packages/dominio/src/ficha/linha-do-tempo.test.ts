@@ -81,6 +81,48 @@ describe('linha do tempo da ficha (#21)', () => {
     });
   });
 
+  describe('LGPD: CPF digitado em mensagem nunca fica na linha do tempo', () => {
+    it('mascara o CPF da mensagem recebida (texto e transcrição) e da resposta automática', () => {
+      const f = ficha();
+      f.registrarMensagemRecebida(
+        { texto: 'meu cpf é 529.982.247-25', formato: 'texto', encaminhada: false },
+        t1,
+      );
+      f.registrarMensagemRecebida(
+        { texto: 'meu cpf é 52998224725', formato: 'transcricao', encaminhada: false },
+        t1,
+      );
+      f.registrarMensagemAutomatica('Recebi o CPF 529 982 247 25', t1);
+      const textos = f.eventos.flatMap((e) => ('texto' in e ? [e.texto] : []));
+      expect(textos).toEqual([
+        'meu cpf é ***.982.247-**',
+        'meu cpf é ***.982.247-**',
+        'Recebi o CPF ***.982.247-**',
+      ]);
+      expect(JSON.stringify(f.foto())).not.toContain('52998224725');
+    });
+
+    it('mascara o CPF na resposta do intermediário, mas devolve o texto original para enviar', () => {
+      const f = ficha();
+      const enviado = f.responderAoAgricultor('Confirme o CPF 529.982.247-25', 'tecnico-1', t1);
+      expect(enviado).toBe('Confirme o CPF 529.982.247-25');
+      expect(f.eventos.at(-1)).toMatchObject({ texto: 'Confirme o CPF ***.982.247-**' });
+    });
+  });
+
+  describe('mensagem do WhatsApp entregue duas vezes', () => {
+    it('guarda o id externo e reconhece uma entrega repetida', () => {
+      const f = ficha();
+      f.registrarMensagemRecebida(
+        { texto: 'oi', formato: 'texto', encaminhada: false, idExterno: 'wamid.1' },
+        t1,
+      );
+      expect(f.eventos.at(-1)).toMatchObject({ idExterno: 'wamid.1' });
+      expect(f.jaRegistrouMensagem('wamid.1')).toBe(true);
+      expect(f.jaRegistrouMensagem('wamid.2')).toBe(false);
+    });
+  });
+
   describe('mensagem encaminhada para pessoa fica em destaque até alguém responder', () => {
     const encaminhar = (f: FichaFamilia, em: Date) =>
       f.registrarMensagemRecebida({ texto: 'ajuda', formato: 'texto', encaminhada: true }, em);
