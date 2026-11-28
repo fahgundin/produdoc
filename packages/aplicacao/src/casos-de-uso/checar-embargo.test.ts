@@ -161,6 +161,19 @@ describe('ChecarEmbargoDaFicha (política e observação)', () => {
     expect((await doc(repositorio, 'limpa'))?.situacao).toBe('pendente');
   });
 
+  it('base indisponível e CPF não informado não gravam alterou (nada foi alterado)', async () => {
+    const indisponivel = await montar({ indisponivel: true });
+    await expect(indisponivel.caso.executar({ ator, fichaId: 'limpa' })).rejects.toMatchObject({
+      codigo: 'BASE_DE_EMBARGOS_INDISPONIVEL',
+    });
+    expect(indisponivel.trilha.registros).toEqual([]);
+    const semCpf = await montar();
+    await expect(semCpf.caso.executar({ ator, fichaId: 'sem-cpf' })).rejects.toMatchObject({
+      codigo: 'CPF_NAO_INFORMADO',
+    });
+    expect(semCpf.trilha.registros).toEqual([]);
+  });
+
   it('ficha de outra instituição segue 404 (a política não revela que ela existe) e sem trilha', async () => {
     const { trilha, caso } = await montar({ recusadas: ['limpa'] });
     await expect(
