@@ -57,22 +57,42 @@ pnpm --filter @produdoc/api embargos:atualizar --arquivo dados/termo_de_embargo_
 
 A base indexada vai para `apps/api/dados/embargos-ibama.json` (ignorado pelo git; `EMBARGOS_BASE_ARQUIVO`
 muda o caminho). A API em execução recarrega sozinha. O comando só é chamado por uma pessoa (ou por um
-agendador do ambiente, ex. cron diário); **testes nunca usam rede**. A data da base é o `Last-Modified` do
-download. Download com erro ou base vazia não altera a base atual.
+agendador do ambiente, ex. cron diário); **testes nunca usam rede**. A data da base é `ULTIMA_ATUALIZACAO_RELATORIO` do CSV (a fonte melhor); sem ela, o `Last-Modified` do
+download ou a modificação do arquivo local; `--data-da-base` vale primeiro e precisa ser `AAAA-MM-DD`. Download com erro ou base vazia não altera a base atual.
 
 Na amostra fictícia (`apps/api/dados/termo_de_embargo_amostra.csv`) o CPF de teste `111.444.777-35` tem dois
 termos ativos, e os demais casos (cancelado, desembargado, CNPJ, sem documento, data impossível) cobrem as regras.
+
+## Desligada até a #9 (decisão do dono)
+
+A rota `POST /fichas/{id}/checagens/embargo` fica **desligada por padrão**: responde **403
+`CHECAGEM_DE_EMBARGO_DESLIGADA`**. `EMBARGOS_CHECAGEM=sim` liga **só para demonstração**, e então ela só aceita
+ficha fictícia (a definição única de `apps/api/src/dados-ficticios.ts`: `demo-*` e telefones fictícios); outra
+ficha responde **403 `CHECAGEM_SO_FICHA_FICTICIA`**. Quando a #9 entrar, a checagem passa a exigir o
+consentimento do agricultor (registrado em `DECISOES.md`), e `executarAutomatica` deve registrar na trilha de
+acesso (usuário `sistema`, ação `consultou-embargo`).
+
+## Idade da base e atualização periódica
+
+- `EMBARGOS_IDADE_MAXIMA_DIAS` (inteiro >= 1, padrão 30): base com `dataDaBase` mais velha que isso responde
+  **503 `BASE_DE_EMBARGOS_DESATUALIZADA`** e nunca `conferido`. Inválido ou 0 é recusado, com aviso no log, e vale o padrão.
+- `EMBARGOS_RECARGA_MINUTOS` (inteiro >= 1, padrão 60) segue a mesma regra de validação.
+- O download (`embargos:atualizar`) **não tem agendador no MVP**: é tarefa operacional, ex. cron diário
+  (`0 4 * * * cd /app && pnpm --filter @produdoc/api embargos:atualizar`). Sem ela, a base passa do limite e a
+  checagem para de responder, em vez de responder com dado velho.
+- Base ausente e base corrompida são distintas (mensagens e log próprios); duas cargas simultâneas viram uma.
 
 ## Consentimento e LGPD
 
 - A base guarda **só** o documento normalizado, número do termo, data, UF e município. **Nome do embargado
   nunca é gravado.** CPF não é logado.
-- Até a #9 (consentimento) existir, a checagem **só roda acionada pelo intermediário** no painel, sobre uma
-  ficha que ele já vê. **Não há checagem automática nem em lote.**
+- Até a #9 (consentimento) existir, a checagem fica desligada (ver acima) e, ligada, só aceita ficha fictícia.
+  **Não há checagem automática nem em lote.**
 - A regra da checagem automática já está pronta e testada (`ChecarEmbargoDaFicha.executarAutomatica` exige a
   porta `ConsentimentoDeConsulta`), mas nada a chama, e o adaptador atual (`SemConsentimentoRegistrado`)
   responde sempre `false`. A #9 troca esse adaptador.
-- A observação gravada no documento tem número e data do termo (dado público do Ibama), nunca nome.
+- A observação gravada no documento tem número e data do termo (dado público do Ibama), nunca nome; cita no
+  máximo os 5 mais recentes, sem repetir, e "e mais N" (a resposta da checagem traz todos).
 
 ## Limitações
 
