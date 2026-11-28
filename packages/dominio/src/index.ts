@@ -15,6 +15,7 @@ export {
   type DadosNovaFicha,
   type FotoDaFicha,
   type OrigemDaFicha,
+  TAMANHO_MAXIMO_DA_MENSAGEM,
 } from './ficha/ficha-familia';
 export {
   DadosCadastrais,
@@ -44,6 +45,9 @@ export {
   ETAPAS,
   TRANSICOES,
   ETAPA_INICIAL,
+  AUTOR_SISTEMA,
+  AUTOR_AGRICULTOR,
+  type FormatoDaMensagem,
   type Etapa,
   type Autor,
   type Atribuicao,

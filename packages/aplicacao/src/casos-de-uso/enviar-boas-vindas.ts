@@ -19,6 +19,8 @@ export interface EntradaEnviarBoasVindas {
  * - Uma vez por ficha: o envio fica registrado na ficha (evento `boas-vindas-enviada`, com quem
  *   confirmou o consentimento e o telefone) e um segundo pedido é recusado sem enviar nada.
  *   Se o envio falhar, nada é registrado e o pedido pode ser repetido.
+ * - Depois do envio a ficha é relida (como em `ResponderAoAgricultor`), para não apagar o que o webhook
+ *   gravou durante a chamada de rede; o texto enviado entra na linha do tempo como mensagem automática.
  */
 export class EnviarBoasVindas {
   constructor(
@@ -48,10 +50,15 @@ export class EnviarBoasVindas {
         'As boas-vindas já foram enviadas para esta ficha',
       );
     }
-    await this.mensageiro.enviarTexto(ficha.telefone.valor, textoDeBoasVindasDoPainel(ficha));
+    const texto = textoDeBoasVindasDoPainel(ficha);
+    await this.mensageiro.enviarTexto(ficha.telefone.valor, texto);
+
+    const atual = await this.acesso.recarregar(entrada.fichaId);
     const enviadaEm = this.relogio.agora();
-    ficha.registrarBoasVindas(ator.usuarioId, enviadaEm);
-    await this.acesso.salvar(ficha);
+    // Um pedido simultâneo pode ter registrado o convite antes: a mensagem saiu, só não repete o registro.
+    if (!atual.boasVindasEnviadasEm) atual.registrarBoasVindas(ator.usuarioId, enviadaEm);
+    atual.registrarMensagemAutomatica(texto, enviadaEm);
+    await this.acesso.salvar(atual);
     return { enviadaEm };
   }
 }

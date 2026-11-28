@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -69,6 +69,10 @@
           "etapa": {
             "$ref": "#/components/schemas/Etapa"
           },
+          "aguardandoResposta": {
+            "type": "boolean",
+            "description": "Há mensagem encaminhada para uma pessoa que ainda não foi respondida por uma pessoa"
+          },
           "instituicaoId": {
             "type": [
               "string",
@@ -95,6 +99,7 @@
           "progresso",
           "proximoPasso",
           "etapa",
+          "aguardandoResposta",
           "instituicaoId",
           "intermediarioId",
           "atualizadaEm"
@@ -950,7 +955,165 @@
               "telefone",
               "consentimentoConfirmadoPor"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "mensagem-recebida"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "formato": {
+                "type": "string",
+                "enum": [
+                  "texto",
+                  "transcricao"
+                ],
+                "description": "Transcrição de áudio é rascunho: pode ter erros e nunca vira dado sozinha."
+              },
+              "texto": {
+                "type": "string",
+                "description": "CPF digitado pelo agricultor vem mascarado"
+              },
+              "encaminhada": {
+                "type": "boolean",
+                "description": "Passada para uma pessoa; fica em destaque até alguém responder."
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "formato",
+              "texto",
+              "encaminhada"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "mensagem-enviada"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "texto": {
+                "type": "string"
+              },
+              "automatica": {
+                "type": "boolean",
+                "description": "Resposta do bot ou aviso automático. Só a resposta de uma pessoa é `false`."
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "texto",
+              "automatica"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "documento-alterado"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "documento": {
+                "$ref": "#/components/schemas/TipoDeDocumento"
+              },
+              "de": {
+                "$ref": "#/components/schemas/SituacaoDeDocumento"
+              },
+              "para": {
+                "$ref": "#/components/schemas/SituacaoDeDocumento"
+              },
+              "observacao": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "documento",
+              "de",
+              "para"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "dado-alterado"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "campo": {
+                "$ref": "#/components/schemas/NomeDoCampo"
+              },
+              "acao": {
+                "type": "string",
+                "enum": [
+                  "registrado",
+                  "confirmado"
+                ]
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "campo",
+              "acao"
+            ]
           }
+        ]
+      },
+      "NomeDoCampo": {
+        "type": "string",
+        "enum": [
+          "comunidade",
+          "areaHectares",
+          "tipoDePosse",
+          "atividades",
+          "rendaAnualEstimada",
+          "membros"
         ]
       },
       "CriarFichaEntrada": {
@@ -1019,17 +1182,6 @@
         },
         "required": [
           "situacao"
-        ]
-      },
-      "NomeDoCampo": {
-        "type": "string",
-        "enum": [
-          "comunidade",
-          "areaHectares",
-          "tipoDePosse",
-          "atividades",
-          "rendaAnualEstimada",
-          "membros"
         ]
       },
       "RegistrarDadoEntrada": {
@@ -1185,6 +1337,18 @@
         },
         "required": [
           "numero"
+        ]
+      },
+      "EnviarMensagemEntrada": {
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string",
+            "description": "1 a 4096 caracteres (regra do domínio)"
+          }
+        },
+        "required": [
+          "texto"
         ]
       },
       "Sessao": {
@@ -2407,6 +2571,80 @@
           },
           "503": {
             "description": "BASE_DE_EMBARGOS_INDISPONIVEL (não carregada ou corrompida) ou BASE_DE_EMBARGOS_DESATUALIZADA (mais velha que EMBARGOS_IDADE_MAXIMA_DIAS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/mensagens": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Intermediário responde ao agricultor pelo mesmo número do WhatsApp; entra na linha do tempo",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnviarMensagemEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Mensagem enviada; ficha com a linha do tempo atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MENSAGEM_VAZIA, MENSAGEM_LONGA_DEMAIS ou entrada inválida",
             "content": {
               "application/json": {
                 "schema": {
