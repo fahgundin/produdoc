@@ -109,7 +109,8 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
     method: 'post',
     path: '/fichas/{id}/boas-vindas',
     tags: ['Painel'],
-    summary: 'Convida a família para o WhatsApp (só com o consentimento confirmado)',
+    summary:
+      'Convida a família para o WhatsApp: só com consentimento, só ficha criada pelo painel na instituição de quem pede, e uma vez por ficha',
     request: {
       params: IdDaFicha,
       body: { content: { 'application/json': { schema: EnviarBoasVindasEntradaSchema } } },
@@ -120,7 +121,10 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
         content: { 'application/json': { schema: BoasVindasEnviadasSchema } },
       },
       404: erro('Não encontrada'),
-      422: erro('Consentimento não confirmado ou corpo inválido'),
+      409: erro('BOAS_VINDAS_JA_ENVIADAS: já enviadas para esta ficha (nada é reenviado)'),
+      422: erro(
+        'CONSENTIMENTO_NAO_CONFIRMADO, BOAS_VINDAS_NAO_PERMITIDA (só ficha do painel da própria instituição) ou corpo inválido',
+      ),
     },
   });
 

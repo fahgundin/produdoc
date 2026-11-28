@@ -110,6 +110,13 @@ export const ErroSchema = z
   .object({
     codigo: z.string().openapi({ example: 'FICHA_NAO_ENCONTRADA' }),
     mensagem: z.string(),
+    campos: z
+      .array(z.object({ campo: z.string(), motivo: z.string() }))
+      .optional()
+      .openapi({
+        description:
+          'Só em ENTRADA_INVALIDA: cada campo do corpo recusado, com o caminho (ex.: `uf`) e o motivo.',
+      }),
   })
   .openapi('Erro');
 
