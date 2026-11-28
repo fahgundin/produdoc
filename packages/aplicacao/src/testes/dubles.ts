@@ -10,6 +10,7 @@ import { ErroDeAplicacao } from '../erros';
 import type {
   ConsentimentoDeConsulta,
   ConsultaDeEmbargos,
+  PoliticaDeChecagemDeEmbargo,
   ResultadoDaConsultaDeEmbargos,
   TermoDeEmbargo,
 } from '../portas/consulta-de-embargos';
@@ -23,6 +24,8 @@ import type {
 import type { FiltroDeFichas, RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 import type { Mensageiro } from '../portas/mensageiro';
 import type { Transcritor } from '../portas/transcritor';
+import type { ExtratorDeDados, ResultadoDaExtracao } from '../portas/extrator-de-dados';
+import type { NomeDoCampo } from '@produdoc/dominio';
 import type { Relogio } from '../portas/relogio';
 import type { GeradorDeId } from '../portas/gerador-de-id';
 
@@ -69,6 +72,19 @@ export class TranscritorFixo implements Transcritor {
   constructor(private readonly texto = 'texto transcrito') {}
   async transcrever(): Promise<string> {
     return this.texto;
+  }
+}
+
+/** Devolve sempre o mesmo resultado e guarda o que lhe foi pedido. */
+export class ExtratorFixo implements ExtratorDeDados {
+  readonly pedidos: { transcricao: string; camposVazios: readonly NomeDoCampo[] }[] = [];
+  constructor(private readonly resultado: ResultadoDaExtracao = { sugestoes: [], naoSabe: [] }) {}
+  async extrair(
+    transcricao: string,
+    camposVazios: readonly NomeDoCampo[],
+  ): Promise<ResultadoDaExtracao> {
+    this.pedidos.push({ transcricao, camposVazios });
+    return this.resultado;
   }
 }
 
@@ -174,6 +190,24 @@ export class ConsentimentoFixo implements ConsentimentoDeConsulta {
   constructor(private readonly fichasComConsentimento: readonly string[] = []) {}
   async registrado(fichaId: string): Promise<boolean> {
     return this.fichasComConsentimento.includes(fichaId);
+  }
+}
+
+/** Política da checagem de embargo para testes: ligada (padrão) ou desligada; `recusadas` = ids de ficha não permitidos. */
+export class PoliticaDeEmbargoFixa implements PoliticaDeChecagemDeEmbargo {
+  constructor(
+    private readonly ligada = true,
+    private readonly recusadas: readonly string[] = [],
+  ) {}
+  exigirLigada(): void {
+    if (!this.ligada) {
+      throw new ErroDeAplicacao('CHECAGEM_DE_EMBARGO_DESLIGADA', 'Checagem de embargo desligada');
+    }
+  }
+  exigirPermitida(ficha: FichaFamilia): void {
+    if (this.recusadas.includes(ficha.id)) {
+      throw new ErroDeAplicacao('CHECAGEM_SO_FICHA_FICTICIA', 'Só ficha fictícia');
+    }
   }
 }
 

@@ -1,3 +1,5 @@
+import type { FichaFamilia } from '@produdoc/dominio';
+
 /** Um termo de embargo ativo encontrado na base aberta do Ibama. Sem nome do autuado, de propósito. */
 export interface TermoDeEmbargo {
   /** Número do termo, como o Ibama publica (ex.: `569404-E`). */
@@ -35,4 +37,18 @@ export interface ConsultaDeEmbargos {
  */
 export interface ConsentimentoDeConsulta {
   registrado(fichaId: string): Promise<boolean>;
+}
+
+/**
+ * Porta de entrada da regra de quando a checagem de embargo pode rodar (decisão do dono em #45: desligada
+ * até o consentimento da #9; ligada só para demonstração, só com ficha fictícia).
+ *
+ * Garante:
+ * - `exigirLigada` lança `ErroDeAplicacao('CHECAGEM_DE_EMBARGO_DESLIGADA')` se a checagem estiver desligada;
+ * - `exigirPermitida` lança `ErroDeAplicacao('CHECAGEM_SO_FICHA_FICTICIA')` se a ficha não puder ser checada;
+ * - nenhuma das duas consulta a base nem grava nada.
+ */
+export interface PoliticaDeChecagemDeEmbargo {
+  exigirLigada(): void;
+  exigirPermitida(ficha: FichaFamilia): void;
 }

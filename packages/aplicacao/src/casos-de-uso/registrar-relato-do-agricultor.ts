@@ -1,0 +1,83 @@
+import { ErroDeDominio, NOMES_DOS_CAMPOS, type NomeDoCampo } from '@produdoc/dominio';
+import type { ExtratorDeDados } from '../portas/extrator-de-dados';
+import type { Relogio } from '../portas/relogio';
+import type { RepositorioDeFichas } from '../portas/repositorio-de-fichas';
+
+/** Abaixo disto, o valor entra como rascunho marcado para o intermediário revisar. */
+export const LIMIAR_DE_CONFIANCA = 0.7;
+
+export interface EntradaRegistrarRelato {
+  fichaId: string;
+  /** O que o agricultor falou: texto digitado ou transcrição do áudio. */
+  texto: string;
+  origem: 'audio' | 'texto';
+}
+
+export interface ResultadoDoRelato {
+  registrados: NomeDoCampo[];
+  /** Subconjunto de `registrados` com confiança baixa. */
+  paraRevisar: NomeDoCampo[];
+  /** Sugestões descartadas: campo já conferido pelo intermediário ou valor inválido. */
+  ignorados: NomeDoCampo[];
+  /** Campos que o agricultor disse não saber. */
+  naoSabe: NomeDoCampo[];
+  extracaoFalhou: boolean;
+}
+
+const vazio = (): ResultadoDoRelato => ({
+  registrados: [],
+  paraRevisar: [],
+  ignorados: [],
+  naoSabe: [],
+  extracaoFalhou: false,
+});
+
+/** Marca de áudio sem transcrição (ex.: "[áudio recebido ...]") ou fala curta demais. */
+const semConteudo = (texto: string) => texto.trim().length < 3 || texto.trim().startsWith('[');
+
+/**
+ * O agricultor contou algo (texto ou áudio): extrai os dados cadastrais ainda vazios e os guarda como
+ * rascunho, com a origem do relato. Nunca sobrescreve dado conferido (o domínio recusa e aqui só se
+ * descarta a sugestão). Falha do extrator não derruba o atendimento: o relato só deixa de ser lido.
+ */
+export class RegistrarRelatoDoAgricultor {
+  constructor(
+    private readonly repositorio: RepositorioDeFichas,
+    private readonly extrator: ExtratorDeDados,
+    private readonly relogio: Relogio,
+  ) {}
+
+  async executar(entrada: EntradaRegistrarRelato): Promise<ResultadoDoRelato> {
+    if (semConteudo(entrada.texto)) return vazio();
+    const ficha = await this.repositorio.buscarPorId(entrada.fichaId);
+    if (!ficha) return vazio();
+
+    const vazios = NOMES_DOS_CAMPOS.filter((n) => !ficha.dados.campo(n));
+    if (vazios.length === 0) return vazio();
+
+    let extraido;
+    try {
+      extraido = await this.extrator.extrair(entrada.texto, vazios);
+    } catch {
+      return { ...vazio(), extracaoFalhou: true };
+    }
+
+    const agora = this.relogio.agora();
+    const resultado: ResultadoDoRelato = { ...vazio(), naoSabe: [...extraido.naoSabe] };
+    for (const s of extraido.sugestoes) {
+      const revisar = s.confianca < LIMIAR_DE_CONFIANCA;
+      try {
+        ficha.registrarDado(s.campo, s.valor as never, entrada.origem, agora, {
+          precisaRevisao: revisar,
+        });
+        resultado.registrados.push(s.campo);
+        if (revisar) resultado.paraRevisar.push(s.campo);
+      } catch (erro) {
+        if (!(erro instanceof ErroDeDominio)) throw erro;
+        resultado.ignorados.push(s.campo);
+      }
+    }
+    if (resultado.registrados.length > 0) await this.repositorio.salvar(ficha);
+    return resultado;
+  }
+}

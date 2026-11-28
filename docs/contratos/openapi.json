@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -275,6 +275,10 @@
                 "type": "string",
                 "format": "date-time"
               },
+              "precisaRevisao": {
+                "type": "boolean",
+                "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -298,6 +302,10 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "precisaRevisao": {
+                      "type": "boolean",
+                      "description": "Extraído com confiança baixa: o intermediário deve conferir."
+                    },
                     "substituidoEm": {
                       "type": "string",
                       "format": "date-time"
@@ -308,6 +316,7 @@
                     "origem",
                     "confirmacao",
                     "registradoEm",
+                    "precisaRevisao",
                     "substituidoEm"
                   ]
                 }
@@ -318,6 +327,7 @@
               "origem",
               "confirmacao",
               "registradoEm",
+              "precisaRevisao",
               "historico"
             ]
           },
@@ -343,6 +353,10 @@
                 "type": "string",
                 "format": "date-time"
               },
+              "precisaRevisao": {
+                "type": "boolean",
+                "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -367,6 +381,10 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "precisaRevisao": {
+                      "type": "boolean",
+                      "description": "Extraído com confiança baixa: o intermediário deve conferir."
+                    },
                     "substituidoEm": {
                       "type": "string",
                       "format": "date-time"
@@ -377,6 +395,7 @@
                     "origem",
                     "confirmacao",
                     "registradoEm",
+                    "precisaRevisao",
                     "substituidoEm"
                   ]
                 }
@@ -387,6 +406,7 @@
               "origem",
               "confirmacao",
               "registradoEm",
+              "precisaRevisao",
               "historico"
             ]
           },
@@ -410,6 +430,10 @@
                 "type": "string",
                 "format": "date-time"
               },
+              "precisaRevisao": {
+                "type": "boolean",
+                "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -432,6 +456,10 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "precisaRevisao": {
+                      "type": "boolean",
+                      "description": "Extraído com confiança baixa: o intermediário deve conferir."
+                    },
                     "substituidoEm": {
                       "type": "string",
                       "format": "date-time"
@@ -442,6 +470,7 @@
                     "origem",
                     "confirmacao",
                     "registradoEm",
+                    "precisaRevisao",
                     "substituidoEm"
                   ]
                 }
@@ -452,6 +481,7 @@
               "origem",
               "confirmacao",
               "registradoEm",
+              "precisaRevisao",
               "historico"
             ]
           },
@@ -479,6 +509,10 @@
                 "type": "string",
                 "format": "date-time"
               },
+              "precisaRevisao": {
+                "type": "boolean",
+                "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -505,6 +539,10 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "precisaRevisao": {
+                      "type": "boolean",
+                      "description": "Extraído com confiança baixa: o intermediário deve conferir."
+                    },
                     "substituidoEm": {
                       "type": "string",
                       "format": "date-time"
@@ -515,6 +553,7 @@
                     "origem",
                     "confirmacao",
                     "registradoEm",
+                    "precisaRevisao",
                     "substituidoEm"
                   ]
                 }
@@ -525,6 +564,7 @@
               "origem",
               "confirmacao",
               "registradoEm",
+              "precisaRevisao",
               "historico"
             ]
           },
@@ -550,6 +590,10 @@
                 "type": "string",
                 "format": "date-time"
               },
+              "precisaRevisao": {
+                "type": "boolean",
+                "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -574,6 +618,10 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "precisaRevisao": {
+                      "type": "boolean",
+                      "description": "Extraído com confiança baixa: o intermediário deve conferir."
+                    },
                     "substituidoEm": {
                       "type": "string",
                       "format": "date-time"
@@ -584,6 +632,7 @@
                     "origem",
                     "confirmacao",
                     "registradoEm",
+                    "precisaRevisao",
                     "substituidoEm"
                   ]
                 }
@@ -594,6 +643,7 @@
               "origem",
               "confirmacao",
               "registradoEm",
+              "precisaRevisao",
               "historico"
             ]
           },
@@ -620,6 +670,10 @@
                 "type": "string",
                 "format": "date-time"
               },
+              "precisaRevisao": {
+                "type": "boolean",
+                "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -645,6 +699,10 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "precisaRevisao": {
+                      "type": "boolean",
+                      "description": "Extraído com confiança baixa: o intermediário deve conferir."
+                    },
                     "substituidoEm": {
                       "type": "string",
                       "format": "date-time"
@@ -655,6 +713,7 @@
                     "origem",
                     "confirmacao",
                     "registradoEm",
+                    "precisaRevisao",
                     "substituidoEm"
                   ]
                 }
@@ -665,6 +724,7 @@
               "origem",
               "confirmacao",
               "registradoEm",
+              "precisaRevisao",
               "historico"
             ]
           }
@@ -2315,6 +2375,16 @@
               }
             }
           },
+          "403": {
+            "description": "CHECAGEM_DE_EMBARGO_DESLIGADA (desligada por padrão até o consentimento, #9) ou CHECAGEM_SO_FICHA_FICTICIA (ligada só para demonstração)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Não encontrada",
             "content": {
@@ -2336,7 +2406,7 @@
             }
           },
           "503": {
-            "description": "BASE_DE_EMBARGOS_INDISPONIVEL: a base do Ibama ainda não foi carregada",
+            "description": "BASE_DE_EMBARGOS_INDISPONIVEL (não carregada ou corrompida) ou BASE_DE_EMBARGOS_DESATUALIZADA (mais velha que EMBARGOS_IDADE_MAXIMA_DIAS)",
             "content": {
               "application/json": {
                 "schema": {

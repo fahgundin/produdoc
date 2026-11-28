@@ -17,9 +17,12 @@ import {
   ListarFichas,
   MudarEtapa,
   RegistrarDadoCadastral,
+  RegistrarRelatoDoAgricultor,
   type CifradorDeSenha,
   type ConsentimentoDeConsulta,
   type ConsultaDeEmbargos,
+  type ExtratorDeDados,
+  type PoliticaDeChecagemDeEmbargo,
   type GeradorDeId,
   type Mensageiro,
   type Relogio,
@@ -29,7 +32,7 @@ import {
   type Transcritor,
   type TrilhaDeAuditoria,
 } from '@produdoc/aplicacao';
-import Fastify from 'fastify';
+import Fastify, { type FastifyBaseLogger } from 'fastify';
 import { rotasDeDebug } from './adaptadores/entrada/http/rotas-debug';
 import { rotasDeFichas } from './adaptadores/entrada/http/rotas-fichas';
 import { rotasDoWhatsApp } from './adaptadores/entrada/http/rotas-whatsapp';
@@ -48,10 +51,19 @@ import {
   TranscritorDeDesenvolvimento,
 } from './adaptadores/saida/desenvolvimento/simulacoes';
 import { ConsultaDeEmbargosEmArquivo } from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
+import { PoliticaDeEmbargoDeDemonstracao } from './adaptadores/saida/politica-de-embargo';
 import { SemConsentimentoRegistrado } from './adaptadores/saida/sem-consentimento-registrado';
 import { MensageiroConsole } from './adaptadores/saida/mensageiro-console';
 import { MensageiroEvolution } from './adaptadores/saida/mensageiro-evolution';
 import { SessoesAssinadas } from './adaptadores/saida/sessoes-assinadas';
+import { criarClienteAnthropic } from './adaptadores/saida/cliente-anthropic';
+import {
+  ExtratorComClaude,
+  LIMITES_PADRAO,
+  MODELO_PADRAO,
+} from './adaptadores/saida/extrator-com-claude';
+import { ExtratorComReserva } from './adaptadores/saida/extrator-com-reserva';
+import { ExtratorPorRegras } from './adaptadores/saida/extrator-por-regras';
 import { TranscritorIndisponivel } from './adaptadores/saida/transcritor-indisponivel';
 import { Diagnostico, type AdaptadorDiagnosticavel } from './desenvolvimento/diagnostico';
 import { Conversas, Simulacoes } from './desenvolvimento/estado';
@@ -129,7 +141,9 @@ export interface Dependencias {
   mensageiro: Mensageiro;
   consultaDeEmbargos: ConsultaDeEmbargos;
   consentimento: ConsentimentoDeConsulta;
+  politicaDeEmbargo: PoliticaDeChecagemDeEmbargo;
   transcritor: Transcritor;
+  extrator: ExtratorDeDados;
   relogio: Relogio;
   ids: GeradorDeId;
   /** Segredo que a Evolution manda no cabeçalho `x-webhook-secret`; vazio recusa tudo. */
@@ -138,6 +152,39 @@ export interface Dependencias {
   debug: ConfigDoDebug;
   /** Como a persistência aparece no diagnóstico do debug (o servidor informa quando usa PostgreSQL). */
   diagnosticoDaPersistencia: AdaptadorDiagnosticavel;
+}
+
+export interface ConfigDosEmbargos {
+  /** `EMBARGOS_CHECAGEM=sim`: só demonstração, só ficha fictícia (#45). Desligada por padrão. */
+  checagemLigada: boolean;
+  /** `EMBARGOS_IDADE_MAXIMA_DIAS`: base mais velha que isso responde 503 (padrão 30). */
+  idadeMaximaDias: number;
+  /** `EMBARGOS_RECARGA_MINUTOS`: de quanto em quanto tempo a API confere o arquivo (padrão 60). */
+  recargaMinutos: number;
+  /** Valores inválidos recusados (o padrão foi usado no lugar). */
+  avisos: string[];
+}
+
+export const IDADE_MAXIMA_PADRAO_DIAS = 30;
+export const RECARGA_PADRAO_MINUTOS = 60;
+
+/** Lê as variáveis dos embargos. Inteiro menor que 1, vazio ou não numérico é recusado e vira o padrão. */
+export function configDosEmbargos(env: Record<string, string | undefined>): ConfigDosEmbargos {
+  const avisos: string[] = [];
+  const inteiro = (nome: string, padrao: number) => {
+    const bruto = env[nome];
+    if (bruto === undefined || bruto === '') return padrao;
+    const n = Number(bruto);
+    if (Number.isInteger(n) && n >= 1) return n;
+    avisos.push(`${nome}="${bruto}" é inválido (inteiro maior ou igual a 1): usando ${padrao}.`);
+    return padrao;
+  };
+  return {
+    checagemLigada: env.EMBARGOS_CHECAGEM === 'sim',
+    idadeMaximaDias: inteiro('EMBARGOS_IDADE_MAXIMA_DIAS', IDADE_MAXIMA_PADRAO_DIAS),
+    recargaMinutos: inteiro('EMBARGOS_RECARGA_MINUTOS', RECARGA_PADRAO_MINUTOS),
+    avisos,
+  };
 }
 
 /** Base de embargos indexada por `embargos:atualizar`; o caminho padrão não depende do diretório atual. */
@@ -149,20 +196,59 @@ export const caminhoDaBaseDeEmbargos = () =>
 const segredoDaSessao = () => process.env.SESSAO_SEGREDO ?? randomBytes(48).toString('base64url');
 
 /**
+ * Extrator padrão: por regras (determinístico). Com ANTHROPIC_API_KEY, tenta o Claude e, se ele
+ * falhar ou estourar o teto de custo, cai nas regras (docs/adr/0008).
+ */
+function extratorPadrao(relogio: Relogio, aoFalhar: (erro: unknown) => void): ExtratorDeDados {
+  const regras = new ExtratorPorRegras();
+  const chave = process.env.ANTHROPIC_API_KEY;
+  if (!chave) return regras;
+  const limiteDiario = Number(process.env.ANTHROPIC_LIMITE_DIARIO);
+  const claude = new ExtratorComClaude(
+    criarClienteAnthropic(chave),
+    relogio,
+    {
+      ...LIMITES_PADRAO,
+      ...(Number.isInteger(limiteDiario) && limiteDiario > 0
+        ? { chamadasPorDia: limiteDiario }
+        : {}),
+    },
+    process.env.ANTHROPIC_MODELO || MODELO_PADRAO,
+  );
+  return new ExtratorComReserva(claude, regras, aoFalhar);
+}
+
+/**
  * Raiz de composição: ÚNICO lugar que conhece adaptadores concretos.
  * Testes passam dublês por aqui; produção usa os padrões.
  */
 export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
   const relogio = sobrescritas.relogio ?? new RelogioDoSistema();
+  const registro: { log?: FastifyBaseLogger } = {};
   const d: Dependencias = {
+    extrator:
+      sobrescritas.extrator ??
+      extratorPadrao(relogio, (erro) =>
+        // Só o tipo do erro: a mensagem do provedor pode ecoar trecho da fala.
+        registro.log?.warn(
+          { erro: erro instanceof Error ? erro.name : 'desconhecido' },
+          'extração com modelo falhou; usando regras',
+        ),
+      ),
     repositorio: new RepositorioDeFichasEmMemoria(),
     usuarios: new RepositorioDeUsuariosEmMemoria(),
     trilha: new TrilhaDeAuditoriaEmMemoria(),
     cifrador: new CifradorScrypt(),
     sessoes: new SessoesAssinadas(segredoDaSessao(), relogio),
     mensageiro: sobrescritas.mensageiro ?? mensageiroDoAmbiente(process.env, relogio),
-    consultaDeEmbargos: new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos()),
+    consultaDeEmbargos: new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos(), {
+      idadeMaximaDias: configDosEmbargos(process.env).idadeMaximaDias,
+      agora: () => relogio.agora(),
+    }),
     consentimento: new SemConsentimentoRegistrado(),
+    politicaDeEmbargo: new PoliticaDeEmbargoDeDemonstracao(
+      configDosEmbargos(process.env).checagemLigada,
+    ),
     transcritor: new TranscritorIndisponivel(),
     relogio,
     ids: new GeradorDeUuid(),
@@ -186,6 +272,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
   const acesso = new AcessoAFichas(d.repositorio, d.trilha, d.relogio);
 
   const app = Fastify({ logger: d.log });
+  registro.log = app.log;
   app.setErrorHandler(tratarErro);
   app.get('/saude', async () => ({ ok: true }));
 
@@ -197,6 +284,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     d.transcritor,
     d.ids,
     d.relogio,
+    new RegistrarRelatoDoAgricultor(d.repositorio, d.extrator, d.relogio),
   );
   const webhook = rotasDoWhatsApp(app, { atender, segredo: d.segredoDoWebhookWhatsApp });
   app.addHook('onClose', webhook.ocioso);
@@ -222,6 +310,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
         d.consultaDeEmbargos,
         d.consentimento,
         d.relogio,
+        d.politicaDeEmbargo,
       ),
     });
   });
@@ -269,11 +358,21 @@ function prepararDebug(d: Dependencias) {
         observacao: 'Serviço real ainda não implementado (#10)',
       },
       {
+        porta: 'extrator de dados do relato',
+        adaptador: process.env.ANTHROPIC_API_KEY
+          ? 'Claude (modelo de linguagem), com regras como reserva'
+          : 'regras em português (determinístico)',
+        tipo: 'real',
+        observacao: process.env.ANTHROPIC_API_KEY
+          ? 'Só a fala e os nomes dos campos vão ao provedor; sem CPF nem telefone (ADR 0008)'
+          : 'Sem ANTHROPIC_API_KEY: só regras, sem rede (ADR 0008)',
+      },
+      {
         porta: 'consulta de embargos (Ibama)',
         adaptador: 'base aberta em arquivo, indexada em memória',
         tipo: 'real',
         observacao:
-          'Precisa de "pnpm --filter @produdoc/api embargos:atualizar" (docs/integracoes/embargos-ibama.md)',
+          'Precisa de "pnpm --filter @produdoc/api embargos:atualizar" e de base recente (EMBARGOS_IDADE_MAXIMA_DIAS); docs/integracoes/embargos-ibama.md',
         verificar: async () => {
           const { dataDaBase } = await d.consultaDeEmbargos.consultarPorCpf('00000000000');
           return `base de ${dataDaBase} carregada`;
@@ -284,7 +383,7 @@ function prepararDebug(d: Dependencias) {
         adaptador: 'nenhum consentimento registrado',
         tipo: 'nao-configurado',
         observacao:
-          'Registro de consentimento (#9) ainda não implementado: só a checagem acionada pelo intermediário roda',
+          'Registro de consentimento (#9) ainda não implementado: a checagem de embargo fica desligada (EMBARGOS_CHECAGEM) e, ligada, só aceita ficha fictícia',
       },
       {
         porta: 'sessões do painel',
@@ -327,7 +426,7 @@ function prepararDebug(d: Dependencias) {
         ),
       ),
       transcritor: rastreador.rastrear('transcritor', transcritor),
-      consultaDeEmbargos: rastreador.rastrear('embargos', d.consultaDeEmbargos),
+      extrator: rastreador.rastrear('extrator', d.extrator),
     },
   };
 }

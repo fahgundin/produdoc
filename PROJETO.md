@@ -88,6 +88,7 @@ a base legal da LGPD (ver "Perguntas em aberto").
       [docs/integracoes/whatsapp.md](docs/integracoes/whatsapp.md)
 - [ ] Baixar a mídia recebida (áudio e foto) (#42)
 - [ ] Receber foto de documento e marcar como `enviado`
+- [x] Dados cadastrais extraídos do que o agricultor conta (rascunho; confiança baixa marcada para revisão; texto hoje, áudio quando houver transcrição)
 - [ ] Transcrição de áudio (adaptador da porta `Transcritor`)
 - [ ] Coleta por áudio guiada, uma pergunta por vez, com extração dos dados cadastrais (#11, #12)
 - [ ] Devolutiva ao agricultor dos dados extraídos, para confirmar ou corrigir (#13)

@@ -12,6 +12,18 @@ interface BaseCarregada {
   modificadoEm: number;
 }
 
+/** Resultado de uma tentativa de carga: o motivo, para quem chama poder logar (sem CPF). */
+export type MotivoDaCarga = 'ausente' | 'corrompida' | 'inalterada' | 'recarregada';
+
+export interface OpcoesDaConsultaDeEmbargos {
+  /** Base mais velha que isso (pela `dataDaBase`) responde `BASE_DE_EMBARGOS_DESATUALIZADA`. Sem limite se omitido. */
+  idadeMaximaDias?: number;
+  /** Relógio injetável (testes). Padrão: agora. */
+  agora?: () => Date;
+}
+
+const DIA_EM_MS = 86_400_000;
+
 /**
  * Consulta de embargos do Ibama sobre a base indexada em arquivo (gerada por `embargos:atualizar`).
  * A base fica em memória, indexada por documento; consultar não toca em disco nem na rede.
@@ -19,14 +31,37 @@ interface BaseCarregada {
  */
 export class ConsultaDeEmbargosEmArquivo implements ConsultaDeEmbargos {
   private base: BaseCarregada | undefined;
+  private emAndamento: Promise<MotivoDaCarga> | undefined;
+  private ultimoMotivo: MotivoDaCarga | undefined;
 
-  constructor(private readonly caminho: string) {}
+  constructor(
+    private readonly caminho: string,
+    private readonly opcoes: OpcoesDaConsultaDeEmbargos = {},
+  ) {}
 
-  /** Recarrega se o arquivo mudou. Arquivo ausente ou corrompido mantém a base anterior. */
-  async recarregarSeMudou(): Promise<boolean> {
+  /**
+   * Recarrega se o arquivo mudou. Ausente ou corrompido mantém a base anterior (e diz qual dos dois foi).
+   * Duas chamadas simultâneas compartilham a mesma carga.
+   */
+  recarregarSeMudou(): Promise<MotivoDaCarga> {
+    this.emAndamento ??= this.carregar()
+      .then((motivo) => (this.ultimoMotivo = motivo))
+      .finally(() => {
+        this.emAndamento = undefined;
+      });
+    return this.emAndamento;
+  }
+
+  private async carregar(): Promise<MotivoDaCarga> {
+    let mtimeMs: number;
     try {
-      const { mtimeMs } = await stat(this.caminho);
-      if (this.base && this.base.modificadoEm === mtimeMs) return false;
+      ({ mtimeMs } = await stat(this.caminho));
+    } catch (erro) {
+      if ((erro as NodeJS.ErrnoException).code === 'ENOENT') return 'ausente';
+      return 'corrompida';
+    }
+    if (this.base && this.base.modificadoEm === mtimeMs) return 'inalterada';
+    try {
       const lida = await lerBase(this.caminho);
       const porDocumento = new Map<string, TermoIndexado[]>();
       for (const t of lida.termos) {
@@ -35,19 +70,38 @@ export class ConsultaDeEmbargosEmArquivo implements ConsultaDeEmbargos {
         else porDocumento.set(t.documento, [t]);
       }
       this.base = { dataDaBase: lida.dataDaBase, porDocumento, modificadoEm: mtimeMs };
-      return true;
+      return 'recarregada';
     } catch {
-      return false;
+      return 'corrompida';
     }
+  }
+
+  /** Mensagem de por que a base não está disponível (sem CPF). */
+  private semBase(): ErroDeAplicacao {
+    return new ErroDeAplicacao(
+      'BASE_DE_EMBARGOS_INDISPONIVEL',
+      this.ultimoMotivo === 'corrompida'
+        ? 'A base de embargos do Ibama está corrompida. Gere-a de novo com "pnpm --filter @produdoc/api embargos:atualizar".'
+        : 'A base de embargos do Ibama ainda não foi carregada. Rode "pnpm --filter @produdoc/api embargos:atualizar".',
+    );
   }
 
   async consultarPorCpf(cpf: string): Promise<ResultadoDaConsultaDeEmbargos> {
     if (!this.base) await this.recarregarSeMudou();
-    if (!this.base) {
-      throw new ErroDeAplicacao(
-        'BASE_DE_EMBARGOS_INDISPONIVEL',
-        'A base de embargos do Ibama ainda não foi carregada. Rode "pnpm --filter @produdoc/api embargos:atualizar".',
+    if (!this.base) throw this.semBase();
+    const limite = this.opcoes.idadeMaximaDias;
+    if (limite !== undefined) {
+      const idade = Math.floor(
+        ((this.opcoes.agora?.() ?? new Date()).getTime() -
+          new Date(`${this.base.dataDaBase}T00:00:00Z`).getTime()) /
+          DIA_EM_MS,
       );
+      if (idade > limite) {
+        throw new ErroDeAplicacao(
+          'BASE_DE_EMBARGOS_DESATUALIZADA',
+          `A base de embargos do Ibama é de ${this.base.dataDaBase} (${idade} dias; o limite é ${limite}). Atualize com "pnpm --filter @produdoc/api embargos:atualizar".`,
+        );
+      }
     }
     const termos = (this.base.porDocumento.get(cpf.replace(/\D/g, '')) ?? []).map((t) => ({
       numero: t.numero,
