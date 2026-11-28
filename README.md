@@ -55,16 +55,18 @@ curl -X POST localhost:3333/sessoes -H 'content-type: application/json' \
 # use o "token" devolvido em: -H "authorization: Bearer <token>"
 ```
 
-Simular uma mensagem de WhatsApp chegando:
+Simular uma mensagem de WhatsApp chegando (o segredo é o `EVOLUTION_WEBHOOK_SECRET` do `.env`):
 
 ```bash
-curl -X POST localhost:3333/webhooks/whatsapp -H 'content-type: application/json' -d '{
-  "object":"whatsapp_business_account",
-  "entry":[{"changes":[{"value":{
-    "contacts":[{"wa_id":"5565999990077","profile":{"name":"Seu Zé"}}],
-    "messages":[{"from":"5565999990077","id":"w1","timestamp":"1","type":"text","text":{"body":"oi"}}]
-  }}]}]}'
+curl -X POST localhost:3333/webhooks/whatsapp -H 'content-type: application/json' \
+  -H 'x-webhook-secret: troque-me' -d '{
+  "event":"messages.upsert","instance":"produdoc",
+  "data":{"key":{"remoteJid":"556599990077@s.whatsapp.net","fromMe":false,"id":"w1"},
+    "pushName":"Seu Zé","message":{"conversation":"oi"}}}'
 ```
+
+O canal de WhatsApp usa a [Evolution API](https://github.com/evolution-foundation/evolution-api), que não é
+a API oficial da Meta ([riscos e configuração](docs/integracoes/whatsapp.md)).
 
 ## Como contribuir
 

@@ -1,4 +1,10 @@
-import { FichaFamilia, Usuario, type FotoDaFicha, type FotoDoUsuario } from '@produdoc/dominio';
+import {
+  FichaFamilia,
+  Telefone,
+  Usuario,
+  type FotoDaFicha,
+  type FotoDoUsuario,
+} from '@produdoc/dominio';
 import type { Ator } from '../acesso';
 import { ErroDeAplicacao } from '../erros';
 import type {
@@ -37,7 +43,8 @@ export class RepositorioDeFichasEmMemoria implements RepositorioDeFichas {
   }
 
   async buscarPorTelefone(telefone: string): Promise<FichaFamilia | undefined> {
-    const foto = [...this.fotos.values()].find((f) => f.telefone === telefone);
+    const formas = Telefone.formasDe(telefone);
+    const foto = [...this.fotos.values()].find((f) => formas.includes(f.telefone));
     return foto ? FichaFamilia.restaurar(copiar(foto)) : undefined;
   }
 

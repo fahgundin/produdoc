@@ -153,41 +153,25 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
       painelUrl: d.painelUrl,
     });
 
-    /** Simula uma mensagem do agricultor montando o payload da Meta e passando pelo processamento do webhook. */
+    /** Simula uma mensagem do agricultor montando o payload da Evolution e passando pelo processamento do webhook. */
     let contador = 0;
     const simularMensagem = async (bruta: MensagemSimuladaEntradaDto) => {
       const entrada = MensagemSimuladaEntradaSchema.parse(bruta);
       const telefone = normalizar(entrada.telefone);
-      const mensagem =
+      // No áudio, o `key.id` é a referência que o transcritor simulado conhece.
+      const id =
         entrada.tipo === 'audio'
-          ? { type: 'audio', audio: { id: d.audios.registrarAudio(entrada.texto) } }
-          : { type: 'text', text: { body: entrada.texto } };
+          ? d.audios.registrarAudio(entrada.texto)
+          : `debug-${(contador += 1)}`;
       const payload = {
-        object: 'whatsapp_business_account',
-        entry: [
-          {
-            changes: [
-              {
-                value: {
-                  contacts: [
-                    {
-                      wa_id: telefone,
-                      ...(entrada.nomePerfil ? { profile: { name: entrada.nomePerfil } } : {}),
-                    },
-                  ],
-                  messages: [
-                    {
-                      from: telefone,
-                      id: `debug-${(contador += 1)}`,
-                      timestamp: String(Math.floor(d.relogio.agora().getTime() / 1000)),
-                      ...mensagem,
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        ],
+        event: 'messages.upsert',
+        instance: 'debug',
+        data: {
+          key: { remoteJid: `${telefone}@s.whatsapp.net`, fromMe: false, id },
+          ...(entrada.nomePerfil ? { pushName: entrada.nomePerfil } : {}),
+          message:
+            entrada.tipo === 'audio' ? { audioMessage: {} } : { conversation: entrada.texto },
+        },
       };
       const { execucao } = await d.rastreador.executar(
         `mensagem de ${entrada.tipo} simulada`,
