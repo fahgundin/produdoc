@@ -256,6 +256,10 @@
                 "type": "string",
                 "format": "date-time"
               },
+              "precisaRevisao": {
+                "type": "boolean",
+                "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -279,6 +283,10 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "precisaRevisao": {
+                      "type": "boolean",
+                      "description": "Extraído com confiança baixa: o intermediário deve conferir."
+                    },
                     "substituidoEm": {
                       "type": "string",
                       "format": "date-time"
@@ -289,6 +297,7 @@
                     "origem",
                     "confirmacao",
                     "registradoEm",
+                    "precisaRevisao",
                     "substituidoEm"
                   ]
                 }
@@ -299,6 +308,7 @@
               "origem",
               "confirmacao",
               "registradoEm",
+              "precisaRevisao",
               "historico"
             ]
           },
@@ -324,6 +334,10 @@
                 "type": "string",
                 "format": "date-time"
               },
+              "precisaRevisao": {
+                "type": "boolean",
+                "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -348,6 +362,10 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "precisaRevisao": {
+                      "type": "boolean",
+                      "description": "Extraído com confiança baixa: o intermediário deve conferir."
+                    },
                     "substituidoEm": {
                       "type": "string",
                       "format": "date-time"
@@ -358,6 +376,7 @@
                     "origem",
                     "confirmacao",
                     "registradoEm",
+                    "precisaRevisao",
                     "substituidoEm"
                   ]
                 }
@@ -368,6 +387,7 @@
               "origem",
               "confirmacao",
               "registradoEm",
+              "precisaRevisao",
               "historico"
             ]
           },
@@ -391,6 +411,10 @@
                 "type": "string",
                 "format": "date-time"
               },
+              "precisaRevisao": {
+                "type": "boolean",
+                "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -413,6 +437,10 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "precisaRevisao": {
+                      "type": "boolean",
+                      "description": "Extraído com confiança baixa: o intermediário deve conferir."
+                    },
                     "substituidoEm": {
                       "type": "string",
                       "format": "date-time"
@@ -423,6 +451,7 @@
                     "origem",
                     "confirmacao",
                     "registradoEm",
+                    "precisaRevisao",
                     "substituidoEm"
                   ]
                 }
@@ -433,6 +462,7 @@
               "origem",
               "confirmacao",
               "registradoEm",
+              "precisaRevisao",
               "historico"
             ]
           },
@@ -460,6 +490,10 @@
                 "type": "string",
                 "format": "date-time"
               },
+              "precisaRevisao": {
+                "type": "boolean",
+                "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -486,6 +520,10 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "precisaRevisao": {
+                      "type": "boolean",
+                      "description": "Extraído com confiança baixa: o intermediário deve conferir."
+                    },
                     "substituidoEm": {
                       "type": "string",
                       "format": "date-time"
@@ -496,6 +534,7 @@
                     "origem",
                     "confirmacao",
                     "registradoEm",
+                    "precisaRevisao",
                     "substituidoEm"
                   ]
                 }
@@ -506,6 +545,7 @@
               "origem",
               "confirmacao",
               "registradoEm",
+              "precisaRevisao",
               "historico"
             ]
           },
@@ -531,6 +571,10 @@
                 "type": "string",
                 "format": "date-time"
               },
+              "precisaRevisao": {
+                "type": "boolean",
+                "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -555,6 +599,10 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "precisaRevisao": {
+                      "type": "boolean",
+                      "description": "Extraído com confiança baixa: o intermediário deve conferir."
+                    },
                     "substituidoEm": {
                       "type": "string",
                       "format": "date-time"
@@ -565,6 +613,7 @@
                     "origem",
                     "confirmacao",
                     "registradoEm",
+                    "precisaRevisao",
                     "substituidoEm"
                   ]
                 }
@@ -575,6 +624,7 @@
               "origem",
               "confirmacao",
               "registradoEm",
+              "precisaRevisao",
               "historico"
             ]
           },
@@ -601,6 +651,10 @@
                 "type": "string",
                 "format": "date-time"
               },
+              "precisaRevisao": {
+                "type": "boolean",
+                "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -626,6 +680,10 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "precisaRevisao": {
+                      "type": "boolean",
+                      "description": "Extraído com confiança baixa: o intermediário deve conferir."
+                    },
                     "substituidoEm": {
                       "type": "string",
                       "format": "date-time"
@@ -636,6 +694,7 @@
                     "origem",
                     "confirmacao",
                     "registradoEm",
+                    "precisaRevisao",
                     "substituidoEm"
                   ]
                 }
@@ -646,6 +705,7 @@
               "origem",
               "confirmacao",
               "registradoEm",
+              "precisaRevisao",
               "historico"
             ]
           }
