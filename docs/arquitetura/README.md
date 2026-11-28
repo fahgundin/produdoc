@@ -1,0 +1,63 @@
+# Arquitetura
+
+Arquitetura **hexagonal** (portas e adaptadores), também chamada de arquitetura limpa: o núcleo
+(domínio + casos de uso) não sabe que existe HTTP, WhatsApp, banco de dados ou React. Isso permite
+trocar o canal ou a persistência sem tocar na regra de negócio, e testar tudo sem infraestrutura.
+
+```
+                 ADAPTADORES DE ENTRADA                       ADAPTADORES DE SAÍDA
+            (apps/api/src/adaptadores/entrada)          (apps/api/src/adaptadores/saida)
+
+  WhatsApp ──▶ rotas-whatsapp.ts ─┐                    ┌──▶ RepositorioDeFichas ──▶ memória (MVP) / PostgreSQL
+  (Meta)                          │   ┌────────────┐   │
+                                  ├──▶│  CASOS DE  │───┼──▶ Mensageiro ──────────▶ console (dev) / Cloud API
+  Painel ────▶ rotas-fichas.ts ───┘   │    USO     │   │
+  (React,                             │ (aplicacao)│   ├──▶ Transcritor ─────────▶ indisponível / serviço de voz
+   via HTTP +                         │     │      │   │
+   contratos)                         │  DOMÍNIO   │   └──▶ Relogio, GeradorDeId
+                                      └────────────┘
+                                   portas = interfaces em packages/aplicacao/src/portas
+
+             apps/api/src/composicao.ts liga tudo (raiz de composição)
+```
+
+## Camadas e regras de dependência
+
+As setas de dependência apontam **para dentro**. Verificado no CI por `pnpm arquitetura`
+(`.dependency-cruiser.cjs`):
+
+| Regra                               | O que proíbe                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------- |
+| `dominio-puro`                      | `packages/dominio` importar qualquer coisa de fora dele (inclusive bibliotecas) |
+| `aplicacao-so-depende-do-dominio`   | casos de uso importarem Fastify, Zod, banco, HTTP, Node...                      |
+| `contratos-independentes`           | contratos importarem domínio/aplicação (a forma pública não muda por acidente)  |
+| `painel-so-fala-por-contrato`       | o painel importar domínio, aplicação ou a API                                   |
+| `entrada-nao-conhece-saida`         | rota/webhook usar adaptador de saída diretamente                                |
+| `dubles-so-em-teste-ou-dev`         | código de produção usar dublês de teste                                         |
+| `sem-import-quebrado`, `sem-ciclos` | dependência não declarada e ciclos                                              |
+
+Testes (`*.test.ts`) do núcleo podem importar `vitest`.
+
+## Onde colocar cada coisa
+
+| Quero...                                           | Onde                                                                                                                                             |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Nova regra sobre a ficha/documentos                | `packages/dominio` (entidade ou objeto de valor) + teste                                                                                         |
+| Nova ação do usuário (agricultor ou intermediário) | novo caso de uso em `packages/aplicacao/src/casos-de-uso` + teste com dublês                                                                     |
+| Falar com um sistema externo                       | nova **porta** em `packages/aplicacao/src/portas` + adaptador em `apps/api/src/adaptadores/saida` + dublê em `packages/aplicacao/src/testes`     |
+| Nova rota HTTP                                     | schema em `packages/contratos` → `pnpm contratos:gerar` → rota em `apps/api/src/adaptadores/entrada/http` → teste de contrato em `apps/api/test` |
+| Nova tela                                          | `apps/painel/src/componentes`, consumindo `ClienteApi`                                                                                           |
+
+## Modelo de domínio (MVP)
+
+- **`FichaFamilia`** (agregado raiz): responsável, telefone (`Telefone`), CPF opcional (`Cpf`), município,
+  UF, origem (`whatsapp` | `painel`) e um `Documento` por tipo.
+- **`Documento`**: tipo (7 tipos, camadas 1 a 4), situação (`pendente`, `enviado`, `conferido`,
+  `irregular`), observação.
+- **Regra "um passo por vez"**: `proximoPasso()` = primeiro documento `irregular`; se não houver,
+  primeiro `pendente`, na ordem das camadas.
+- **Fila do intermediário**: fichas com irregular primeiro, depois as de menor progresso.
+
+## Decisões
+
+Ver [`docs/adr/`](../adr/). Mudanças nas regras acima exigem um novo ADR.

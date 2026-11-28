@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { gerarDocumentoOpenApi } from './openapi';
+import { WebhookWhatsAppSchema } from './whatsapp';
+
+describe('contratos', () => {
+  it('gera um documento OpenAPI 3.1 com todas as rotas do MVP', () => {
+    const doc = gerarDocumentoOpenApi();
+    expect(doc.openapi).toBe('3.1.0');
+    expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
+      '/fichas',
+      '/fichas/{id}',
+      '/fichas/{id}/documentos/{tipo}',
+      '/webhooks/whatsapp',
+    ]);
+  });
+
+  it('aceita payload real da Meta com campos extras', () => {
+    const payload = {
+      object: 'whatsapp_business_account',
+      entry: [
+        {
+          id: '123',
+          changes: [
+            {
+              field: 'messages',
+              value: {
+                messaging_product: 'whatsapp',
+                contacts: [{ wa_id: '5565999990001', profile: { name: 'Zé' } }],
+                messages: [
+                  {
+                    from: '5565999990001',
+                    id: 'wamid.x',
+                    timestamp: '1',
+                    type: 'text',
+                    text: { body: 'oi' },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+    expect(WebhookWhatsAppSchema.safeParse(payload).success).toBe(true);
+  });
+});

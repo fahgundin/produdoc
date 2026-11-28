@@ -1,0 +1,13 @@
+# Registros de decisão de arquitetura (ADR)
+
+Um arquivo por decisão: `NNNN-titulo-curto.md`, com **Contexto**, **Decisão**, **Consequências** e
+**Status** (`proposta`, `aceita`, `substituída por NNNN`). ADRs não são editados depois de aceitos; uma
+decisão nova substitui a antiga. Crie um ADR quando mudar camada, pacote, regra de dependência,
+contrato incompatível ou tecnologia central.
+
+| ADR                                   | Decisão                                         |
+| ------------------------------------- | ----------------------------------------------- |
+| [0001](0001-monorepo-typescript.md)   | Monorepo TypeScript com pnpm workspaces         |
+| [0002](0002-arquitetura-hexagonal.md) | Arquitetura hexagonal verificada por ferramenta |
+| [0003](0003-contratos-zod-openapi.md) | Contratos em Zod, OpenAPI gerado e versionado   |
+| [0004](0004-tdd-e-cobertura.md)       | TDD com dublês e cobertura mínima por camada    |

@@ -1,0 +1,55 @@
+name: Regras do PR
+
+# Garante o fluxo issue → branch → PR do AGENTS.md (seção 2).
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  regras:
+    name: regras-do-pr
+    runs-on: ubuntu-latest
+    steps:
+      - name: Branch, título e issue
+        env:
+          BRANCH: ${{ github.head_ref }}
+          TITULO: ${{ github.event.pull_request.title }}
+          CORPO: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          falhou=0
+
+          if [[ ! "$BRANCH" =~ ^(feat|fix|docs|test|refactor|chore|ci)/([0-9]+)-[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            echo "::error::Branch '$BRANCH' fora do padrão <tipo>/<numero-da-issue>-<descricao-kebab> (AGENTS.md, seção 2)."
+            falhou=1
+          else
+            issue_da_branch="${BASH_REMATCH[2]}"
+          fi
+
+          if [[ ! "$TITULO" =~ ^(feat|fix|docs|test|refactor|chore|ci)(\([a-z-]+\))?!?:\ .+ ]]; then
+            echo "::error::Título '$TITULO' não segue Conventional Commits, ex.: 'feat(api): adiciona rota X'."
+            falhou=1
+          fi
+
+          if [[ ! "$CORPO" =~ (Closes|Fixes|Resolves|closes|fixes|resolves)\ \#([0-9]+) ]]; then
+            echo "::error::O corpo do PR precisa ter 'Closes #<numero-da-issue>'."
+            falhou=1
+          else
+            issue_do_corpo="${BASH_REMATCH[2]}"
+            if [[ -n "${issue_da_branch:-}" && "$issue_da_branch" != "$issue_do_corpo" ]]; then
+              echo "::error::A branch aponta para a issue #$issue_da_branch, mas o PR fecha a #$issue_do_corpo."
+              falhou=1
+            fi
+            if ! gh api "repos/$REPO/issues/$issue_do_corpo" --jq '.pull_request == null' | grep -q true; then
+              echo "::error::#$issue_do_corpo não existe ou não é uma issue."
+              falhou=1
+            fi
+          fi
+
+          exit $falhou

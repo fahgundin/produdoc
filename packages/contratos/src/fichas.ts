@@ -1,0 +1,100 @@
+import { z } from './zod';
+
+/**
+ * Contrato v1 das fichas.
+ * Estes enums DUPLICAM de propósito os do domínio: o contrato é a forma pública e só muda
+ * com PR que altere docs/contratos (ver docs/contratos/README.md). Um teste garante que estão em sincronia.
+ */
+export const TipoDeDocumentoSchema = z
+  .enum([
+    'cpf',
+    'identidade',
+    'comprovante-residencia',
+    'caf',
+    'comprovante-terra',
+    'car',
+    'consulta-embargo',
+  ])
+  .openapi('TipoDeDocumento');
+
+export const SituacaoDeDocumentoSchema = z
+  .enum(['pendente', 'enviado', 'conferido', 'irregular'])
+  .openapi('SituacaoDeDocumento');
+
+export const DocumentoSchema = z
+  .object({
+    tipo: TipoDeDocumentoSchema,
+    camada: z.number().int().min(1).max(4),
+    situacao: SituacaoDeDocumentoSchema,
+    observacao: z.string().optional(),
+    atualizadoEm: z.iso.datetime(),
+  })
+  .openapi('Documento');
+
+export const FichaResumoSchema = z
+  .object({
+    id: z.string(),
+    nomeResponsavel: z.string(),
+    municipio: z.string(),
+    uf: z.string().length(2),
+    origem: z.enum(['whatsapp', 'painel']),
+    progresso: z
+      .number()
+      .int()
+      .min(0)
+      .max(100)
+      .openapi({ description: '% de documentos conferidos' }),
+    proximoPasso: DocumentoSchema.nullable(),
+    atualizadaEm: z.iso.datetime(),
+  })
+  .openapi('FichaResumo');
+
+export const FichaDetalheSchema = FichaResumoSchema.extend({
+  telefone: z.string().openapi({ example: '5565999990001' }),
+  cpfMascarado: z.string().nullable().openapi({ example: '***.982.247-**' }),
+  documentos: z.array(DocumentoSchema),
+  criadaEm: z.iso.datetime(),
+}).openapi('FichaDetalhe');
+
+export const ListaDeFichasSchema = z
+  .object({ itens: z.array(FichaResumoSchema) })
+  .openapi('ListaDeFichas');
+
+export const FiltroDeFichasSchema = z.object({
+  uf: z.string().length(2).optional(),
+  municipio: z.string().optional(),
+});
+
+export const CriarFichaEntradaSchema = z
+  .object({
+    nomeResponsavel: z.string().min(2),
+    telefone: z.string().openapi({ example: '(65) 99999-0001' }),
+    cpf: z.string().optional(),
+    municipio: z.string(),
+    uf: z.string().length(2),
+  })
+  .openapi('CriarFichaEntrada');
+
+export const AtualizarDocumentoEntradaSchema = z
+  .object({
+    situacao: SituacaoDeDocumentoSchema,
+    observacao: z.string().optional(),
+  })
+  .openapi('AtualizarDocumentoEntrada');
+
+export const ErroSchema = z
+  .object({
+    codigo: z.string().openapi({ example: 'FICHA_NAO_ENCONTRADA' }),
+    mensagem: z.string(),
+  })
+  .openapi('Erro');
+
+export type TipoDeDocumentoDto = z.infer<typeof TipoDeDocumentoSchema>;
+export type SituacaoDeDocumentoDto = z.infer<typeof SituacaoDeDocumentoSchema>;
+export type DocumentoDto = z.infer<typeof DocumentoSchema>;
+export type FichaResumoDto = z.infer<typeof FichaResumoSchema>;
+export type FichaDetalheDto = z.infer<typeof FichaDetalheSchema>;
+export type ListaDeFichasDto = z.infer<typeof ListaDeFichasSchema>;
+export type CriarFichaEntradaDto = z.infer<typeof CriarFichaEntradaSchema>;
+export type AtualizarDocumentoEntradaDto = z.infer<typeof AtualizarDocumentoEntradaSchema>;
+export type ErroDto = z.infer<typeof ErroSchema>;

@@ -1,0 +1,30 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color-scheme: light dark;
+}
+main {
+  max-width: 64rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  text-align: left;
+  padding: 0.5rem;
+  border-bottom: 1px solid #8884;
+}
+tr.alerta td {
+  background: #f5a62322;
+}
+td button {
+  all: unset;
+  cursor: pointer;
+  text-decoration: underline;
+}
+[role='alert'] {
+  color: #c0392b;
+}

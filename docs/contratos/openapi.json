@@ -1,0 +1,611 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Produdoc API",
+    "version": "0.1.0",
+    "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
+  },
+  "components": {
+    "schemas": {
+      "ListaDeFichas": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FichaResumo"
+            }
+          }
+        },
+        "required": [
+          "itens"
+        ]
+      },
+      "FichaResumo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nomeResponsavel": {
+            "type": "string"
+          },
+          "municipio": {
+            "type": "string"
+          },
+          "uf": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2
+          },
+          "origem": {
+            "type": "string",
+            "enum": [
+              "whatsapp",
+              "painel"
+            ]
+          },
+          "progresso": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "% de documentos conferidos"
+          },
+          "proximoPasso": {
+            "$ref": "#/components/schemas/Documento"
+          },
+          "atualizadaEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "nomeResponsavel",
+          "municipio",
+          "uf",
+          "origem",
+          "progresso",
+          "proximoPasso",
+          "atualizadaEm"
+        ]
+      },
+      "Documento": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "tipo": {
+            "$ref": "#/components/schemas/TipoDeDocumento"
+          },
+          "camada": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "situacao": {
+            "$ref": "#/components/schemas/SituacaoDeDocumento"
+          },
+          "observacao": {
+            "type": "string"
+          },
+          "atualizadoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "tipo",
+          "camada",
+          "situacao",
+          "atualizadoEm"
+        ]
+      },
+      "TipoDeDocumento": {
+        "type": "string",
+        "enum": [
+          "cpf",
+          "identidade",
+          "comprovante-residencia",
+          "caf",
+          "comprovante-terra",
+          "car",
+          "consulta-embargo"
+        ]
+      },
+      "SituacaoDeDocumento": {
+        "type": "string",
+        "enum": [
+          "pendente",
+          "enviado",
+          "conferido",
+          "irregular"
+        ]
+      },
+      "FichaDetalhe": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/FichaResumo"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "telefone": {
+                "type": "string",
+                "example": "5565999990001"
+              },
+              "cpfMascarado": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "example": "***.982.247-**"
+              },
+              "documentos": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Documento"
+                }
+              },
+              "criadaEm": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "telefone",
+              "cpfMascarado",
+              "documentos",
+              "criadaEm"
+            ]
+          }
+        ]
+      },
+      "Erro": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "example": "FICHA_NAO_ENCONTRADA"
+          },
+          "mensagem": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "mensagem"
+        ]
+      },
+      "CriarFichaEntrada": {
+        "type": "object",
+        "properties": {
+          "nomeResponsavel": {
+            "type": "string",
+            "minLength": 2
+          },
+          "telefone": {
+            "type": "string",
+            "example": "(65) 99999-0001"
+          },
+          "cpf": {
+            "type": "string"
+          },
+          "municipio": {
+            "type": "string"
+          },
+          "uf": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2
+          }
+        },
+        "required": [
+          "nomeResponsavel",
+          "telefone",
+          "municipio",
+          "uf"
+        ]
+      },
+      "AtualizarDocumentoEntrada": {
+        "type": "object",
+        "properties": {
+          "situacao": {
+            "$ref": "#/components/schemas/SituacaoDeDocumento"
+          },
+          "observacao": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "situacao"
+        ]
+      },
+      "WebhookWhatsApp": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "enum": [
+              "whatsapp_business_account"
+            ]
+          },
+          "entry": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "changes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "object",
+                        "properties": {
+                          "contacts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "wa_id": {
+                                  "type": "string"
+                                },
+                                "profile": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "name"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "wa_id"
+                              ],
+                              "additionalProperties": {}
+                            }
+                          },
+                          "messages": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "from": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "timestamp": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "text": {
+                                  "type": "object",
+                                  "properties": {
+                                    "body": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "body"
+                                  ]
+                                },
+                                "audio": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "from",
+                                "id",
+                                "timestamp",
+                                "type"
+                              ],
+                              "additionalProperties": {}
+                            }
+                          }
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "additionalProperties": {}
+                  }
+                }
+              },
+              "required": [
+                "changes"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "object",
+          "entry"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/fichas": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Fila de fichas do intermediário (irregulares primeiro)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2
+            },
+            "required": false,
+            "name": "uf",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "municipio",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeFichas"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Intermediário cria uma ficha sem passar pelo WhatsApp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarFichaEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Telefone já cadastrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Ficha completa da família",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/documentos/{tipo}": {
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Atualiza a situação de um documento; avisa o agricultor se o próximo passo mudar",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/TipoDeDocumento"
+            },
+            "required": true,
+            "name": "tipo",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizarDocumentoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/whatsapp": {
+      "get": {
+        "tags": [
+          "WhatsApp"
+        ],
+        "summary": "Verificação do webhook pela Meta (hub.challenge)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "subscribe"
+              ]
+            },
+            "required": true,
+            "name": "hub.mode",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "hub.verify_token",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "hub.challenge",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Devolve hub.challenge em texto"
+          },
+          "403": {
+            "description": "Token inválido"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "WhatsApp"
+        ],
+        "summary": "Mensagens recebidas do agricultor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookWhatsApp"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recebido (sempre 200 para a Meta não reenviar)"
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import type { ErroDeDominio } from '../compartilhado/erro-de-dominio';
+import { FichaFamilia, type DadosNovaFicha } from './ficha-familia';
+
+const agora = new Date('2026-11-28T12:00:00Z');
+const depois = new Date('2026-11-29T12:00:00Z');
+
+const dados = (extra: Partial<DadosNovaFicha> = {}): DadosNovaFicha => ({
+  id: 'ficha-1',
+  nomeResponsavel: 'Maria Exemplo',
+  telefone: '65999990001',
+  municipio: 'Poconé',
+  uf: 'mt',
+  origem: 'painel',
+  agora,
+  ...extra,
+});
+
+describe('FichaFamilia', () => {
+  describe('criar', () => {
+    it('nasce com todos os documentos do MVP pendentes e progresso zero', () => {
+      const ficha = FichaFamilia.criar(dados());
+      expect(ficha.uf).toBe('MT');
+      expect(ficha.documentos.every((d) => d.situacao === 'pendente')).toBe(true);
+      expect(ficha.progresso()).toBe(0);
+    });
+
+    it('pode nascer sem CPF (o agricultor pode não ter informado ainda)', () => {
+      expect(FichaFamilia.criar(dados()).cpf).toBeUndefined();
+      expect(FichaFamilia.criar(dados({ cpf: '529.982.247-25' })).cpf?.valor).toBe('52998224725');
+    });
+
+    it.each([
+      [{ nomeResponsavel: ' ' }, 'NOME_INVALIDO'],
+      [{ uf: 'Mato Grosso' }, 'UF_INVALIDA'],
+      [{ cpf: '000' }, 'CPF_INVALIDO'],
+      [{ telefone: '123' }, 'TELEFONE_INVALIDO'],
+    ] as const)('recusa dados inválidos %o', (extra, codigo) => {
+      expect(() => FichaFamilia.criar(dados(extra))).toThrow(
+        expect.objectContaining({ codigo }) as ErroDeDominio,
+      );
+    });
+  });
+
+  describe('proximoPasso', () => {
+    it('é o primeiro documento pendente, na ordem das camadas', () => {
+      const ficha = FichaFamilia.criar(dados());
+      expect(ficha.proximoPasso()?.tipo).toBe('cpf');
+      ficha.atualizarDocumento('cpf', 'conferido', depois);
+      ficha.atualizarDocumento('identidade', 'enviado', depois);
+      expect(ficha.proximoPasso()?.tipo).toBe('comprovante-residencia');
+    });
+
+    it('prioriza documento irregular sobre pendente', () => {
+      const ficha = FichaFamilia.criar(dados());
+      ficha.atualizarDocumento('car', 'irregular', depois, 'CAR suspenso por sobreposição');
+      expect(ficha.proximoPasso()).toMatchObject({
+        tipo: 'car',
+        observacao: 'CAR suspenso por sobreposição',
+      });
+    });
+
+    it('não há próximo passo quando tudo foi enviado ou conferido', () => {
+      const ficha = FichaFamilia.criar(dados());
+      for (const d of ficha.documentos) ficha.atualizarDocumento(d.tipo, 'conferido', depois);
+      expect(ficha.proximoPasso()).toBeUndefined();
+      expect(ficha.progresso()).toBe(100);
+    });
+  });
+
+  describe('atualizarDocumento', () => {
+    it('exige observação para marcar irregular', () => {
+      const ficha = FichaFamilia.criar(dados());
+      expect(() => ficha.atualizarDocumento('caf', 'irregular', depois, '  ')).toThrow(
+        expect.objectContaining({ codigo: 'OBSERVACAO_OBRIGATORIA' }) as ErroDeDominio,
+      );
+    });
+
+    it('atualiza a data da ficha', () => {
+      const ficha = FichaFamilia.criar(dados());
+      ficha.atualizarDocumento('caf', 'enviado', depois);
+      expect(ficha.atualizadaEm).toEqual(depois);
+    });
+  });
+
+  it('foto e restaurar são inversos', () => {
+    const ficha = FichaFamilia.criar(dados({ cpf: '52998224725' }));
+    ficha.atualizarDocumento('caf', 'conferido', depois);
+    expect(FichaFamilia.restaurar(ficha.foto()).foto()).toEqual(ficha.foto());
+  });
+});

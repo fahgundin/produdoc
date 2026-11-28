@@ -1,0 +1,50 @@
+import type { FichaResumoDto } from '@produdoc/contratos';
+import { ROTULO_DOCUMENTO, ROTULO_SITUACAO } from './rotulos';
+
+interface Props {
+  fichas: FichaResumoDto[];
+  aoSelecionar: (id: string) => void;
+}
+
+/** Fila do intermediário: quem tem problema aparece primeiro (ordem vem da API). */
+export function FilaDeFichas({ fichas, aoSelecionar }: Props) {
+  if (fichas.length === 0) return <p>Nenhuma família na fila.</p>;
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th>Família</th>
+          <th>Município</th>
+          <th>Próximo passo</th>
+          <th>Progresso</th>
+          <th>Origem</th>
+        </tr>
+      </thead>
+      <tbody>
+        {fichas.map((f) => (
+          <tr
+            key={f.id}
+            onClick={() => aoSelecionar(f.id)}
+            className={f.proximoPasso?.situacao === 'irregular' ? 'alerta' : ''}
+          >
+            <td>
+              <button type="button" onClick={() => aoSelecionar(f.id)}>
+                {f.nomeResponsavel}
+              </button>
+            </td>
+            <td>
+              {f.municipio || '—'}/{f.uf}
+            </td>
+            <td>
+              {f.proximoPasso
+                ? `${ROTULO_DOCUMENTO[f.proximoPasso.tipo]} (${ROTULO_SITUACAO[f.proximoPasso.situacao]})`
+                : 'Tudo em dia'}
+            </td>
+            <td>{f.progresso}%</td>
+            <td>{f.origem === 'whatsapp' ? 'WhatsApp' : 'Painel'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
