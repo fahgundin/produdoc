@@ -121,6 +121,9 @@ export async function carregarDadosFicticios(
   ].map((d) => FichaFamilia.criar({ ...d, uf: 'MT', agora }));
 
   const [maria, jose, ana] = fichas as [FichaFamilia, FichaFamilia, FichaFamilia];
+  // As fichas do WhatsApp já passaram da pergunta do nome.
+  maria.informarNome(maria.nomeResponsavel, agora);
+  ana.informarNome(ana.nomeResponsavel, agora);
   const montador = new MontadorDeChecklist(catalogo);
   for (const f of fichas) await montador.aplicar(f, agora, 'sistema');
   const prepararDocumento = (

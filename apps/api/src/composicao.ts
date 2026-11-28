@@ -37,6 +37,8 @@ import {
   MudarEtapa,
   ReativarItemDoChecklist,
   RegistrarDadoCadastral,
+  RevisarDadoCadastral,
+  type LeituraDeAudio,
   RegistrarRelatoDoAgricultor,
   ResponderAoAgricultor,
   RevisarModelo,
@@ -79,7 +81,7 @@ import { tratarErro } from './adaptadores/entrada/http/tratador-de-erros';
 import { ArmazemDeMidiaEvolution } from './adaptadores/saida/armazem-de-midia-evolution';
 import { ClassificadorLocal } from './adaptadores/saida/classificador-local';
 import { LeitorDeDocumentoOcr } from './adaptadores/saida/leitor-de-documento-ocr';
-import { DescarteDeAudioLocal } from './adaptadores/saida/audios-locais';
+import { DescarteDeAudioLocal, LeituraDeAudioLocal } from './adaptadores/saida/audios-locais';
 import { CifradorScrypt } from './adaptadores/saida/cifrador-scrypt';
 import {
   CaixaDeEntradaEmMemoria,
@@ -254,6 +256,7 @@ export interface Dependencias {
   embargos: ConfigDosEmbargos;
   transcritor: Transcritor;
   transcricoes: RegistroDeTranscricoes;
+  leituraDeAudio: LeituraDeAudio;
   /** Extrator local (regras): vale para toda ficha. */
   extrator: ExtratorDeDados;
   descarte: DescarteDeAudio;
@@ -464,6 +467,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     transcritor: transcritorDoAmbiente(process.env),
     classificador: classificadorDoAmbiente(process.env),
     transcricoes: new RegistroDeTranscricoesEmMemoria(),
+    leituraDeAudio: new LeituraDeAudioLocal(process.env.AUDIO_PASTA),
     descarte: new DescarteDeAudioLocal(process.env.AUDIO_PASTA),
     midia: armazemDoAmbiente(process.env),
     leitor: process.env.DOCUMENTOS_PASTA
@@ -556,6 +560,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       listarFichas: new ListarFichas(d.repositorio),
       atualizarDocumento,
       registrarDado: new RegistrarDadoCadastral(acesso, d.relogio, montador),
+      revisarDado: new RevisarDadoCadastral(acesso, d.leituraDeAudio, d.relogio),
       confirmarDado: new ConfirmarDadoCadastral(acesso, d.relogio, montador),
       mudarEtapa: new MudarEtapa(acesso, d.relogio),
       atribuirFicha: new AtribuirFicha(acesso, d.usuarios, d.relogio),

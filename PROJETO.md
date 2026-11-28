@@ -93,18 +93,20 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
       [docs/integracoes/whatsapp.md](docs/integracoes/whatsapp.md)
 - [ ] Baixar a mídia recebida (áudio e foto) (#42) — áudio pronto; foto entra com a #14
 - [ ] Receber foto de documento e marcar como `enviado`
+- [x] Perguntar o nome completo antes dos documentos e confirmar nome e CPF com SIM ou NÃO (#89)
 - [x] Entender intenção sobre CAF e CAR com modelo local, desligado por padrão (#101)
 - [x] Receber o número do CPF por texto ou áudio (sem foto) e marcar como `enviado` (#73)
 - [x] Dados cadastrais extraídos do que o agricultor conta (rascunho; confiança baixa marcada para revisão; texto hoje, áudio quando houver transcrição)
 - [ ] Transcrição de áudio (adaptador da porta `Transcritor`)
 - [ ] Coleta por áudio guiada, uma pergunta por vez, com extração dos dados cadastrais (#11, #12)
-- [ ] Devolutiva ao agricultor dos dados extraídos, para confirmar ou corrigir (#13)
+- [x] Devolutiva ao agricultor dos dados extraídos, para confirmar ou corrigir, e resumo em "minha ficha" (texto; áudio pendente) (#13)
 - [x] Fila de atendimento humano para mensagens encaminhadas (destaque até uma pessoa responder, #21)
 
 ### Frente 2 — Painel do intermediário
 
 - [x] Fila de fichas (irregular primeiro, depois menor progresso), filtro por UF/município
 - [x] Ficha completa com documentos por camada; mudar situação (irregular pede observação)
+- [x] Revisar dados cadastrais no painel, com origem, confirmação, histórico de correções e áudio quando associado ao campo (#18)
 - [x] Criar ficha sem WhatsApp (API)
 - [x] Catálogo de requisitos, modelos de checklist e checklist próprio de cada ficha (domínio, casos de uso, API; telas na #25)
 - [x] Formulário de criação de ficha no painel, com convite opcional ao WhatsApp (só com consentimento confirmado)

@@ -111,6 +111,7 @@ export { ConsultarFicha, ListarFichas } from './casos-de-uso/consultar-fichas';
 export {
   AtualizarDocumento,
   type EntradaAtualizarDocumento,
+  type ResultadoAtualizarDocumento,
 } from './casos-de-uso/atualizar-documento';
 export {
   ResponderAoAgricultor,
@@ -121,7 +122,7 @@ export {
   type MensagemRecebida,
   type ResultadoDoAtendimento,
 } from './casos-de-uso/atender-mensagem-whatsapp';
-export { textoDoProximoPasso } from './casos-de-uso/textos';
+export { textoDoProximoPasso, DIAS_DE_RETENCAO_DO_AUDIO } from './casos-de-uso/textos';
 export {
   RegistrarDadoCadastral,
   ConfirmarDadoCadastral,
@@ -149,3 +150,6 @@ export type {
   NovaResposta,
   RespostaDaCaixa,
 } from './portas/caixa-de-saida';
+
+export { RevisarDadoCadastral } from './casos-de-uso/revisar-dado-cadastral';
+export type { LeituraDeAudio } from './portas/leitura-de-audio';

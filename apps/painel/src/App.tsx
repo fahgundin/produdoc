@@ -109,6 +109,18 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
     );
   }
 
+  const aplicarRevisao = async (atualizacao: Promise<FichaDetalheDto>) => {
+    try {
+      const ficha = await atualizacao;
+      if (abertaId.current === ficha.id) setAberta(ficha);
+      setErro(null);
+      return true;
+    } catch (erro) {
+      tratar(erro);
+      return false;
+    }
+  };
+
   return (
     <main>
       <header>
@@ -141,10 +153,22 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
       )}
       {aberta ? (
         <FichaDaFamilia
+          revisao={{
+            salvar: (campo, valor, versao) =>
+              aplicarRevisao(api.registrarDado(aberta.id, campo, valor, versao)),
+            confirmar: (campo) => aplicarRevisao(api.confirmarDado(aberta.id, campo)),
+            marcar: (campo) => aplicarRevisao(api.marcarParaPerguntar(aberta.id, campo)),
+            ouvir: (campo) =>
+              api.ouvirAudio(aberta.id, campo).catch((e: unknown) => {
+                if (!(e instanceof ErroDaApi && e.codigo === 'AUDIO_INDISPONIVEL')) tratar(e);
+                return undefined;
+              }),
+          }}
           ficha={aberta}
           usuarioId={usuario.id}
           aoVoltar={() => {
             setAberta(null);
+            setAviso(null);
             void recarregar();
           }}
           aoResponder={(texto) =>
@@ -161,14 +185,23 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
               },
             )
           }
-          aoAtualizar={(tipo, situacao, obs) =>
-            api
+          aoAtualizar={(tipo, situacao, obs) => {
+            setAviso(null);
+            return api
               .atualizarDocumento(aberta.id, tipo, situacao, obs)
               .then((ficha) => {
-                if (abertaId.current === ficha.id) setAberta(ficha);
+                if (abertaId.current !== ficha.id) return;
+                setAberta(ficha);
+                setErro(null);
+                if (ficha.avisoNaoEnviado) {
+                  setAviso(
+                    'A mudança foi salva, mas o aviso ao agricultor não foi enviado. ' +
+                      'Avise a família pela resposta no fim da ficha ou por outro contato.',
+                  );
+                }
               })
-              .catch(tratar)
-          }
+              .catch(tratar);
+          }}
         />
       ) : (
         <>

@@ -1,4 +1,13 @@
-import type { FichaFamilia, TipoDeDocumento } from '@produdoc/dominio';
+import {
+  Cpf,
+  NOMES_DOS_CAMPOS,
+  type AtividadeProdutiva,
+  type FichaFamilia,
+  type NomeDoCampo,
+  type TipoDeDocumento,
+  type TipoDePosse,
+  type ValoresCadastrais,
+} from '@produdoc/dominio';
 
 /**
  * Textos curtos e sem jargão para o agricultor (PROJETO.md, princípio 1).
@@ -16,12 +25,17 @@ export const NOME_SIMPLES: Record<TipoDeDocumento, string> = {
   'consulta-embargo': 'a consulta de embargo, que o técnico faz para você',
 };
 
+/** Prazo que o consentimento promete ao agricultor (#102); a retenção não pode passar disso. */
+export const DIAS_DE_RETENCAO_DO_AUDIO = 15;
+
 /** Mudou o texto do consentimento? Mude também a versão. */
-export const VERSAO_DO_CONSENTIMENTO = '2026-11-28.5';
+export const VERSAO_DO_CONSENTIMENTO = '2026-11-28.6';
 export const PEDIDO_DE_CONSENTIMENTO =
   'Olá! Esta é uma mensagem automática da Produdoc. Para ajudar com seus documentos, ' +
   'precisamos guardar seus dados e usar nos nossos servidores. Suas fotos e seu áudio não são ' +
-  'enviados a outras empresas para serem lidos ou transcritos. Você aceita? Responda SIM ou NÃO, ' +
+  'enviados a outras empresas para serem lidos ou transcritos. Se você aceitar, seus áudios ficam ' +
+  `guardados por até ${DIAS_DE_RETENCAO_DO_AUDIO} dias e depois são apagados; o que foi dito ` +
+  'continua escrito na sua ficha. Você aceita? Responda SIM ou NÃO, ' +
   'escrevendo ou por áudio. Se responder por áudio, ele só é usado para entender o seu sim ou não.';
 
 export const ORIENTACAO_SEM_CONSENTIMENTO =
@@ -76,6 +90,11 @@ export const textoDaIntencao = (intencao: keyof typeof O_QUE_ENTENDI) =>
   `${O_QUE_ENTENDI[intencao]} Vou chamar um técnico para falar com você por aqui. ` +
   'Se não for isso, é só me dizer.';
 
+/** Fonte: fluxo da #89 (identificar a família antes dos documentos). */
+export const PEDIDO_DO_NOME = 'Qual é o seu nome completo? Pode escrever ou falar num áudio.';
+export const saudacaoPeloNome = (nome: string) => `Ótimo, olá ${nome.split(' ')[0]}.`;
+export const PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO = 'Tudo bem, vamos corrigir.';
+
 export const PEDIDO_PARA_REPETIR =
   'Não consegui entender o seu áudio. Pode mandar outro, falando com clareza, ' +
   'num lugar com menos barulho? Se preferir, mande uma mensagem de texto.';
@@ -83,6 +102,13 @@ export const PEDIDO_PARA_REPETIR =
 export function textoDoProximoPasso(ficha: FichaFamilia): string {
   const passo = ficha.proximoPasso();
   const primeiroNome = ficha.nomeResponsavel.split(' ')[0];
+  if (ficha.precisaInformarNome) return PEDIDO_DO_NOME;
+  if (ficha.precisaConfirmarIdentificacao) {
+    return (
+      `Confira: nome ${ficha.nomeResponsavel}, CPF ${ficha.cpf!.mascarado()}. ` +
+      'Está certo? Responda SIM ou NÃO.'
+    );
+  }
   // Sem itens no checklist (UF sem modelo ou tudo dispensado) não se pode dizer que está em dia.
   if (ficha.checklist.ativos.length === 0) {
     return `${primeiroNome}, o técnico vai falar com você sobre o próximo passo.`;
@@ -124,4 +150,88 @@ export function textoDeBoasVindasDoPainel(ficha: FichaFamilia): string {
     'Se não quiser receber mensagens, é só avisar quem atendeu você. ' +
     textoDoProximoPasso(ficha)
   );
+}
+
+/*
+ * Devolutiva (#13). Fonte: PROJETO.md, princípio 5 (o que foi extraído volta ao agricultor), e
+ * implicação "o produtor ouve ou lê o resumo e confirma" (fricção 12) —
+ * https://github.com/fahgundin/desafio3-hackathon-impacthub/blob/main/pesquisa/analises/analise-ideia-central-projeto.md
+ */
+const NOME_DO_CAMPO: Record<NomeDoCampo, string> = {
+  comunidade: 'comunidade',
+  areaHectares: 'tamanho da terra',
+  tipoDePosse: 'terra',
+  atividades: 'o que produz',
+  rendaAnualEstimada: 'renda por ano',
+  membros: 'pessoas na família',
+  linhaDeCredito: 'linha de crédito',
+};
+
+const POSSE: Record<TipoDePosse, string> = {
+  propria: 'própria',
+  arrendada: 'arrendada',
+  parceria: 'em parceria',
+  comodato: 'emprestada (comodato)',
+  posse: 'de posse',
+  assentamento: 'em assentamento',
+};
+
+const ATIVIDADE: Record<AtividadeProdutiva, string> = {
+  'lavoura-temporaria': 'lavoura de safra',
+  'lavoura-permanente': 'lavoura permanente',
+  horticultura: 'horta',
+  fruticultura: 'frutas',
+  'pecuaria-de-leite': 'gado de leite',
+  'pecuaria-de-corte': 'gado de corte',
+  avicultura: 'aves',
+  suinocultura: 'porcos',
+  piscicultura: 'peixes',
+  apicultura: 'abelhas',
+  extrativismo: 'extrativismo',
+  agroindustria: 'agroindústria',
+  outra: 'outra atividade',
+};
+
+const VALOR: { [C in NomeDoCampo]: (v: ValoresCadastrais[C]) => string } = {
+  comunidade: (v) => v,
+  areaHectares: (v) => `${v.toLocaleString('pt-BR')} hectares`,
+  tipoDePosse: (v) => POSSE[v],
+  atividades: (v) => v.map((a) => ATIVIDADE[a]).join(', '),
+  rendaAnualEstimada: (v) => `R$ ${v.toLocaleString('pt-BR')}`,
+  // Só a quantidade: nome e documento de cada pessoa não voltam pelo WhatsApp.
+  membros: (v) => String(v.length),
+  linhaDeCredito: (v) => v,
+};
+
+function item<C extends NomeDoCampo>(ficha: FichaFamilia, nome: C): string | undefined {
+  const campo = ficha.dados.campo(nome);
+  if (!campo || ficha.dados.emAberto(nome)) return undefined;
+  return `${NOME_DO_CAMPO[nome]}: ${VALOR[nome](campo.valor)}`;
+}
+
+/** Resumo curto do que foi entendido, com uma pergunta só. */
+export function textoDaDevolutiva(ficha: FichaFamilia, campos: readonly NomeDoCampo[]): string {
+  const itens = campos.flatMap((c) => item(ficha, c) ?? []);
+  return Cpf.mascararEmTexto(
+    `Entendi assim: ${itens.join('; ')}. Está certo? Responda SIM ou NÃO.`,
+  );
+}
+
+export const DADOS_CONFIRMADOS = 'Obrigado! O técnico ainda vai conferir.';
+export const PEDIDO_DE_CORRECAO =
+  'Tudo bem. Pode me dizer de novo como é o certo, escrevendo ou por áudio.';
+
+/** Resposta a "minha ficha": o que se sabe, sem CPF completo, e o próximo passo. */
+export function textoDaMinhaFicha(ficha: FichaFamilia): string {
+  const itens = NOMES_DOS_CAMPOS.flatMap((nome) => {
+    const texto = item(ficha, nome);
+    if (!texto) return [];
+    const conferido = ficha.dados.campo(nome)?.confirmacao === 'confirmado-pelo-intermediario';
+    return conferido ? texto : `${texto} (falta conferir)`;
+  });
+  if (ficha.cpf) itens.unshift(`CPF: ${ficha.cpf.mascarado()}`);
+  const resumo = itens.length
+    ? `Na sua ficha: ${itens.join('; ')}.`
+    : 'Sua ficha ainda não tem dados anotados.';
+  return `${Cpf.mascararEmTexto(resumo)} ${textoDoProximoPasso(ficha)}`;
 }

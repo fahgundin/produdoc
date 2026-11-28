@@ -13,9 +13,16 @@ export interface EntradaAtualizarDocumento {
   observacao?: string;
 }
 
+export interface ResultadoAtualizarDocumento {
+  ficha: FichaFamilia;
+  /** A mudança foi salva, mas o aviso ao agricultor não saiu (e não há nova tentativa). */
+  avisoNaoEnviado: boolean;
+}
+
 /**
  * O intermediário atualiza um item do checklist da ficha (documento) pelo painel.
  * Quando o próximo passo da família muda, o agricultor é avisado pelo WhatsApp.
+ * Falha no envio não desfaz nem esconde a mudança: volta como `avisoNaoEnviado`.
  */
 export class AtualizarDocumento {
   constructor(
@@ -24,7 +31,7 @@ export class AtualizarDocumento {
     private readonly relogio: Relogio,
   ) {}
 
-  async executar(entrada: EntradaAtualizarDocumento): Promise<FichaFamilia> {
+  async executar(entrada: EntradaAtualizarDocumento): Promise<ResultadoAtualizarDocumento> {
     const ficha = await this.acesso.abrir(entrada.ator, entrada.fichaId, 'alterou');
 
     const passoAntes = ficha.proximoPasso();
@@ -45,13 +52,17 @@ export class AtualizarDocumento {
       passoAntes?.situacao !== passoDepois?.situacao;
     if (mudou) {
       const aviso = textoDoProximoPasso(ficha);
-      await this.mensageiro.enviarTexto(ficha.telefone.valor, aviso);
+      try {
+        await this.mensageiro.enviarTexto(ficha.telefone.valor, aviso);
+      } catch {
+        return { ficha, avisoNaoEnviado: true };
+      }
       // Relê antes de registrar o aviso: outra pessoa (ou o webhook) pode ter gravado durante o envio.
       const atual = await this.acesso.recarregar(ficha.id);
       atual.registrarMensagemAutomatica(aviso, this.relogio.agora());
       await this.acesso.salvar(atual);
-      return atual;
+      return { ficha: atual, avisoNaoEnviado: false };
     }
-    return ficha;
+    return { ficha, avisoNaoEnviado: false };
   }
 }

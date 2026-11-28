@@ -96,7 +96,14 @@ export const NOMES_DOS_CAMPOS: readonly NomeDoCampo[] = [
   'membros',
 ];
 
+interface EvidenciaDeAudio {
+  readonly transcricao: string;
+  readonly referencia?: string;
+}
+
 interface Registro<V> {
+  readonly evidenciaDeAudio?: EvidenciaDeAudio;
+  readonly perguntarNovamente?: boolean;
   readonly valor: V;
   readonly origem: OrigemDoDado;
   readonly confirmacao: Confirmacao;
@@ -107,10 +114,13 @@ interface Registro<V> {
    * antigos, que valem como `false`. Sai quando o intermediário confirma ou corrige o campo.
    */
   readonly precisaRevisao?: boolean;
+  /** O agricultor disse que está errado (#13): o campo volta a ser ouvido. */
+  readonly contestado?: boolean;
 }
 
 /** Opções ao registrar um dado do agricultor. */
 export interface OpcoesDoRegistro {
+  evidenciaDeAudio?: EvidenciaDeAudio;
   precisaRevisao?: boolean;
 }
 
@@ -240,6 +250,24 @@ export class DadosCadastrais {
     return NOMES_DOS_CAMPOS.filter((n) => this.campos[n]);
   }
 
+  /** Ainda falta ouvir: nunca foi dito, ou o agricultor disse que o que há está errado. */
+  emAberto(nome: NomeDoCampo): boolean {
+    const atual = this.campos[nome];
+    return !atual || atual.contestado === true;
+  }
+
+  /** O agricultor disse que está errado. O que o intermediário conferiu não é reaberto por isso. */
+  contestar(nome: NomeDoCampo): void {
+    const atual = this.campos[nome];
+    if (!atual || atual.confirmacao === 'confirmado-pelo-intermediario') return;
+    this.campos[nome] = {
+      ...atual,
+      confirmacao: 'rascunho',
+      precisaRevisao: true,
+      contestado: true,
+    };
+  }
+
   registrar<C extends NomeDoCampo>(
     nome: C,
     entrada: EntradaDoCampo[C],
@@ -260,7 +288,7 @@ export class DadosCadastrais {
     const igual =
       atual !== undefined &&
       JSON.stringify(paraEntrada(nome, atual.valor)) === JSON.stringify(paraEntrada(nome, valor));
-    if (igual && !doIntermediario) return;
+    if (igual && !doIntermediario && !atual.contestado) return;
 
     const { historico = [], ...anterior } = atual ?? {};
     this.campos[nome] = {
@@ -270,6 +298,9 @@ export class DadosCadastrais {
       registradoEm: agora,
       ...(doIntermediario ? { confirmadoEm: agora } : {}),
       ...(!doIntermediario && opcoes.precisaRevisao ? { precisaRevisao: true } : {}),
+      ...(origem === 'audio' && opcoes.evidenciaDeAudio
+        ? { evidenciaDeAudio: opcoes.evidenciaDeAudio }
+        : {}),
       historico:
         atual && !igual
           ? [
@@ -285,13 +316,21 @@ export class DadosCadastrais {
     if (!atual) return falha('CAMPO_VAZIO', 'Não há dado para confirmar');
     const nova: Confirmacao =
       por === 'intermediario' ? 'confirmado-pelo-intermediario' : 'confirmado-pelo-agricultor';
-    if (NIVEL[nova] <= NIVEL[atual.confirmacao]) return;
+    const { perguntarNovamente, contestado, ...semMarca } = atual;
+    void contestado;
+    if (NIVEL[nova] <= NIVEL[atual.confirmacao] && !perguntarNovamente) return;
     this.campos[nome] = {
-      ...atual,
-      confirmacao: nova,
+      ...semMarca,
+      confirmacao: NIVEL[nova] >= NIVEL[atual.confirmacao] ? nova : atual.confirmacao,
       confirmadoEm: agora,
       ...(por === 'intermediario' ? { precisaRevisao: false } : {}),
     };
+  }
+
+  marcarParaPerguntar(nome: NomeDoCampo): void {
+    const atual = this.campos[nome];
+    if (!atual) return falha('CAMPO_VAZIO', 'Não há dado para revisar');
+    this.campos[nome] = { ...atual, perguntarNovamente: true };
   }
 
   foto(): FotoDosDadosCadastrais {

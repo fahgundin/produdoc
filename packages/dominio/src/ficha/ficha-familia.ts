@@ -79,7 +79,13 @@ export interface FotoDaFicha {
   consentimentoPedidoEm?: Date;
   consentimento?: Consentimento;
   arquivosSemTipo?: string[];
+  /** A própria família disse o nome (ficha do WhatsApp). */
+  nomeInformado?: boolean;
+  /** A família respondeu SIM ao nome e CPF. */
+  identificacaoConfirmada?: boolean;
   opcoesDosArquivos?: string[];
+  /** Campos devolvidos ao agricultor que esperam o SIM ou NÃO dele (#13). */
+  devolutivaPendente?: NomeDoCampo[];
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
   criadaEm: Date;
@@ -115,6 +121,9 @@ export class FichaFamilia {
     private _consentimento?: Consentimento,
     private _arquivosSemTipo: string[] = [],
     private _validacao: RelatorioDeValidacao | undefined = undefined,
+    private _nomeInformado = false,
+    private _identificacaoConfirmada = false,
+    private _devolutivaPendente: NomeDoCampo[] = [],
   ) {}
 
   static criar(dados: DadosNovaFicha): FichaFamilia {
@@ -216,6 +225,9 @@ export class FichaFamilia {
       foto.validacao
         ? { ...foto.validacao, itens: foto.validacao.itens.map((i) => ({ ...i })) }
         : undefined,
+      foto.nomeInformado ?? false,
+      foto.identificacaoConfirmada ?? false,
+      [...(foto.devolutivaPendente ?? [])],
     );
     ficha._opcoesDosArquivos = foto.opcoesDosArquivos ? [...foto.opcoesDosArquivos] : undefined;
     return ficha;
@@ -284,6 +296,44 @@ export class FichaFamilia {
   /** O nome do perfil só é guardado depois do aceite. */
   identificar(nome: string): void {
     if (nome.trim().length >= 2) this._nomeResponsavel = nome.trim();
+  }
+
+  /** No WhatsApp, o nome do perfil é provisório até a família dizer o nome completo. */
+  get precisaInformarNome(): boolean {
+    return this.origem === 'whatsapp' && !this._nomeInformado;
+  }
+
+  informarNome(nome: string, agora: Date): void {
+    if (nome.trim().length < 2) {
+      throw new ErroDeDominio('NOME_INVALIDO', 'Nome do responsável é obrigatório');
+    }
+    this._nomeResponsavel = nome.trim();
+    this._nomeInformado = true;
+    this._atualizadaEm = agora;
+  }
+
+  /** Nome e CPF ditos pela família, ainda sem o SIM dela. */
+  get precisaConfirmarIdentificacao(): boolean {
+    return (
+      this._nomeInformado &&
+      !this._identificacaoConfirmada &&
+      !!this._cpf &&
+      this._checklist.item('cpf')?.situacao === 'enviado'
+    );
+  }
+
+  /** NÃO descarta o nome e o CPF informados, para a família dizer de novo. */
+  responderIdentificacao(correta: boolean, agora: Date): void {
+    if (correta) {
+      this._identificacaoConfirmada = true;
+    } else {
+      this._nomeInformado = false;
+      this._cpf = undefined;
+      if (this._checklist.item('cpf')) {
+        this.atualizarDocumento('cpf', 'pendente', agora, undefined, AUTOR_AGRICULTOR);
+      }
+    }
+    this._atualizadaEm = agora;
   }
 
   /** Relatório do validador anexado à ficha, se já foi validada. */
@@ -572,6 +622,11 @@ export class FichaFamilia {
     this._atualizadaEm = agora;
   }
 
+  marcarDadoParaPerguntar(campo: NomeDoCampo, agora: Date): void {
+    this.dados.marcarParaPerguntar(campo);
+    this._atualizadaEm = agora;
+  }
+
   confirmarDado(
     campo: NomeDoCampo,
     por: QuemConfirma,
@@ -586,6 +641,34 @@ export class FichaFamilia {
       campo,
       acao: 'confirmado',
     });
+    this._atualizadaEm = agora;
+  }
+
+  get devolutivaPendente(): NomeDoCampo[] {
+    return [...this._devolutivaPendente];
+  }
+
+  pedirConfirmacaoDosDados(campos: readonly NomeDoCampo[], agora: Date): void {
+    this._devolutivaPendente = [...campos];
+    this._atualizadaEm = agora;
+  }
+
+  /**
+   * SIM confirma os campos devolvidos como `confirmado-pelo-agricultor`; NÃO os reabre. Campo que o
+   * intermediário conferiu nesse intervalo não muda.
+   */
+  responderDevolutiva(certo: boolean, agora: Date): void {
+    for (const campo of this._devolutivaPendente) {
+      if (this.dados.campo(campo)?.confirmacao !== 'rascunho') continue;
+      if (certo) this.confirmarDado(campo, 'agricultor', agora);
+      else this.dados.contestar(campo);
+    }
+    this.encerrarDevolutiva(agora);
+  }
+
+  /** A conversa seguiu sem resposta: os campos continuam rascunho. */
+  encerrarDevolutiva(agora: Date): void {
+    this._devolutivaPendente = [];
     this._atualizadaEm = agora;
   }
 
@@ -716,6 +799,7 @@ export class FichaFamilia {
       ...(this._consentimento ? { consentimento: { ...this._consentimento } } : {}),
       ...(this._opcoesDosArquivos ? { opcoesDosArquivos: [...this._opcoesDosArquivos] } : {}),
       ...(this._arquivosSemTipo.length ? { arquivosSemTipo: [...this._arquivosSemTipo] } : {}),
+      ...(this._devolutivaPendente.length ? { devolutivaPendente: this.devolutivaPendente } : {}),
       ...(this._validacao
         ? {
             validacao: {
@@ -724,6 +808,8 @@ export class FichaFamilia {
             },
           }
         : {}),
+      ...(this._nomeInformado ? { nomeInformado: true } : {}),
+      ...(this._identificacaoConfirmada ? { identificacaoConfirmada: true } : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,
     };

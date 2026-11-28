@@ -31,11 +31,13 @@ describe('RegistrarRelatoDoAgricultor', () => {
       fichaId: 'ficha-1',
       texto: 'tenho dez hectares',
       origem: 'audio',
+      referenciaDoAudio: 'msg.ogg',
     });
     expect(r.registrados).toEqual(['areaHectares']);
     const campo = (await repositorio.buscarPorId('ficha-1'))?.dados.campo('areaHectares');
     expect(campo).toMatchObject({ valor: 10, origem: 'audio', confirmacao: 'rascunho' });
     expect(campo?.precisaRevisao).toBeFalsy();
+    expect(campo?.evidenciaDeAudio).toEqual({ transcricao: 'dez hectares', referencia: 'msg.ogg' });
   });
 
   it('origem texto vira origem texto', async () => {

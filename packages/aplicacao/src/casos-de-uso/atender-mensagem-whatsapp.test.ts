@@ -76,6 +76,7 @@ const semearComAceite = async (repositorio: RepositorioDeFichasEmMemoria, numero
   });
   ficha.marcarConsentimentoPedido(agora);
   ficha.registrarConsentimento({ aceito: true, em: agora, versao: 'teste', canal: 'whatsapp' });
+  ficha.informarNome('Zé Exemplo', agora);
   await repositorio.salvar(ficha);
 };
 
@@ -88,7 +89,7 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     expect(ficha?.nomeResponsavel).toBe('Agricultor(a)');
     expect(ficha?.consentiu).toBe(false);
     expect(mensageiro.enviadas[0]?.texto).toMatch(
-      /automática da Produdoc.*SIM ou NÃO.*só é usado para entender/,
+      /automática da Produdoc.*até 15 dias.*continua escrito.*SIM ou NÃO.*só é usado para entender/,
     );
   });
 
@@ -98,14 +99,11 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     expect(ficha?.consentimento).toEqual({
       aceito: true,
       em: new Date('2026-11-28T12:00:00Z'),
-      versao: '2026-11-28.5',
+      versao: '2026-11-28.6',
       canal: 'whatsapp',
     });
     expect(ficha?.nomeResponsavel).toBe('Zé');
-    expect(mensageiro.enviadas[1]?.texto).toMatch(
-      /próximo passo é o número do seu CPF.*escrito ou falado/,
-    );
-    expect(mensageiro.enviadas[1]?.texto).not.toMatch(/foto/);
+    expect(mensageiro.enviadas[1]?.texto).toMatch(/nome completo/);
   });
 
   it('NÃO registra a recusa e passa a dar só a orientação geral', async () => {
@@ -590,7 +588,10 @@ describe('AtenderMensagemWhatsApp: foto de documento', () => {
       new MontadorDeChecklist(await catalogoComSeed(relogio)),
     );
     await caso.executar(texto('oi'));
-    if (aceitar) await caso.executar(texto('sim'));
+    if (aceitar) {
+      await caso.executar(texto('sim'));
+      await caso.executar(texto('José Exemplo'));
+    }
     const documento = async (t: string) =>
       (await repositorio.buscarPorId('ficha-1'))?.documentos.find((d) => d.tipo === t);
     return { caso, mensageiro, baixados, documento, repositorio };
@@ -689,7 +690,7 @@ describe('AtenderMensagemWhatsApp: CPF por texto ou áudio (#73)', () => {
     expect((await ficha()).cpf?.valor).toBe(CPF);
     expect(await documentoCpf()).toMatchObject({ situacao: 'enviado' });
     expect(mensageiro.enviadas.at(-1)?.texto).toMatch(
-      /Anotei o seu CPF.*RG ou a CNH.*frente e do verso.*documento aberto/,
+      /Anotei o seu CPF.*nome Zé Exemplo, CPF \*\*\*\.982\.247-\*\*.*SIM ou NÃO/,
     );
     const guardado = JSON.stringify([
       (await ficha()).eventos,
@@ -725,5 +726,88 @@ describe('AtenderMensagemWhatsApp: CPF por texto ou áudio (#73)', () => {
     await caso.executar(texto(CPF));
     expect((await caso.executar(texto('11144477735'))).acao).toBe('proximo-passo-enviado');
     expect((await ficha()).cpf?.valor).toBe(CPF);
+  });
+});
+
+describe('AtenderMensagemWhatsApp: nome completo (#89)', () => {
+  const preparar = async (transcricao = 'Meu nome é José da Silva.') => {
+    const m = await comAceite(transcricao);
+    const ficha = async () => (await m.repositorio.buscarPorId('ficha-1'))!;
+    return { ...m, ficha };
+  };
+
+  it('depois do aceite pergunta o nome, e o do perfil é só provisório', async () => {
+    const { mensageiro, ficha } = await preparar();
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/nome completo/);
+    expect((await ficha()).precisaInformarNome).toBe(true);
+  });
+
+  it.each([
+    ['texto', texto('josé da silva'), 'José da Silva'],
+    ['áudio', audio, 'José da Silva'],
+    ['frase', texto('me chamo Maria Exemplo'), 'Maria Exemplo'],
+  ])('por %s: guarda o nome e passa ao CPF', async (_tipo, mensagem, nome) => {
+    const { caso, mensageiro, ficha } = await preparar();
+    await caso.executar(mensagem);
+    expect((await ficha()).nomeResponsavel).toBe(nome);
+    expect((await ficha()).precisaInformarNome).toBe(false);
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/^Ótimo, olá (José|Maria)\. .*CPF/);
+  });
+
+  it.each([
+    'bom dia',
+    'oi tudo bem',
+    'Zé',
+    'tenho 20 hectares',
+    'não quero falar',
+    'como faz isso?',
+  ])('"%s" não vira nome', async (fala) => {
+    const { caso, mensageiro, ficha } = await preparar();
+    await caso.executar(texto(fala));
+    expect((await ficha()).precisaInformarNome).toBe(true);
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/nome completo/);
+  });
+});
+
+describe('AtenderMensagemWhatsApp: confirmação de nome e CPF (#89)', () => {
+  const preparar = async () => {
+    const m = await comAceite();
+    await m.caso.executar(texto('José da Silva'));
+    await m.caso.executar(texto('529.982.247-25'));
+    const ficha = async () => (await m.repositorio.buscarPorId('ficha-1'))!;
+    const ultima = () => m.mensageiro.enviadas.at(-1)?.texto;
+    return { ...m, ficha, ultima };
+  };
+
+  it('depois do nome e do CPF pergunta se está certo, com o CPF mascarado', async () => {
+    const { ultima } = await preparar();
+    expect(ultima()).toMatch(/nome José da Silva, CPF \*\*\*\.982\.247-\*\*\. Está certo/);
+    expect(ultima()).not.toMatch(/529/);
+  });
+
+  it('SIM segue para o RG ou a CNH', async () => {
+    const { caso, ficha, ultima } = await preparar();
+    await caso.executar(texto('Sim.'));
+    expect((await ficha()).precisaConfirmarIdentificacao).toBe(false);
+    expect(ultima()).toMatch(/RG ou a CNH/);
+  });
+
+  it('NÃO apaga o que a família informou e pergunta o nome de novo', async () => {
+    const { caso, ficha, ultima } = await preparar();
+    await caso.executar(texto('não'));
+    expect((await ficha()).cpf).toBeUndefined();
+    expect((await ficha()).precisaInformarNome).toBe(true);
+    expect((await ficha()).documentos.find((d) => d.tipo === 'cpf')?.situacao).toBe('pendente');
+    expect(ultima()).toMatch(/vamos corrigir.*nome completo/);
+    await caso.executar(texto('José de Souza'));
+    await caso.executar(texto('111.444.777-35'));
+    expect(ultima()).toMatch(/José de Souza, CPF \*\*\*\.444\.777-\*\*/);
+  });
+
+  it('outra resposta repete a pergunta', async () => {
+    const { caso, ficha, ultima } = await preparar();
+    await caso.executar(texto('talvez'));
+    expect((await ficha()).precisaConfirmarIdentificacao).toBe(true);
+    expect(ultima()).toMatch(/Está certo/);
   });
 });

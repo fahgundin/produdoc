@@ -3,12 +3,15 @@ import {
   type FichaDetalheDto,
   type SituacaoDeDocumentoDto,
 } from '@produdoc/contratos';
+import { DadosDaFamilia } from './DadosDaFamilia';
+import type { ComponentProps } from 'react';
 import { LinhaDoTempo } from './LinhaDoTempo';
 import { RespostaAoAgricultor } from './RespostaAoAgricultor';
 import { ROTULO_SITUACAO } from './rotulos';
 
 interface Props {
   ficha: FichaDetalheDto;
+  revisao: Omit<ComponentProps<typeof DadosDaFamilia>, 'dados'>;
   usuarioId: string;
   aoAtualizar: (itemId: string, situacao: SituacaoDeDocumentoDto, observacao?: string) => void;
   aoResponder: (texto: string) => Promise<boolean>;
@@ -16,7 +19,14 @@ interface Props {
 }
 
 /** Ficha completa: o intermediário vê todos os documentos (o agricultor só vê o próximo passo). */
-export function FichaDaFamilia({ ficha, usuarioId, aoAtualizar, aoResponder, aoVoltar }: Props) {
+export function FichaDaFamilia({
+  ficha,
+  revisao,
+  usuarioId,
+  aoAtualizar,
+  aoResponder,
+  aoVoltar,
+}: Props) {
   const mudar = (itemId: string, situacao: SituacaoDeDocumentoDto) => {
     const observacao =
       situacao === 'irregular'
@@ -39,6 +49,8 @@ export function FichaDaFamilia({ ficha, usuarioId, aoAtualizar, aoResponder, aoV
           Esta família pediu ajuda e ainda não foi respondida por uma pessoa.
         </p>
       )}
+      <DadosDaFamilia key={ficha.id} dados={ficha.dadosCadastrais} {...revisao} />
+      <h3>Checklist de documentos</h3>
       <table>
         <thead>
           <tr>

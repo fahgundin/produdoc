@@ -28,7 +28,7 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v3.0.0)
+### Rotas (v3.2.0)
 
 | Método | Rota                               | Quem usa       | Descrição                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,7 +36,7 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
 | POST   | `/fichas`                          | painel         | cria ficha sem WhatsApp (201, 409 telefone repetido, 422 inválido)                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | POST   | `/fichas/{id}/boas-vindas`         | painel         | convida a família ao WhatsApp (ver abaixo)                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | GET    | `/fichas/{id}`                     | painel         | ficha completa (404)                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| PUT    | `/fichas/{id}/documentos/{itemId}` | painel         | muda situação; avisa o agricultor se o próximo passo mudar                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| PUT    | `/fichas/{id}/documentos/{itemId}` | painel         | muda situação; avisa o agricultor se o próximo passo mudar; `avisoNaoEnviado` se o envio falhar (v3.2.0)                                                                                                                                                                                                                                                                                                                                                                                      |
 | POST   | `/fichas/{id}/mensagens`           | painel         | responde ao agricultor pelo mesmo número do WhatsApp (201, 404, 422)                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | POST   | `/fichas/{id}/checagens/embargo`   | painel         | checa o embargo do Ibama pelo CPF da ficha e grava `consulta-embargo` (200, 403 `CHECAGEM_DE_EMBARGO_DESLIGADA` ou `CHECAGEM_SO_FICHA_FICTICIA`, 404, 422 `CPF_NAO_INFORMADO`, 503 `BASE_DE_EMBARGOS_INDISPONIVEL` ou `BASE_DE_EMBARGOS_DESATUALIZADA`); desligada por padrão (`EMBARGOS_CHECAGEM`); rota desde a v1.1.0; os 403 e o 503 `BASE_DE_EMBARGOS_DESATUALIZADA` desde a v2.1.0 (#50); o 503 `BASE_DE_EMBARGOS_INDISPONIVEL` passou a cobrir data inválida ou futura na v2.3.0 (#59) |
 | POST   | `/webhooks/whatsapp`               | Evolution      | eventos da instância; 200 depois de gravar a mensagem na caixa de entrada e antes de atender, 401 sem o segredo, 500 se não conseguiu gravar (a Evolution reenvia; desde a v2.7.0); desde a v2.0.0                                                                                                                                                                                                                                                                                            |
@@ -76,6 +76,20 @@ mostrar cada erro no campo certo.
 `FichaResumo` traz `etapa`, `instituicaoId`, `intermediarioId` e `aguardandoResposta`; `FichaDetalhe` traz
 `eventos`, a linha do tempo, do mais antigo ao mais novo. O `autor` de cada evento é o usuário da sessão
 (até a v0.3.0 ele vinha no corpo), `sistema` (bot e automações) ou `agricultor` (mensagem recebida).
+
+### Revisão de dados cadastrais (v3.1.0)
+
+- `GET /fichas/{id}` retorna a origem, a confirmação e o histórico de cada campo preenchido.
+  Para rascunhos com evidência de áudio e consentimento ativo, pode trazer `evidenciaDeAudio`,
+  com o trecho associado e a indicação de que existe uma referência para reprodução.
+- `GET /fichas/{id}/dados/{campo}/audio` devolve o áudio original (`audio/ogg`), sem cache.
+  Requer sessão, visibilidade sobre a ficha e consentimento ativo. Áudio expirado ou sem vínculo
+  comprovado com o campo responde 404. Fichas gravadas antes da associação podem não ter esse vínculo.
+- `POST /fichas/{id}/dados/{campo}/perguntar-novamente` registra a marca para o intermediário.
+  A confirmação ou correção encerra a marca. O botão não envia mensagem.
+- `PUT /fichas/{id}/dados/membros` aceita `preservarCpfDaPosicao` (índice a partir de zero)
+  em um membro editado, junto com `versaoDosMembros` igual a `registradoEm` da lista exibida.
+  Caso a versão esteja desatualizada, responde 409 `DADO_DESATUALIZADO`. O CPF sai sempre mascarado.
 
 ### Linha do tempo (v2.2.0, #21)
 

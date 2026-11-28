@@ -64,10 +64,20 @@ const montar = async (
   const falar = (texto: string) => caso.executar({ tipo: 'texto', telefone, texto });
   const ultima = () => mensageiro.enviadas.at(-1)?.texto;
   const destacada = async () => (await repositorio.buscarPorId('ficha-1'))!.aguardandoResposta;
-  return { caso, falar, ultima, destacada, ouvidas };
+  return { caso, falar, ultima, destacada, ouvidas, repositorio };
 };
 
 describe('AtenderMensagemWhatsApp: intenção (#101)', () => {
+  it('encerra a devolutiva pendente, para um SIM depois não confirmar sem querer', async () => {
+    const m = await montar('fazer-caf');
+    const ficha = (await m.repositorio.buscarPorId('ficha-1'))!;
+    ficha.registrarDado('areaHectares', 20, 'texto', agora);
+    ficha.pedirConfirmacaoDosDados(['areaHectares'], agora);
+    await m.repositorio.salvar(ficha);
+    await m.falar('quero fazer o CAF');
+    expect((await m.repositorio.buscarPorId('ficha-1'))!.devolutivaPendente).toEqual([]);
+  });
+
   it.each([
     ['fazer-caf', 'quero tirar o meu café', /quer fazer o CAF/],
     ['consultar-caf', 'meu CAF será que venceu', /saber do seu CAF/],
