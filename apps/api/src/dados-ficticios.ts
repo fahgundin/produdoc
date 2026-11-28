@@ -1,5 +1,55 @@
-import type { RepositorioDeFichas } from '@produdoc/aplicacao';
-import { FichaFamilia } from '@produdoc/dominio';
+import type {
+  CifradorDeSenha,
+  RepositorioDeFichas,
+  RepositorioDeUsuarios,
+} from '@produdoc/aplicacao';
+import { FichaFamilia, Usuario, type Papel } from '@produdoc/dominio';
+
+/**
+ * LOGINS DE DEMONSTRAÇÃO — fictícios, só para dev e apresentação (documentados no README).
+ * Nunca use estas contas com dados reais. Em produção, desligue com DADOS_FICTICIOS=nao.
+ */
+export const SENHA_DE_DEMONSTRACAO = 'demo-produdoc';
+
+export const LOGINS_DE_DEMONSTRACAO: {
+  id: string;
+  nome: string;
+  email: string;
+  instituicaoId: string;
+  papel: Papel;
+}[] = [
+  {
+    id: 'tecnico-exemplo',
+    nome: 'Técnica da Cooperativa (demo)',
+    email: 'tecnica@cooperativa-exemplo.org',
+    instituicaoId: 'cooperativa-exemplo',
+    papel: 'intermediario',
+  },
+  {
+    id: 'admin-exemplo',
+    nome: 'Gestora da Cooperativa (demo)',
+    email: 'gestora@cooperativa-exemplo.org',
+    instituicaoId: 'cooperativa-exemplo',
+    papel: 'administrador-da-instituicao',
+  },
+  {
+    id: 'tecnico-exemplo-2',
+    nome: 'Técnico da Empaer (demo)',
+    email: 'tecnico@empaer-exemplo.org',
+    instituicaoId: 'empaer-exemplo',
+    papel: 'intermediario',
+  },
+];
+
+export async function carregarLoginsDeDemonstracao(
+  usuarios: RepositorioDeUsuarios,
+  cifrador: CifradorDeSenha,
+) {
+  const senhaCifrada = await cifrador.cifrar(SENHA_DE_DEMONSTRACAO);
+  for (const login of LOGINS_DE_DEMONSTRACAO) {
+    await usuarios.salvar(Usuario.criar({ ...login, senhaCifrada }));
+  }
+}
 
 /**
  * Famílias FICTÍCIAS de MT (Baixada Cuiabana e Araguaia) para demonstração.

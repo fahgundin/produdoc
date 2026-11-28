@@ -4,6 +4,7 @@ import type {
   ConfirmarDadoCadastral,
   ConsultarFicha,
   CriarFicha,
+  ListarAcessosDaFicha,
   ListarFichas,
   MudarEtapa,
   RegistrarDadoCadastral,
@@ -17,11 +18,13 @@ import {
   NomeDoCampoSchema,
   registrarDadoEntradaDoCampo,
   TipoDeDocumentoSchema,
+  type AcessosDaFichaDto,
   type ListaDeFichasDto,
 } from '@produdoc/contratos';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { paraDetalhe, paraResumo } from './mapeadores';
+import { atorDe } from './sessao';
 
 export interface CasosDeUsoDoPainel {
   criarFicha: CriarFicha;
@@ -32,6 +35,7 @@ export interface CasosDeUsoDoPainel {
   confirmarDado: ConfirmarDadoCadastral;
   mudarEtapa: MudarEtapa;
   atribuirFicha: AtribuirFicha;
+  listarAcessos: ListarAcessosDaFicha;
 }
 
 /** Remove chaves com `undefined` (exactOptionalPropertyTypes). */
@@ -42,27 +46,32 @@ const semVazios = <T extends object>(o: T) =>
 
 const ParamsDoCampo = z.object({ id: z.string(), campo: NomeDoCampoSchema });
 
-/** Adaptador de entrada do painel do intermediário. Valida com os contratos e delega aos casos de uso. */
+const ParamsDaFicha = z.object({ id: z.string() });
+
+/**
+ * Adaptador de entrada do painel do intermediário. Valida com os contratos e delega aos casos de uso.
+ * Registrar SEMPRE dentro do escopo protegido por `exigirSessao` (ver composicao.ts).
+ */
 export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
   app.get('/fichas', async (req) => {
     const filtro = FiltroDeFichasSchema.parse(req.query);
-    const fichas = await casos.listarFichas.executar(semVazios(filtro));
+    const fichas = await casos.listarFichas.executar(atorDe(req), semVazios(filtro));
     return { itens: fichas.map(paraResumo) } satisfies ListaDeFichasDto;
   });
 
   app.post('/fichas', async (req, resposta) => {
     const { cpf, ...resto } = CriarFichaEntradaSchema.parse(req.body);
     const ficha = await casos.criarFicha.executar({
+      ator: atorDe(req),
       ...resto,
       ...(cpf ? { cpf } : {}),
-      origem: 'painel',
     });
     return resposta.status(201).send(paraDetalhe(ficha));
   });
 
   app.get('/fichas/:id', async (req) => {
-    const { id } = z.object({ id: z.string() }).parse(req.params);
-    return paraDetalhe(await casos.consultarFicha.executar(id));
+    const { id } = ParamsDaFicha.parse(req.params);
+    return paraDetalhe(await casos.consultarFicha.executar(atorDe(req), id));
   });
 
   app.put('/fichas/:id/documentos/:tipo', async (req) => {
@@ -71,6 +80,7 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
       .parse(req.params);
     const { situacao, observacao } = AtualizarDocumentoEntradaSchema.parse(req.body);
     const ficha = await casos.atualizarDocumento.executar({
+      ator: atorDe(req),
       fichaId: id,
       tipo,
       situacao,
@@ -84,10 +94,10 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
     const { id, campo } = ParamsDoCampo.parse(req.params);
     const { valor } = registrarDadoEntradaDoCampo(campo).parse(req.body);
     const ficha = await casos.registrarDado.executar({
+      ator: atorDe(req),
       fichaId: id,
       campo,
       valor: valor as never,
-      origem: 'intermediario',
     });
     return paraDetalhe(ficha);
   });
@@ -95,19 +105,31 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
   app.post('/fichas/:id/dados/:campo/confirmacao', async (req) => {
     const { id, campo } = ParamsDoCampo.parse(req.params);
     return paraDetalhe(
-      await casos.confirmarDado.executar({ fichaId: id, campo, por: 'intermediario' }),
+      await casos.confirmarDado.executar({ ator: atorDe(req), fichaId: id, campo }),
     );
   });
 
   app.put('/fichas/:id/etapa', async (req) => {
-    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const { id } = ParamsDaFicha.parse(req.params);
     const entrada = MudarEtapaEntradaSchema.parse(req.body);
-    return paraDetalhe(await casos.mudarEtapa.executar({ fichaId: id, ...semVazios(entrada) }));
+    return paraDetalhe(
+      await casos.mudarEtapa.executar({ ator: atorDe(req), fichaId: id, ...semVazios(entrada) }),
+    );
   });
 
   app.put('/fichas/:id/atribuicao', async (req) => {
-    const { id } = z.object({ id: z.string() }).parse(req.params);
-    const entrada = AtribuirFichaEntradaSchema.parse(req.body);
-    return paraDetalhe(await casos.atribuirFicha.executar({ fichaId: id, ...semVazios(entrada) }));
+    const { id } = ParamsDaFicha.parse(req.params);
+    const entrada = AtribuirFichaEntradaSchema.parse(req.body ?? {});
+    return paraDetalhe(
+      await casos.atribuirFicha.executar({ ator: atorDe(req), fichaId: id, ...semVazios(entrada) }),
+    );
+  });
+
+  app.get('/fichas/:id/acessos', async (req) => {
+    const { id } = ParamsDaFicha.parse(req.params);
+    const acessos = await casos.listarAcessos.executar(atorDe(req), id);
+    return {
+      itens: acessos.map((a) => ({ usuarioId: a.usuarioId, acao: a.acao, em: a.em.toISOString() })),
+    } satisfies AcessosDaFichaDto;
   });
 }

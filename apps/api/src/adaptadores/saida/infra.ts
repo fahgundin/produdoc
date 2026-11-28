@@ -14,7 +14,11 @@ export class GeradorDeUuid implements GeradorDeId {
 }
 
 /**
- * Repositório em memória (dados se perdem ao reiniciar). Adequado para o MVP/demonstração.
- * Persistência real (PostgreSQL) entra como novo adaptador que implementa RepositorioDeFichas.
+ * Repositórios e trilha em memória (dados se perdem ao reiniciar). Adequados para o MVP/demonstração.
+ * Persistência real (PostgreSQL, #15) entra como novos adaptadores das mesmas portas.
  */
-export { RepositorioDeFichasEmMemoria } from '@produdoc/aplicacao/testes';
+export {
+  RepositorioDeFichasEmMemoria,
+  RepositorioDeUsuariosEmMemoria,
+  TrilhaDeAuditoriaEmMemoria,
+} from '@produdoc/aplicacao/testes';
