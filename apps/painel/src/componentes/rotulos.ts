@@ -33,6 +33,7 @@ export const ROTULO_ETAPA: Record<EtapaDto, string> = {
 };
 
 export const ROTULO_CAMPO: Record<NomeDoCampoDto, string> = {
+  linhaDeCredito: 'Linha de crédito',
   comunidade: 'Comunidade',
   areaHectares: 'Área (ha)',
   tipoDePosse: 'Tipo de posse',

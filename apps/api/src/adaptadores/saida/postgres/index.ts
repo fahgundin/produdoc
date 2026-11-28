@@ -3,6 +3,7 @@ import { CaixaDeEntradaPostgres, CaixaDeSaidaPostgres } from './caixas';
 import { migrar } from './migrar';
 import {
   RepositorioDeFichasPostgres,
+  RepositorioDeRequisitosPostgres,
   RepositorioDeUsuariosPostgres,
   TrilhaDeAuditoriaPostgres,
 } from './repositorios';
@@ -12,6 +13,7 @@ export {
   CaixaDeSaidaPostgres,
   migrar,
   RepositorioDeFichasPostgres,
+  RepositorioDeRequisitosPostgres,
   RepositorioDeUsuariosPostgres,
   TrilhaDeAuditoriaPostgres,
 };
@@ -24,6 +26,7 @@ export async function conectarPostgres(url: string) {
     pool,
     migracoesAplicadas,
     repositorio: new RepositorioDeFichasPostgres(pool),
+    requisitos: new RepositorioDeRequisitosPostgres(pool),
     usuarios: new RepositorioDeUsuariosPostgres(pool),
     trilha: new TrilhaDeAuditoriaPostgres(pool),
     caixaDeEntrada: new CaixaDeEntradaPostgres(pool),

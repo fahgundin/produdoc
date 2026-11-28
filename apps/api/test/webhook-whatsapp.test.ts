@@ -1,5 +1,6 @@
 import {
   CaixaDeEntradaEmMemoria,
+  catalogoComSeed,
   ExtratorFixo,
   GeradorDeIdSequencial,
   MensageiroEspiao,
@@ -340,7 +341,7 @@ describe('foto e PDF pelo webhook (#14)', () => {
   it.each(['imageMessage', 'documentMessage'])(
     '%s vira arquivo do próximo documento',
     async (campo) => {
-      const { entregar, mensageiro } = montar();
+      const { entregar, mensageiro } = montar({ requisitos: await catalogoComSeed() });
       await entregar(upsert());
       await entregar(upsert({}, { conversation: 'sim' }));
       await entregar(upsert({}, { [campo]: {} }));

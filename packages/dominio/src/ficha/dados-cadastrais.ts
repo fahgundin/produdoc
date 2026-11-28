@@ -1,5 +1,6 @@
 import { Cpf } from '../compartilhado/cpf';
 import { ErroDeDominio } from '../compartilhado/erro-de-dominio';
+import { normalizarLinhaDeCredito } from '../checklist/validacoes';
 
 /** De onde veio o dado. Só o intermediário tem origem que já nasce conferida. */
 export const ORIGENS_DO_DADO = ['audio', 'texto', 'foto', 'intermediario'] as const;
@@ -76,6 +77,8 @@ export interface ValoresCadastrais {
   tipoDePosse: TipoDePosse;
   atividades: AtividadeProdutiva[];
   rendaAnualEstimada: number;
+  /** Linha de crédito pretendida, ex.: `pronaf-custeio`. Ajuda a escolher o modelo de checklist. */
+  linhaDeCredito: string;
   membros: MembroDaFamilia[];
 }
 
@@ -89,6 +92,7 @@ export const NOMES_DOS_CAMPOS: readonly NomeDoCampo[] = [
   'tipoDePosse',
   'atividades',
   'rendaAnualEstimada',
+  'linhaDeCredito',
   'membros',
 ];
 
@@ -158,6 +162,7 @@ const membro = (m: EntradaMembro): MembroDaFamilia => {
 /** Valida e normaliza cada campo. Toda regra de valor mora aqui. */
 const NORMALIZAR: { [C in NomeDoCampo]: (v: EntradaDoCampo[C]) => ValoresCadastrais[C] } = {
   comunidade: texto,
+  linhaDeCredito: normalizarLinhaDeCredito,
   areaHectares: (v) =>
     Number.isFinite(v) && v > 0 ? v : falha('AREA_INVALIDA', 'Área deve ser maior que zero'),
   rendaAnualEstimada: (v) =>

@@ -1,4 +1,6 @@
 import { apagarAudiosVencidos } from './adaptadores/saida/retencao-de-audios';
+
+import { CarregarCatalogoInicial } from '@produdoc/aplicacao';
 import { conectarPostgres } from './adaptadores/saida/postgres';
 import { ConsultaDeEmbargosEmArquivo } from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
 import {
@@ -19,12 +21,13 @@ const postgres = process.env.DATABASE_URL
 const persistencia: Partial<Dependencias> = postgres
   ? {
       repositorio: postgres.repositorio,
+      requisitos: postgres.requisitos,
       usuarios: postgres.usuarios,
       trilha: postgres.trilha,
       caixaDeEntrada: postgres.caixaDeEntrada,
       caixaDeSaida: postgres.caixaDeSaida,
       diagnosticoDaPersistencia: {
-        porta: 'persistência (fichas, usuários, trilha)',
+        porta: 'persistência (fichas, catálogo, usuários, trilha)',
         adaptador: 'PostgreSQL',
         tipo: 'real',
         verificar: async () => {
@@ -96,9 +99,12 @@ if (postgres) {
   app.log.warn('Sem DATABASE_URL: dados em memória, perdidos ao reiniciar.');
 }
 
+// O catálogo (modelo inicial de MT) não é dado de demonstração: sem ele nenhuma ficha tem checklist.
+await new CarregarCatalogoInicial(dependencias.requisitos, dependencias.relogio).executar();
+
 if (process.env.DADOS_FICTICIOS !== 'nao') {
   // Idempotente: salvar é upsert por id, então reiniciar não duplica.
-  await carregarDadosFicticios(dependencias.repositorio);
+  await carregarDadosFicticios(dependencias.repositorio, dependencias.requisitos);
   await carregarLoginsDeDemonstracao(dependencias.usuarios, dependencias.cifrador);
   app.log.warn(
     'Dados fictícios e logins de demonstração carregados (DADOS_FICTICIOS=nao desliga).',
