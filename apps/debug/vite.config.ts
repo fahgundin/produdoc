@@ -1,12 +1,22 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
+import { guardaLoopback } from './src/guarda-loopback';
 
 /** Só `vite dev`, só em localhost: este painel não tem build de produção de propósito. */
 export default defineConfig(({ mode }) => {
   // O .env da raiz não vira `process.env` sozinho: lê aqui para repassar o DEBUG_TOKEN e a DEBUG_PORTA.
   const env = loadEnv(mode, '../..', '');
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      {
+        // Mesmo com `vite --host`, o proxy do debug só atende loopback.
+        name: 'guarda-loopback',
+        configureServer: (servidor) => {
+          servidor.middlewares.use('/api', guardaLoopback);
+        },
+      },
+    ],
     server: {
       port: 5174,
       host: '127.0.0.1',

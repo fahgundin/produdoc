@@ -151,5 +151,15 @@ export async function carregarDadosFicticios(repo: RepositorioDeFichas, agora = 
   ana.mudarEtapa('em-validacao', 'sistema', agora);
   ana.mudarEtapa('novo-lead', 'sistema', agora);
 
+  // Conversa fictícia: Ana pediu ajuda e ainda não foi respondida por uma pessoa (fica em destaque).
+  ana.registrarMensagemRecebida(
+    { texto: 'Não entendi o que é o CAR, socorro', formato: 'transcricao', encaminhada: true },
+    agora,
+  );
+  ana.registrarMensagemAutomatica(
+    'Certo. Vou chamar uma pessoa para falar com você por aqui.',
+    agora,
+  );
+
   for (const f of fichas) await repo.salvar(f);
 }

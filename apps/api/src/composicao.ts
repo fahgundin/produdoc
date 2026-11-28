@@ -18,6 +18,7 @@ import {
   MudarEtapa,
   RegistrarDadoCadastral,
   RegistrarRelatoDoAgricultor,
+  ResponderAoAgricultor,
   type CifradorDeSenha,
   type ConsentimentoDeConsulta,
   type ConsultaDeEmbargos,
@@ -93,8 +94,13 @@ export const AMBIENTES_COM_DEBUG = ['development', 'test'] as const;
 export function configDoDebug(env: Record<string, string | undefined>): ConfigDoDebug {
   const painelUrl = env.DEBUG_PAINEL_URL ?? 'http://localhost:5173';
   const porta = Number(env.DEBUG_PORTA ?? PORTA_PADRAO_DO_DEBUG);
+  const portaDaApi = Number(env.PORTA ?? 3333);
   const desligado = (motivo: string): ConfigDoDebug => ({ habilitado: false, painelUrl, motivo });
   if (env.DEBUG_PAINEL !== 'sim') return desligado('DEBUG_PAINEL diferente de "sim"');
+  if (!Number.isInteger(porta) || porta < 1 || porta > 65535)
+    return desligado(`DEBUG_PORTA inválida: ${env.DEBUG_PORTA}`);
+  if (porta === portaDaApi)
+    return desligado('DEBUG_PORTA não pode ser a mesma porta da API (PORTA)');
   if (!(AMBIENTES_COM_DEBUG as readonly (string | undefined)[]).includes(env.NODE_ENV))
     return desligado(
       `NODE_ENV=${env.NODE_ENV ?? '(ausente)'}: o debug só liga com NODE_ENV=development ou test`,
@@ -199,13 +205,17 @@ export const caminhoDaBaseDeEmbargos = () =>
 const segredoDaSessao = () => process.env.SESSAO_SEGREDO ?? randomBytes(48).toString('base64url');
 
 /**
- * Extrator padrão: por regras (determinístico). Com ANTHROPIC_API_KEY, tenta o Claude e, se ele
- * falhar ou estourar o teto de custo, cai nas regras (docs/adr/0008).
+ * Extrator padrão: por regras (determinístico). O Claude só liga com ANTHROPIC_API_KEY **e**
+ * EXTRACAO_COM_CLAUDE=sim: a fala do agricultor vai a um terceiro, e o consentimento registrado (#9)
+ * ainda não existe. Ligado, cai nas regras se falhar ou estourar o teto de custo (docs/adr/0008).
  */
+const extracaoComClaudeLigada = () =>
+  Boolean(process.env.ANTHROPIC_API_KEY) && process.env.EXTRACAO_COM_CLAUDE === 'sim';
+
 function extratorPadrao(relogio: Relogio, aoFalhar: (erro: unknown) => void): ExtratorDeDados {
   const regras = new ExtratorPorRegras();
   const chave = process.env.ANTHROPIC_API_KEY;
-  if (!chave) return regras;
+  if (!chave || !extracaoComClaudeLigada()) return regras;
   const limiteDiario = Number(process.env.ANTHROPIC_LIMITE_DIARIO);
   const claude = new ExtratorComClaude(
     criarClienteAnthropic(chave),
@@ -306,6 +316,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       confirmarDado: new ConfirmarDadoCadastral(acesso, d.relogio),
       mudarEtapa: new MudarEtapa(acesso, d.relogio),
       atribuirFicha: new AtribuirFicha(acesso, d.usuarios, d.relogio),
+      responderAoAgricultor: new ResponderAoAgricultor(acesso, d.mensageiro, d.relogio),
       listarAcessos: new ListarAcessosDaFicha(acesso, d.trilha),
       checarEmbargo: new ChecarEmbargoDaFicha(
         acesso,
@@ -373,13 +384,13 @@ function prepararDebug(d: Dependencias) {
       },
       {
         porta: 'extrator de dados do relato',
-        adaptador: process.env.ANTHROPIC_API_KEY
+        adaptador: extracaoComClaudeLigada()
           ? 'Claude (modelo de linguagem), com regras como reserva'
           : 'regras em português (determinístico)',
         tipo: 'real',
-        observacao: process.env.ANTHROPIC_API_KEY
-          ? 'Só a fala e os nomes dos campos vão ao provedor; sem CPF nem telefone (ADR 0008)'
-          : 'Sem ANTHROPIC_API_KEY: só regras, sem rede (ADR 0008)',
+        observacao: extracaoComClaudeLigada()
+          ? 'A fala (com números longos omitidos, mas com nomes) vai ao provedor; só com dados fictícios até a #9 (ADR 0008)'
+          : 'Claude desligado (precisa de ANTHROPIC_API_KEY e EXTRACAO_COM_CLAUDE=sim): só regras, sem rede (ADR 0008)',
       },
       {
         porta: 'consulta de embargos (Ibama)',

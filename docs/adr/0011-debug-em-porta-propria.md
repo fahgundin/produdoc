@@ -22,7 +22,7 @@ toda requisição, o que dispensava a defesa contra CSRF.
   repasse por proxy (defesa em profundidade).
 - A regra de CSRF (`x-produdoc-debug: 1` ou `Origin` do app de debug em POST/PUT) vale também com
   `DEBUG_TOKEN`. O token não abre o debug pela rede: o listener é sempre loopback.
-- Contrato 2.2.0 (compatível): OpenAPI descreve o 403 `DEBUG_SO_FICTICIO` e o cabeçalho `x-produdoc-debug`.
+- Contrato 2.3.0 (compatível): OpenAPI descreve o 403 `DEBUG_SO_FICTICIO` e o cabeçalho `x-produdoc-debug`.
 
 ## Consequências
 

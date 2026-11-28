@@ -44,6 +44,8 @@ describe('Usuario', () => {
     [{ instituicaoId: '' }, 'INSTITUICAO_OBRIGATORIA'],
     [{ papel: 'dono' as never }, 'PAPEL_INVALIDO'],
     [{ senhaCifrada: '' }, 'SENHA_OBRIGATORIA'],
+    [{ id: 'sistema' }, 'ID_RESERVADO'],
+    [{ id: ' Agricultor ' }, 'ID_RESERVADO'],
   ])('recusa %o', (extra, codigo) => {
     expect(() => Usuario.criar(dados(extra))).toThrow(erro(codigo));
   });

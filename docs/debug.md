@@ -63,18 +63,20 @@ processo (mesmos casos de uso, mesmo rastreador), escutando **só em `127.0.0.1`
 (padrão 3334). Decisão na [ADR 0011](adr/0011-debug-em-porta-propria.md). Consequências:
 
 - o proxy do painel (`apps/painel`) e o `vite --host` dele não chegam ao debug, mesmo com `Host: localhost`;
-- o `vite --host` do **app de debug** continua sendo um risco: o proxy dele chega à porta de debug.
-  Não use `--host` nele; o `vite.config.ts` já fixa `127.0.0.1`.
+- o proxy do **app de debug** chega à porta de debug, então ele recusa (403) quem não vier de loopback,
+  mesmo com `vite --host` (`apps/debug/src/guarda-loopback.ts`). Mesmo assim, não use `--host` nele;
+- `DEBUG_PORTA` inválida (fora de 1 a 65535) ou igual à `PORTA` da API desliga o debug, e o log diz o motivo.
 
-Dentro do listener de debug, as checagens valem juntas (403 `DEBUG_RESTRITO`):
+Dentro do listener de debug, as checagens valem **sempre** e juntas (403 `DEBUG_RESTRITO`):
 
-- **Sem `DEBUG_TOKEN`:**
+- **Checagens locais** (com ou sem `DEBUG_TOKEN`):
   1. IP de origem `127.0.0.1`/`::1`;
   2. cabeçalho `Host` em `localhost`, `127.0.0.1` ou `[::1]` (sem diferenciar maiúsculas), sem porta ou com a
      `DEBUG_PORTA` (contra DNS rebinding);
   3. sem `x-forwarded-for`, `x-forwarded-host` nem `forwarded` (defesa em profundidade: um proxy no meio
      não vira "máquina local").
-- **Com `DEBUG_TOKEN`** (ambiente compartilhado de desenvolvimento): toda chamada exige `x-debug-token`. O
+- **Com `DEBUG_TOKEN`**, além das checagens locais, toda chamada exige `x-debug-token` (o token é um fator a
+  mais, não uma alternativa: `Host` ou IP não local continuam recusados). O
   `vite.config.ts` do app de debug lê o `DEBUG_TOKEN` do `.env` e o injeta no proxy (o token não chega ao
   navegador). O listener continua em `127.0.0.1`: o token não abre acesso pela rede.
 - **Com ou sem token**, rotas que mudam estado (POST/PUT) exigem o cabeçalho `x-produdoc-debug: 1` (o app de

@@ -51,13 +51,42 @@ describe('EnviarBoasVindas', () => {
     expect(texto.match(/João/g)).toHaveLength(1);
     expect(texto).not.toMatch(/técnico cadastrou/);
     const salva = await repositorio.buscarPorId('f1');
-    expect(salva?.eventos.at(-1)).toEqual({
+    // O texto que saiu entra na linha do tempo como mensagem automática (#21).
+    expect(salva?.eventos.at(-1)).toMatchObject({
+      tipo: 'mensagem-enviada',
+      automatica: true,
+      texto,
+    });
+    expect(salva?.eventos.at(-2)).toEqual({
       tipo: 'boas-vindas-enviada',
       em: relogio.agora(),
       autor: 'tec-coop',
       telefone: '5565999990002',
       consentimentoConfirmadoPor: 'tec-coop',
     });
+  });
+
+  it('corrida: o que o webhook grava durante o envio não é apagado', async () => {
+    const { acesso, relogio, repositorio } = await montar();
+    const mensageiro = {
+      enviarTexto: async () => {
+        const f = await repositorio.buscarPorId('f1');
+        f?.registrarMensagemRecebida(
+          { texto: 'chegou no meio', formato: 'texto', encaminhada: true },
+          relogio.agora(),
+        );
+        if (f) await repositorio.salvar(f);
+      },
+    };
+    await new EnviarBoasVindas(acesso, mensageiro, relogio).executar(pedir('f1'));
+    const salva = await repositorio.buscarPorId('f1');
+    expect(salva?.eventos.map((e) => e.tipo).slice(-3)).toEqual([
+      'mensagem-recebida',
+      'boas-vindas-enviada',
+      'mensagem-enviada',
+    ]);
+    // O convite é automático: não encerra o pedido de ajuda.
+    expect(salva?.aguardandoResposta).toBe(true);
   });
 
   it('registra o acesso na trilha', async () => {

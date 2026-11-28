@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type {
   AtenderMensagemWhatsApp,
   Ator,
@@ -54,7 +54,7 @@ export interface DependenciasDoDebug {
   porta: number;
   /** Origens que podem mudar estado sem o cabeçalho `x-produdoc-debug` (padrão: o app de debug em :5174). */
   origensPermitidas?: string[];
-  /** Com token, o acesso vale de qualquer máquina com `x-debug-token`; sem ele, só local. */
+  /** Com token, além das checagens locais (sempre aplicadas), exige `x-debug-token`. */
   token?: string;
 }
 
@@ -88,14 +88,14 @@ function hostLocal(host: string | undefined, porta: number): boolean {
 }
 
 function liberado(req: FastifyRequest, d: DependenciasDoDebug): boolean {
+  // Checagens locais valem SEMPRE (o listener é loopback); o token, quando existe, é um fator a mais.
+  if (!LOCAIS.has(req.ip)) return false;
+  if (!hostLocal(req.headers.host, d.porta)) return false;
+  if (CABECALHOS_DE_PROXY.some((c) => req.headers[c] !== undefined)) return false;
   if (d.token) {
     const recebido = Buffer.from(String(req.headers['x-debug-token'] ?? ''));
     const esperado = Buffer.from(d.token);
     if (recebido.length !== esperado.length || !timingSafeEqual(recebido, esperado)) return false;
-  } else {
-    if (!LOCAIS.has(req.ip)) return false;
-    if (!hostLocal(req.headers.host, d.porta)) return false;
-    if (CABECALHOS_DE_PROXY.some((c) => req.headers[c] !== undefined)) return false;
   }
   // Contra CSRF, com ou sem token (o proxy do app de debug injeta o token em toda requisição):
   // quem muda estado precisa do cabeçalho próprio ou de uma origem permitida.
@@ -158,13 +158,15 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
     });
 
     /** Simula uma mensagem do agricultor montando o payload da Evolution e passando pelo processamento do webhook. */
-    let contador = 0;
     const simularMensagem = async (entrada: MensagemSimuladaEntrada) => {
       const tipo = entrada.tipo ?? 'texto';
       const telefone = normalizar(entrada.telefone);
       // No áudio, o `key.id` é a referência que o transcritor simulado conhece.
       const id =
-        tipo === 'audio' ? d.audios.registrarAudio(entrada.texto) : `debug-${(contador += 1)}`;
+        tipo === 'audio'
+          ? d.audios.registrarAudio(entrada.texto)
+          : // Único mesmo após reiniciar a API: a ficha lembra os ids já atendidos.
+            `debug-${randomUUID()}`;
       const payload = {
         event: 'messages.upsert',
         instance: 'debug',
@@ -191,6 +193,10 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
           if (!r.valido) return { ok: false, erro: 'Payload fora do contrato do webhook' };
           const primeiro = r.resultados[0];
           if (!primeiro) return { ok: false, erro: 'Nenhuma mensagem extraída do payload' };
+          // Mensagem salva, mas a resposta do bot não saiu: para quem depura, é uma falha do envio.
+          if (primeiro.ok && primeiro.resultado.acao === 'recebida-sem-resposta') {
+            return { ok: false, erro: primeiro.resultado.motivo };
+          }
           return primeiro.ok
             ? {
                 acao: primeiro.resultado.acao,

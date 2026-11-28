@@ -138,6 +138,11 @@ describe('semDadosDeConexao', () => {
       'host=*** user=*** password=*** dbname=***',
     ],
     ['Password=abc senha=xyz', 'Password=*** senha=***'],
+    ["password='se gredo' user=x", 'password=*** user=***'],
+    ['password="a b c" dbname=d', 'password=*** dbname=***'],
+    ['PGPASSWORD=xyz sslpassword=abc', 'PGPASSWORD=*** sslpassword=***'],
+    ['em 2026-11-28T12:30:45.123Z falhou', 'em 2026-11-28T12:30:45.123Z falhou'],
+    ['erro em api.test.ts', 'erro em api.test.ts'],
   ])('%s', (entrada, saida) => {
     expect(semDadosDeConexao(entrada)).toBe(saida);
   });

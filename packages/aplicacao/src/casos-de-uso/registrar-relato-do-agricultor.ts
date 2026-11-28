@@ -39,6 +39,8 @@ const semConteudo = (texto: string) => texto.trim().length < 3 || texto.trim().s
  * O agricultor contou algo (texto ou áudio): extrai os dados cadastrais ainda vazios e os guarda como
  * rascunho, com a origem do relato. Nunca sobrescreve dado conferido (o domínio recusa e aqui só se
  * descarta a sugestão). Falha do extrator não derruba o atendimento: o relato só deixa de ser lido.
+ * A extração é uma chamada de rede: depois dela a ficha é relida, para não apagar o que o painel ou o
+ * webhook gravaram nesse intervalo.
  */
 export class RegistrarRelatoDoAgricultor {
   constructor(
@@ -62,12 +64,25 @@ export class RegistrarRelatoDoAgricultor {
       return { ...vazio(), extracaoFalhou: true };
     }
 
+    // A extração pode demorar (provedor externo): a ficha é lida de novo para gravar sobre a versão
+    // mais nova, sem desfazer uma conferência feita no painel nesse intervalo.
+    const atual = (await this.repositorio.buscarPorId(entrada.fichaId)) ?? ficha;
+    const vaziosAgora = new Set(NOMES_DOS_CAMPOS.filter((n) => !atual.dados.campo(n)));
+    const naoSabe = new Set(extraido.naoSabe);
+
     const agora = this.relogio.agora();
-    const resultado: ResultadoDoRelato = { ...vazio(), naoSabe: [...extraido.naoSabe] };
+    const resultado: ResultadoDoRelato = { ...vazio(), naoSabe: [...naoSabe] };
     for (const s of extraido.sugestoes) {
+      // "Não sei" vence qualquer sugestão do mesmo campo.
+      if (naoSabe.has(s.campo)) continue;
+      // Só campo pedido e ainda vazio: nada de sobrescrever rascunho nem confirmação do agricultor.
+      if (!vazios.includes(s.campo) || !vaziosAgora.has(s.campo)) {
+        resultado.ignorados.push(s.campo);
+        continue;
+      }
       const revisar = s.confianca < LIMIAR_DE_CONFIANCA;
       try {
-        ficha.registrarDado(s.campo, s.valor as never, entrada.origem, agora, {
+        atual.registrarDado(s.campo, s.valor as never, entrada.origem, agora, {
           precisaRevisao: revisar,
         });
         resultado.registrados.push(s.campo);
@@ -77,7 +92,7 @@ export class RegistrarRelatoDoAgricultor {
         resultado.ignorados.push(s.campo);
       }
     }
-    if (resultado.registrados.length > 0) await this.repositorio.salvar(ficha);
+    if (resultado.registrados.length > 0) await this.repositorio.salvar(atual);
     return resultado;
   }
 }
