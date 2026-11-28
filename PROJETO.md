@@ -86,7 +86,7 @@ a base legal da LGPD (ver "Perguntas em aberto").
 - [x] Aviso automático quando o intermediário muda o próximo passo
 - [x] Envio pela Evolution API (`WHATSAPP_MODO=evolution`), ver
       [docs/integracoes/whatsapp.md](docs/integracoes/whatsapp.md)
-- [ ] Baixar a mídia recebida (áudio e foto) (#42)
+- [ ] Baixar a mídia recebida (áudio e foto) (#42) — áudio pronto; foto entra com a #14
 - [ ] Receber foto de documento e marcar como `enviado`
 - [x] Dados cadastrais extraídos do que o agricultor conta (rascunho; confiança baixa marcada para revisão; texto hoje, áudio quando houver transcrição)
 - [ ] Transcrição de áudio (adaptador da porta `Transcritor`)
