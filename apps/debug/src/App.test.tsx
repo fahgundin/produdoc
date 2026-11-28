@@ -85,7 +85,9 @@ describe('painel de debug', () => {
   it('envia mensagem da família escolhida e mostra a resposta e a execução', async () => {
     const api = apiFalsa();
     render(<App api={api} />);
-    fireEvent.change(await screen.findByLabelText('Produtor'), {
+    // Espera as famílias carregarem: sem a opção, o `change` não escolheria o produtor.
+    await screen.findByRole('option', { name: /Maria Exemplo/ });
+    fireEvent.change(screen.getByLabelText('Produtor'), {
       target: { value: '5565999990001' },
     });
     fireEvent.change(screen.getByLabelText('Mensagem do produtor'), { target: { value: 'oi' } });
