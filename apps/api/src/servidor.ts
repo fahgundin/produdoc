@@ -1,7 +1,13 @@
 import { apagarAudiosVencidos } from './adaptadores/saida/retencao-de-audios';
 import { conectarPostgres } from './adaptadores/saida/postgres';
 import { ConsultaDeEmbargosEmArquivo } from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
-import { caminhoDaBaseDeEmbargos, configDoDebug, montarApp, type Dependencias } from './composicao';
+import {
+  caminhoDaBaseDeEmbargos,
+  configDoDebug,
+  configDosEmbargos,
+  montarApp,
+  type Dependencias,
+} from './composicao';
 import { carregarDadosFicticios, carregarLoginsDeDemonstracao } from './dados-ficticios';
 
 /** Com DATABASE_URL, persiste no PostgreSQL (migrations aplicadas ao subir); sem ela, em memória. */
@@ -28,18 +34,31 @@ const persistencia: Partial<Dependencias> = postgres
 const debug = configDoDebug(process.env);
 // Base de embargos do Ibama: carregada na subida e recarregada quando o arquivo muda (carga periódica,
 // nunca uma consulta externa por requisição).
-const embargos = new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos());
+const configEmbargos = configDosEmbargos(process.env);
+const embargos = new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos(), {
+  idadeMaximaDias: configEmbargos.idadeMaximaDias,
+});
 const { app, dependencias } = montarApp({ ...persistencia, debug, consultaDeEmbargos: embargos });
-if (await embargos.recarregarSeMudou()) {
-  app.log.info('Base de embargos do Ibama carregada.');
-} else {
-  app.log.warn(
-    'Base de embargos do Ibama ausente: rode "pnpm --filter @produdoc/api embargos:atualizar".',
-  );
-}
+for (const aviso of configEmbargos.avisos) app.log.warn(aviso);
+app.log.info(
+  configEmbargos.checagemLigada
+    ? 'Checagem de embargo LIGADA (EMBARGOS_CHECAGEM=sim): só demonstração, só fichas fictícias.'
+    : 'Checagem de embargo desligada até o consentimento (#9). Para demonstração: EMBARGOS_CHECAGEM=sim.',
+);
+/** Loga o motivo da carga da base, nunca CPF. */
+const registrarCarga = (motivo: Awaited<ReturnType<typeof embargos.recarregarSeMudou>>) => {
+  if (motivo === 'recarregada') app.log.info('Base de embargos do Ibama carregada.');
+  else if (motivo === 'ausente')
+    app.log.warn(
+      'Base de embargos do Ibama ausente: rode "pnpm --filter @produdoc/api embargos:atualizar".',
+    );
+  else if (motivo === 'corrompida')
+    app.log.error('Base de embargos do Ibama corrompida: gere-a de novo com embargos:atualizar.');
+};
+registrarCarga(await embargos.recarregarSeMudou());
 const recarga = setInterval(
-  () => void embargos.recarregarSeMudou(),
-  Number(process.env.EMBARGOS_RECARGA_MINUTOS ?? 60) * 60_000,
+  () => void embargos.recarregarSeMudou().then(registrarCarga),
+  configEmbargos.recargaMinutos * 60_000,
 );
 recarga.unref();
 if (postgres) {

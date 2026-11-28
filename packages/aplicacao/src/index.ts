@@ -20,6 +20,7 @@ export type {
 export type {
   ConsultaDeEmbargos,
   ConsentimentoDeConsulta,
+  PoliticaDeChecagemDeEmbargo,
   ResultadoDaConsultaDeEmbargos,
   TermoDeEmbargo,
 } from './portas/consulta-de-embargos';
