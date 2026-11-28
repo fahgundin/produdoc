@@ -15,9 +15,11 @@ import {
   type EstadoDoDebugDto,
   type ExecucaoDto,
   type FamiliaDoDebugDto,
-  type MensagemSimuladaEntradaDto,
   type ResultadoDoDebugDto,
 } from '@produdoc/contratos';
+
+/** Corpo já validado (com os padrões aplicados). */
+type MensagemSimuladaEntrada = z.output<typeof MensagemSimuladaEntradaSchema>;
 import { Telefone } from '@produdoc/dominio';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -48,7 +50,7 @@ export interface DependenciasDoDebug {
   audios: RegistroDeAudioSimulado;
   painelUrl: string;
   relogio: Relogio;
-  /** Porta da API: o `Host` das requisições locais tem de bater com ela (ou vir sem porta). */
+  /** Porta do listener de debug: o `Host` das requisições locais tem de bater com ela (ou vir sem porta). */
   porta: number;
   /** Origens que podem mudar estado sem o cabeçalho `x-produdoc-debug` (padrão: o app de debug em :5174). */
   origensPermitidas?: string[];
@@ -89,12 +91,14 @@ function liberado(req: FastifyRequest, d: DependenciasDoDebug): boolean {
   if (d.token) {
     const recebido = Buffer.from(String(req.headers['x-debug-token'] ?? ''));
     const esperado = Buffer.from(d.token);
-    return recebido.length === esperado.length && timingSafeEqual(recebido, esperado);
+    if (recebido.length !== esperado.length || !timingSafeEqual(recebido, esperado)) return false;
+  } else {
+    if (!LOCAIS.has(req.ip)) return false;
+    if (!hostLocal(req.headers.host, d.porta)) return false;
+    if (CABECALHOS_DE_PROXY.some((c) => req.headers[c] !== undefined)) return false;
   }
-  if (!LOCAIS.has(req.ip)) return false;
-  if (!hostLocal(req.headers.host, d.porta)) return false;
-  if (CABECALHOS_DE_PROXY.some((c) => req.headers[c] !== undefined)) return false;
-  // Contra CSRF: quem muda estado precisa do cabeçalho próprio ou de uma origem permitida.
+  // Contra CSRF, com ou sem token (o proxy do app de debug injeta o token em toda requisição):
+  // quem muda estado precisa do cabeçalho próprio ou de uma origem permitida.
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     const origem = req.headers.origin;
     const origemOk =
@@ -155,8 +159,7 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
 
     /** Simula uma mensagem do agricultor montando o payload da Evolution e passando pelo processamento do webhook. */
     let contador = 0;
-    const simularMensagem = async (bruta: MensagemSimuladaEntradaDto) => {
-      const entrada = MensagemSimuladaEntradaSchema.parse(bruta);
+    const simularMensagem = async (entrada: MensagemSimuladaEntrada) => {
       const telefone = normalizar(entrada.telefone);
       // No áudio, o `key.id` é a referência que o transcritor simulado conhece.
       const id =
@@ -303,8 +306,8 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
 
     escopo.post('/debug/mensagens', async (req, resposta) => {
       const entrada = MensagemSimuladaEntradaSchema.parse(req.body ?? {});
-      if (!ehTelefoneFicticio(entrada.telefone)) return recusarNaoFicticio(resposta);
-      const { execucao, telefone } = await simularMensagem(req.body as MensagemSimuladaEntradaDto);
+      if (!ehTelefoneFicticio(normalizar(entrada.telefone))) return recusarNaoFicticio(resposta);
+      const { execucao, telefone } = await simularMensagem(entrada);
       return {
         execucoes: [paraExecucao(execucao)],
         conversa: await conversa(telefone),
@@ -313,7 +316,7 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
 
     escopo.get('/debug/conversas/:telefone', async (req, resposta) => {
       const { telefone } = z.object({ telefone: z.string() }).parse(req.params);
-      if (!ehTelefoneFicticio(telefone)) return recusarNaoFicticio(resposta);
+      if (!ehTelefoneFicticio(normalizar(telefone))) return recusarNaoFicticio(resposta);
       return conversa(telefone);
     });
 
