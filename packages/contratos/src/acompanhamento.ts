@@ -35,26 +35,25 @@ export const EventoDaFichaSchema = z
   ])
   .openapi('EventoDaFicha');
 
-/**
- * `autor` vem no corpo enquanto não há login (#16, pós-MVP). Com autenticação, passa a ser
- * o usuário da sessão e este campo será ignorado.
- */
+/** O autor é sempre o usuário da sessão (não vem no corpo). */
 export const MudarEtapaEntradaSchema = z
   .object({
     etapa: EtapaSchema,
-    autor: z.string().min(1),
     observacao: z.string().optional(),
   })
   .openapi('MudarEtapaEntrada');
 
 export const AtribuirFichaEntradaSchema = z
   .object({
-    instituicaoId: z.string().min(1),
-    intermediarioId: z.string().min(1).optional(),
-    autor: z.string().min(1),
+    intermediarioId: z.string().min(1).optional().openapi({
+      description:
+        'Sem valor: quem está logado assume a ficha. Para um colega, só o administrador da instituição.',
+    }),
     observacao: z.string().optional(),
   })
-  .openapi('AtribuirFichaEntrada');
+  .openapi('AtribuirFichaEntrada', {
+    description: 'A ficha vai sempre para a instituição de quem está logado.',
+  });
 
 export type EtapaDto = z.infer<typeof EtapaSchema>;
 export type EventoDaFichaDto = z.infer<typeof EventoDaFichaSchema>;

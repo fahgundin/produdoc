@@ -1,4 +1,15 @@
-export { ErroDeAplicacao } from './erros';
+export { ErroDeAplicacao, type CodigoDeErroDeAplicacao } from './erros';
+export { AcessoAFichas, podeVerFicha, type Ator } from './acesso';
+export type {
+  RepositorioDeUsuarios,
+  CifradorDeSenha,
+  Sessoes,
+  TrilhaDeAuditoria,
+  RegistroDeAcesso,
+  AcaoAuditada,
+} from './portas/acesso';
+export { Entrar, IdentificarSessao } from './casos-de-uso/sessao';
+export { ListarAcessosDaFicha } from './casos-de-uso/acessos-da-ficha';
 export type { RepositorioDeFichas, FiltroDeFichas } from './portas/repositorio-de-fichas';
 export type { Mensageiro } from './portas/mensageiro';
 export type { Transcritor } from './portas/transcritor';

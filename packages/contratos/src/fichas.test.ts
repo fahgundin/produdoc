@@ -9,13 +9,29 @@ describe('contratos', () => {
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
       '/fichas',
       '/fichas/{id}',
+      '/fichas/{id}/acessos',
       '/fichas/{id}/atribuicao',
       '/fichas/{id}/dados/{campo}',
       '/fichas/{id}/dados/{campo}/confirmacao',
       '/fichas/{id}/documentos/{tipo}',
       '/fichas/{id}/etapa',
+      '/sessoes',
+      '/sessoes/atual',
       '/webhooks/whatsapp',
     ]);
+  });
+
+  it('toda rota do painel exige sessão; login e webhook não', () => {
+    const doc = gerarDocumentoOpenApi();
+    const seguranca = Object.entries(doc.paths ?? {}).flatMap(([caminho, metodos]) =>
+      Object.entries(metodos as Record<string, { security?: unknown[]; tags?: string[] }>).map(
+        ([metodo, op]) => [`${metodo} ${caminho}`, Boolean(op.security?.length)] as const,
+      ),
+    );
+    for (const [rota, exige] of seguranca) {
+      const publica = rota.includes('/webhooks/') || rota === 'post /sessoes';
+      expect([rota, exige]).toEqual([rota, !publica]);
+    }
   });
 
   it('aceita payload real da Meta com campos extras', () => {

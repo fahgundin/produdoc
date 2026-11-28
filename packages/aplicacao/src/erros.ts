@@ -1,7 +1,15 @@
-/** Erro de aplicação: o caso de uso não pôde ser executado (recurso inexistente, conflito...). */
+export type CodigoDeErroDeAplicacao =
+  | 'FICHA_NAO_ENCONTRADA'
+  | 'TELEFONE_JA_CADASTRADO'
+  | 'CREDENCIAIS_INVALIDAS'
+  | 'SESSAO_INVALIDA'
+  | 'ACESSO_NEGADO'
+  | 'INTERMEDIARIO_INVALIDO';
+
+/** Erro de aplicação: o caso de uso não pôde ser executado (recurso inexistente, conflito, acesso...). */
 export class ErroDeAplicacao extends Error {
   constructor(
-    readonly codigo: 'FICHA_NAO_ENCONTRADA' | 'TELEFONE_JA_CADASTRADO',
+    readonly codigo: CodigoDeErroDeAplicacao,
     mensagem: string,
   ) {
     super(mensagem);

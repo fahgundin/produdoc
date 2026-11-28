@@ -7,6 +7,10 @@ import { ZodError } from 'zod';
 const STATUS_DA_APLICACAO: Record<ErroDeAplicacao['codigo'], number> = {
   FICHA_NAO_ENCONTRADA: 404,
   TELEFONE_JA_CADASTRADO: 409,
+  CREDENCIAIS_INVALIDAS: 401,
+  SESSAO_INVALIDA: 401,
+  ACESSO_NEGADO: 403,
+  INTERMEDIARIO_INVALIDO: 422,
 };
 
 export function tratarErro(

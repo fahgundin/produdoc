@@ -1,48 +1,45 @@
-import { FichaFamilia } from '@produdoc/dominio';
 import { describe, expect, it } from 'vitest';
-import { MensageiroEspiao, RelogioFixo, RepositorioDeFichasEmMemoria } from '../testes/dubles';
+import { ATORES, MensageiroEspiao } from '../testes/dubles';
+import { INSTANTE, cenario, novaFicha } from '../testes/cenario';
 import { AtualizarDocumento } from './atualizar-documento';
 
+const ator = ATORES.tecnicaDaCooperativa;
+
 const montar = async () => {
-  const repositorio = new RepositorioDeFichasEmMemoria();
+  const { repositorio, relogio, acesso, trilha } = cenario();
   const mensageiro = new MensageiroEspiao();
-  await repositorio.salvar(
-    FichaFamilia.criar({
-      id: 'f1',
-      nomeResponsavel: 'Ana Exemplo',
-      telefone: '65999990001',
-      municipio: 'Poconé',
-      uf: 'MT',
-      origem: 'painel',
-      agora: new Date('2026-11-28T12:00:00Z'),
-    }),
-  );
+  const f = novaFicha({ id: 'f1', telefone: '65999990001', nomeResponsavel: 'Ana Exemplo' });
+  f.atribuir({ instituicaoId: 'coop-1' }, 'sistema', INSTANTE);
+  await repositorio.salvar(f);
   return {
     repositorio,
     mensageiro,
-    caso: new AtualizarDocumento(repositorio, mensageiro, new RelogioFixo()),
+    trilha,
+    caso: new AtualizarDocumento(acesso, mensageiro, relogio),
   };
 };
 
 describe('AtualizarDocumento', () => {
-  it('persiste a mudança e avisa o agricultor quando o próximo passo muda', async () => {
-    const { repositorio, mensageiro, caso } = await montar();
-    await caso.executar({ fichaId: 'f1', tipo: 'cpf', situacao: 'conferido' });
+  it('persiste, avisa o agricultor quando o próximo passo muda e registra o acesso', async () => {
+    const { repositorio, mensageiro, trilha, caso } = await montar();
+    await caso.executar({ ator, fichaId: 'f1', tipo: 'cpf', situacao: 'conferido' });
     expect((await repositorio.buscarPorId('f1'))?.proximoPasso()?.tipo).toBe('identidade');
     expect(mensageiro.enviadas).toEqual([
       { telefone: '5565999990001', texto: expect.stringContaining('RG ou a CNH') as string },
     ]);
+    expect(trilha.registros.map((r) => r.acao)).toEqual(['alterou']);
   });
 
   it('não manda mensagem quando o próximo passo continua o mesmo', async () => {
     const { mensageiro, caso } = await montar();
-    await caso.executar({ fichaId: 'f1', tipo: 'caf', situacao: 'enviado' });
+    await caso.executar({ ator, fichaId: 'f1', tipo: 'caf', situacao: 'enviado' });
     expect(mensageiro.enviadas).toHaveLength(0);
   });
 
   it('avisa o problema quando o documento fica irregular', async () => {
     const { mensageiro, caso } = await montar();
     await caso.executar({
+      ator,
       fichaId: 'f1',
       tipo: 'car',
       situacao: 'irregular',
@@ -51,12 +48,15 @@ describe('AtualizarDocumento', () => {
     expect(mensageiro.enviadas[0]?.texto).toContain('problema com o CAR');
   });
 
-  it('falha para ficha inexistente', async () => {
+  it('ficha de outra instituição é inexistente para o ator', async () => {
     const { caso } = await montar();
     await expect(
-      caso.executar({ fichaId: 'x', tipo: 'cpf', situacao: 'conferido' }),
-    ).rejects.toMatchObject({
-      codigo: 'FICHA_NAO_ENCONTRADA',
-    });
+      caso.executar({
+        ator: ATORES.tecnicoDaEmpaer,
+        fichaId: 'f1',
+        tipo: 'cpf',
+        situacao: 'conferido',
+      }),
+    ).rejects.toMatchObject({ codigo: 'FICHA_NAO_ENCONTRADA' });
   });
 });

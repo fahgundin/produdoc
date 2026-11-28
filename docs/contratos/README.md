@@ -14,7 +14,20 @@ Há dois tipos de contrato no projeto, e os dois são documentados e testados.
     do contrato, o painel mostra erro em vez de dado errado.
 - **Versão:** `VERSAO_DO_CONTRATO` em `packages/contratos/src/openapi.ts` (semver).
 
-### Rotas (v0.3.0)
+### Autenticação (desde a v1.0.0)
+
+Todas as rotas do painel exigem `Authorization: Bearer <token>`, obtido em `POST /sessoes`. Sem sessão
+válida: **401 `SESSAO_INVALIDA`**. Públicas: `POST /sessoes`, `/webhooks/whatsapp` e `/saude`.
+
+- Cada intermediário vê as fichas da **própria instituição** e os **leads da fila geral** (fichas sem
+  instituição que já passaram da validação). Ficha de outra instituição responde **404**, para não revelar
+  que existe.
+- O autor dos eventos é sempre o usuário da sessão.
+- `PUT /fichas/{id}/atribuicao` manda a ficha para a instituição de quem está logado; distribuir para um
+  colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
+- Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
+
+### Rotas (v1.0.0)
 
 | Método | Rota                             | Quem usa       | Descrição                                                          |
 | ------ | -------------------------------- | -------------- | ------------------------------------------------------------------ |
@@ -33,13 +46,14 @@ Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis
 `TIPO_DE_POSSE_INVALIDO`, `ATIVIDADES_VAZIAS`, `ATIVIDADE_INVALIDA`, `PARENTESCO_INVALIDO`,
 `IDADE_INVALIDA`, `DATA_INVALIDA`, `MAIS_DE_UM_RESPONSAVEL` e, do acompanhamento,
 `TRANSICAO_INVALIDA`, `MOTIVO_OBRIGATORIO`, `PENDENCIAS_ABERTAS`, `INSTITUICAO_OBRIGATORIA`,
-`AUTOR_OBRIGATORIO`.
+`AUTOR_OBRIGATORIO` e, de acesso, `CREDENCIAIS_INVALIDAS` (401), `SESSAO_INVALIDA` (401),
+`ACESSO_NEGADO` (403), `INTERMEDIARIO_INVALIDO` (422).
 
 ### Acompanhamento do cadastro
 
 `FichaResumo` traz `etapa`, `instituicaoId` e `intermediarioId`; `FichaDetalhe` traz `eventos`, a linha do
 tempo (`ficha-criada`, `etapa-alterada`, `ficha-atribuida`), do mais antigo ao mais novo.
-Enquanto não houver login (#16, pós-MVP), `autor` vem no corpo; depois passa a ser o usuário da sessão.
+O `autor` de cada evento é o usuário da sessão (até a v0.3.0 ele vinha no corpo).
 
 ### Dados cadastrais (`FichaDetalhe.dadosCadastrais`)
 
