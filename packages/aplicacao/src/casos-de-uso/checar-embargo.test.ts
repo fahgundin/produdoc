@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ATORES, ConsentimentoFixo, ConsultaDeEmbargosFixa } from '../testes/dubles';
+import {
+  ATORES,
+  ConsentimentoFixo,
+  ConsultaDeEmbargosFixa,
+  PoliticaDeEmbargoFixa,
+} from '../testes/dubles';
 import { INSTANTE, cenario, novaFicha } from '../testes/cenario';
 import { ChecarEmbargoDaFicha } from './checar-embargo';
 
@@ -7,7 +12,15 @@ const ator = ATORES.tecnicaDaCooperativa;
 const CPF_LIMPO = '52998224725'; // CPF de teste válido
 const CPF_COM_EMBARGO = '11144477735'; // CPF de teste válido
 
-const montar = async (opcoes: { consentidas?: string[]; indisponivel?: boolean } = {}) => {
+const montar = async (
+  opcoes: {
+    consentidas?: string[];
+    indisponivel?: boolean;
+    ligada?: boolean;
+    recusadas?: string[];
+    termos?: { numero: string; data?: string }[];
+  } = {},
+) => {
   const { repositorio, relogio, acesso, trilha } = cenario();
   for (const [id, telefone, cpf] of [
     ['limpa', '65999990001', CPF_LIMPO],
@@ -25,6 +38,7 @@ const montar = async (opcoes: { consentidas?: string[]; indisponivel?: boolean }
         { numero: '9P6RV2KM', data: '2026-11-26' },
         { numero: '777' },
       ],
+      ...(opcoes.termos ? { [CPF_LIMPO]: opcoes.termos } : {}),
     },
     '2026-11-27',
     !opcoes.indisponivel,
@@ -35,6 +49,7 @@ const montar = async (opcoes: { consentidas?: string[]; indisponivel?: boolean }
     consulta,
     new ConsentimentoFixo(opcoes.consentidas),
     relogio,
+    new PoliticaDeEmbargoFixa(opcoes.ligada, opcoes.recusadas),
   );
   return { repositorio, trilha, consulta, caso };
 };
@@ -119,5 +134,42 @@ describe('ChecarEmbargoDaFicha (sem operador, exige consentimento)', () => {
     await expect(caso.executarAutomatica('x')).rejects.toMatchObject({
       codigo: 'FICHA_NAO_ENCONTRADA',
     });
+  });
+});
+
+describe('ChecarEmbargoDaFicha (política e observação)', () => {
+  it('desligada: recusa antes de abrir a ficha, de consultar e de registrar acesso', async () => {
+    const { consulta, trilha, caso } = await montar({ ligada: false });
+    await expect(caso.executar({ ator, fichaId: 'limpa' })).rejects.toMatchObject({
+      codigo: 'CHECAGEM_DE_EMBARGO_DESLIGADA',
+    });
+    await expect(caso.executarAutomatica('limpa')).rejects.toMatchObject({
+      codigo: 'CHECAGEM_DE_EMBARGO_DESLIGADA',
+    });
+    expect(consulta.consultas).toEqual([]);
+    expect(trilha.registros).toEqual([]);
+  });
+
+  it('ficha que a política não permite: não consulta nem grava', async () => {
+    const { repositorio, consulta, caso } = await montar({ recusadas: ['limpa'] });
+    await expect(caso.executar({ ator, fichaId: 'limpa' })).rejects.toMatchObject({
+      codigo: 'CHECAGEM_SO_FICHA_FICTICIA',
+    });
+    expect(consulta.consultas).toEqual([]);
+    expect((await doc(repositorio, 'limpa'))?.situacao).toBe('pendente');
+  });
+
+  it('observação cita os 5 termos mais recentes, sem repetir, e "e mais N"', async () => {
+    const termos = Array.from({ length: 8 }, (_, i) => ({
+      numero: `T${i}`,
+      data: `2026-0${i + 1}-01`,
+    }));
+    const { repositorio, caso } = await montar({ termos: [...termos, termos[0]!] });
+    const r = await caso.executar({ ator, fichaId: 'limpa' });
+    expect(r.termos).toHaveLength(9); // a resposta traz tudo
+    const obs = (await doc(repositorio, 'limpa'))?.observacao ?? '';
+    expect(obs).toContain('T7 (2026-08-01), T6');
+    expect(obs).toContain('e mais 3');
+    expect(obs).not.toContain('T0');
   });
 });

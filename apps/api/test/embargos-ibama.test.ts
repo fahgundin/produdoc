@@ -82,6 +82,33 @@ describe('indexarTermos (amostra fictícia no formato do Ibama)', () => {
   });
 });
 
+describe('indexarTermos: cabeçalho do CSV', () => {
+  const csv = async (troca?: (cabecalho: string) => string) => {
+    const texto = await readFile(AMOSTRA, 'utf-8');
+    const [cabecalho, ...resto] = texto.split('\n');
+    return [troca ? troca(cabecalho ?? '') : cabecalho, ...resto].join('\n');
+  };
+  const indexar = async (texto: string) =>
+    indexarTermos(registrosCsv(pedacos(texto, 4096)), '2026-11-27');
+
+  it.each(['SIT_DESEMBARGO', 'SIT_CANCELADO', 'DES_STATUS_FORMULARIO', 'CPF_CNPJ_EMBARGADO'])(
+    'recusa a carga se a coluna %s sumir ou for renomeada (nunca tudo ativo)',
+    async (coluna) => {
+      const texto = await csv((c) => c.replace(`"${coluna}"`, `"${coluna}_NOVA"`));
+      await expect(indexar(texto)).rejects.toThrow(new RegExp(`${coluna}`));
+    },
+  );
+
+  it('o erro lista todas as colunas que faltam', async () => {
+    const texto = await csv((c) => c.replace('"UF"', '"X"').replace('"MUNICIPIO"', '"Y"'));
+    await expect(indexar(texto)).rejects.toThrow(/UF.*MUNICIPIO|MUNICIPIO.*UF/);
+  });
+
+  it('cabeçalho íntegro continua carregando', async () => {
+    expect((await indexar(await csv())).length).toBe(4);
+  });
+});
+
 describe('ConsultaDeEmbargosEmArquivo e atualização da base', () => {
   let pasta: string;
   let destino: string;
@@ -100,6 +127,42 @@ describe('ConsultaDeEmbargosEmArquivo e atualização da base', () => {
     const consulta = new ConsultaDeEmbargosEmArquivo(destino);
     await expect(consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).rejects.toMatchObject({
       codigo: 'BASE_DE_EMBARGOS_INDISPONIVEL',
+    });
+  });
+
+  it('distingue base ausente de corrompida, e a corrompida sem base anterior dá erro claro', async () => {
+    const consulta = new ConsultaDeEmbargosEmArquivo(destino);
+    expect(await consulta.recarregarSeMudou()).toBe('ausente');
+    await writeFile(destino, '{ quebrado');
+    expect(await consulta.recarregarSeMudou()).toBe('corrompida');
+    await expect(consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).rejects.toMatchObject({
+      codigo: 'BASE_DE_EMBARGOS_INDISPONIVEL',
+      message: expect.stringContaining('corrompida'),
+    });
+  });
+
+  it('duas cargas simultâneas compartilham a mesma leitura', async () => {
+    await gerar();
+    const consulta = new ConsultaDeEmbargosEmArquivo(destino);
+    const [a, b] = await Promise.all([consulta.recarregarSeMudou(), consulta.recarregarSeMudou()]);
+    expect([a, b]).toEqual(['recarregada', 'recarregada']);
+    expect(await consulta.recarregarSeMudou()).toBe('inalterada');
+  });
+
+  it('base mais velha que o limite → BASE_DE_EMBARGOS_DESATUALIZADA, nunca conferido', async () => {
+    await gerar(); // base de 2026-11-27
+    const em = (dia: string) => () => new Date(`${dia}T12:00:00Z`);
+    const dentro = new ConsultaDeEmbargosEmArquivo(destino, {
+      idadeMaximaDias: 7,
+      agora: em('2026-12-04'),
+    });
+    expect((await dentro.consultarPorCpf(CPF_COM_DOIS_TERMOS)).termos).toHaveLength(2);
+    const velha = new ConsultaDeEmbargosEmArquivo(destino, {
+      idadeMaximaDias: 7,
+      agora: em('2026-12-05'),
+    });
+    await expect(velha.consultarPorCpf(CPF_COM_DOIS_TERMOS)).rejects.toMatchObject({
+      codigo: 'BASE_DE_EMBARGOS_DESATUALIZADA',
     });
   });
 
@@ -148,15 +211,77 @@ describe('ConsultaDeEmbargosEmArquivo e atualização da base', () => {
     });
     const futuro = new Date(Date.now() + 5000);
     await utimes(destino, futuro, futuro);
-    expect(await consulta.recarregarSeMudou()).toBe(true);
+    expect(await consulta.recarregarSeMudou()).toBe('recarregada');
     expect((await consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).dataDaBase).toBe('2026-12-01');
-    expect(await consulta.recarregarSeMudou()).toBe(false);
+    expect(await consulta.recarregarSeMudou()).toBe('inalterada');
 
     await writeFile(destino, '{ quebrado');
     const depois = new Date(Date.now() + 10000);
     await utimes(destino, depois, depois);
-    await expect(consulta.recarregarSeMudou()).resolves.toBe(false);
+    await expect(consulta.recarregarSeMudou()).resolves.toBe('corrompida');
     expect((await consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).dataDaBase).toBe('2026-12-01');
+  });
+
+  const csvMinimo = (linhas: string[][]) =>
+    [
+      'CPF_CNPJ_EMBARGADO;NUM_TAD;SER_TAD;DAT_EMBARGO;SIT_CANCELADO;DES_STATUS_FORMULARIO;SIT_DESEMBARGO;UF;MUNICIPIO;ULTIMA_ATUALIZACAO_RELATORIO',
+      ...linhas.map((l) => l.join(';')),
+    ].join('\n');
+
+  it('a data da base vem de ULTIMA_ATUALIZACAO_RELATORIO quando existe', async () => {
+    const arquivo = join(pasta, 'a.csv');
+    await writeFile(
+      arquivo,
+      csvMinimo([
+        [
+          '11144477735',
+          '1',
+          'E',
+          '2026-11-01 10:00:00',
+          'N',
+          '',
+          '',
+          'MT',
+          'Poconé',
+          '2026-11-20 00:50:45',
+        ],
+      ]),
+    );
+    const r = await atualizarBaseDeEmbargos({ origem: { arquivo }, destino });
+    expect(r.dataDaBase).toBe('2026-11-20');
+  });
+
+  it('--data-da-base explícita vence, mas é validada', async () => {
+    const arquivo = join(pasta, 'a.csv');
+    await writeFile(
+      arquivo,
+      csvMinimo([
+        ['11144477735', '1', 'E', '2026-11-01', 'N', '', '', 'MT', 'Poconé', '2026-11-20 00:50:45'],
+      ]),
+    );
+    expect(
+      (await atualizarBaseDeEmbargos({ origem: { arquivo }, destino, dataDaBase: '2026-11-25' }))
+        .dataDaBase,
+    ).toBe('2026-11-25');
+    for (const ruim of ['27/11/2026', '2026-02-31', 'ontem']) {
+      await expect(
+        atualizarBaseDeEmbargos({ origem: { arquivo }, destino, dataDaBase: ruim }),
+      ).rejects.toThrow(/Data da base inválida/);
+    }
+  });
+
+  it('pares documento+termo repetidos entram uma vez só', async () => {
+    const linha = ['11144477735', '1', 'E', '2026-11-01', 'N', '', '', 'MT', 'Poconé', ''];
+    const termos = await indexarTermos(
+      registrosCsv(
+        pedacos(
+          csvMinimo([linha, linha, ['11144477735', '2', 'E', '', 'N', '', '', '', '', '']]),
+          50,
+        ),
+      ),
+      '2026-11-27',
+    );
+    expect(termos.map((t) => t.numero)).toEqual(['1-E', '2-E']);
   });
 
   it('baixa pela URL com fetch injetado, usa Last-Modified como data da base e grava de forma atômica', async () => {

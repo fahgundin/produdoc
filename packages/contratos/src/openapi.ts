@@ -264,8 +264,13 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
         content: { 'application/json': { schema: ChecagemDeEmbargoSchema } },
       },
       404: erro('Não encontrada'),
+      403: erro(
+        'CHECAGEM_DE_EMBARGO_DESLIGADA (desligada por padrão até o consentimento, #9) ou CHECAGEM_SO_FICHA_FICTICIA (ligada só para demonstração)',
+      ),
       422: erro('CPF_NAO_INFORMADO: a ficha não tem CPF'),
-      503: erro('BASE_DE_EMBARGOS_INDISPONIVEL: a base do Ibama ainda não foi carregada'),
+      503: erro(
+        'BASE_DE_EMBARGOS_INDISPONIVEL (não carregada ou corrompida) ou BASE_DE_EMBARGOS_DESATUALIZADA (mais velha que EMBARGOS_IDADE_MAXIMA_DIAS)',
+      ),
     },
   });
 
