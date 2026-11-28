@@ -23,6 +23,7 @@ import {
   type ConsultaDeEmbargos,
   type ExtratorDeDados,
   type PoliticaDeChecagemDeEmbargo,
+  type DescarteDeAudio,
   type GeradorDeId,
   type Mensageiro,
   type Relogio,
@@ -39,6 +40,7 @@ import { rotasDeFichas } from './adaptadores/entrada/http/rotas-fichas';
 import { rotasDoWhatsApp } from './adaptadores/entrada/http/rotas-whatsapp';
 import { exigirSessao, rotasDeSessao } from './adaptadores/entrada/http/sessao';
 import { tratarErro } from './adaptadores/entrada/http/tratador-de-erros';
+import { DescarteDeAudioLocal } from './adaptadores/saida/audios-locais';
 import { CifradorScrypt } from './adaptadores/saida/cifrador-scrypt';
 import {
   GeradorDeUuid,
@@ -158,6 +160,7 @@ export interface Dependencias {
   transcritor: Transcritor;
   transcricoes: RegistroDeTranscricoes;
   extrator: ExtratorDeDados;
+  descarte: DescarteDeAudio;
   relogio: Relogio;
   ids: GeradorDeId;
   /** Segredo que a Evolution manda no cabeçalho `x-webhook-secret`; vazio recusa tudo. */
@@ -265,6 +268,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     ),
     transcritor: transcritorDoAmbiente(process.env),
     transcricoes: new RegistroDeTranscricoesEmMemoria(),
+    descarte: new DescarteDeAudioLocal(process.env.AUDIO_PASTA),
     relogio,
     ids: new GeradorDeUuid(),
     segredoDoWebhookWhatsApp: process.env.EVOLUTION_WEBHOOK_SECRET ?? '',
@@ -298,6 +302,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     d.mensageiro,
     d.transcritor,
     d.transcricoes,
+    d.descarte,
     d.ids,
     d.relogio,
     new RegistrarRelatoDoAgricultor(d.repositorio, d.extrator, d.relogio),

@@ -59,7 +59,12 @@ describe('webhook da Evolution API', () => {
     expect((await entregar(upsert())).statusCode).toBe(200);
     expect(mensageiro.enviadas.map((m) => m.telefone)).toEqual(['556599990077']);
     const ficha = await repositorio.buscarPorTelefone('5565999990077');
-    expect(ficha?.nomeResponsavel).toBe('Seu Zé');
+    expect(ficha?.nomeResponsavel).toBe('Agricultor(a)');
+
+    await entregar(upsert({}, { conversation: 'sim' }));
+    const depois = await repositorio.buscarPorTelefone('5565999990077');
+    expect(depois?.nomeResponsavel).toBe('Seu Zé');
+    expect(depois?.consentiu).toBe(true);
   });
 
   it.each([
@@ -110,10 +115,10 @@ describe('webhook da Evolution API', () => {
     expect(mensageiro.enviadas.map((m) => m.telefone)).toEqual(['556599990077', '556599990066']);
   });
 
-  it('áudio sem transcrição configurada: pede para repetir ou escrever, sem derrubar', async () => {
+  it('áudio de número novo, sem transcrição configurada: pede o consentimento sem derrubar', async () => {
     const { entregar, mensageiro } = montar();
     expect((await entregar(upsert({}, { audioMessage: { ptt: true } }))).statusCode).toBe(200);
-    expect(mensageiro.enviadas[0]?.texto).toMatch(/mensagem de texto/);
+    expect(mensageiro.enviadas[0]?.texto).toMatch(/SIM ou NÃO, escrevendo ou por áudio/);
   });
 
   it('não atende duas vezes o mesmo key.id', async () => {
@@ -175,6 +180,7 @@ describe('relato do agricultor pelo webhook (#11)', () => {
   it('o que o agricultor conta vira rascunho na ficha; o incerto sai marcado para revisão', async () => {
     const { entregar, repositorio } = montar();
     await entregar(upsert());
+    await entregar(upsert({}, { conversation: 'sim' }));
     await entregar(
       upsert({}, { conversation: 'a terra é arrendada, uns 30 hectares, tiro leite' }),
     );
@@ -191,12 +197,13 @@ describe('relato do agricultor pelo webhook (#11)', () => {
   it('dado conferido pelo intermediário não é tocado e o atendimento segue', async () => {
     const { entregar, repositorio, mensageiro } = montar();
     await entregar(upsert());
+    await entregar(upsert({}, { conversation: 'sim' }));
     const ficha = (await repositorio.buscarPorTelefone('5565999990077'))!;
     ficha.registrarDado('tipoDePosse', 'propria', 'intermediario', new Date());
     await repositorio.salvar(ficha);
     await entregar(upsert({}, { conversation: 'a terra é arrendada' }));
     const depois = await repositorio.buscarPorTelefone('5565999990077');
     expect(depois?.dados.campo('tipoDePosse')?.valor).toBe('propria');
-    expect(mensageiro.enviadas).toHaveLength(2);
+    expect(mensageiro.enviadas).toHaveLength(3);
   });
 });

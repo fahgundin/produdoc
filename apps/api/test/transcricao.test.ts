@@ -3,6 +3,7 @@ import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DescarteDeAudioLocal } from '../src/adaptadores/saida/audios-locais';
 import { apagarAudiosVencidos } from '../src/adaptadores/saida/retencao-de-audios';
 import { TranscritorFasterWhisper } from '../src/adaptadores/saida/transcritor-faster-whisper';
 import { TranscritorIndisponivel } from '../src/adaptadores/saida/transcritor-indisponivel';
@@ -87,5 +88,18 @@ describe('apagarAudiosVencidos', () => {
 
     expect(await apagarAudiosVencidos(pasta, 7, agora)).toBe(1);
     expect([velho, novo, outro].map((c) => existsSync(c))).toEqual([false, true, true]);
+  });
+});
+
+describe('DescarteDeAudioLocal', () => {
+  it('apaga o áudio, aceita que não exista e não sai da pasta', async () => {
+    const caminho = join(pasta, 'a.ogg');
+    await writeFile(caminho, 'x');
+    const descarte = new DescarteDeAudioLocal(pasta);
+    await descarte.descartar('a.ogg');
+    await descarte.descartar('a.ogg');
+    await descarte.descartar('../fora.ogg');
+    await new DescarteDeAudioLocal(undefined).descartar('a.ogg');
+    expect(existsSync(caminho)).toBe(false);
   });
 });

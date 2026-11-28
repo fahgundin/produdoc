@@ -28,6 +28,14 @@ import {
 
 export type { OrigemDaFicha };
 
+/** Resposta do agricultor ao pedido de consentimento (LGPD, #9). */
+export interface Consentimento {
+  aceito: boolean;
+  em: Date;
+  versao: string;
+  canal: 'whatsapp';
+}
+
 export interface DadosNovaFicha {
   id: string;
   nomeResponsavel: string;
@@ -53,6 +61,8 @@ export interface FotoDaFicha {
   instituicaoId?: string;
   intermediarioId?: string;
   eventos: EventoDaFicha[];
+  consentimentoPedidoEm?: Date;
+  consentimento?: Consentimento;
   criadaEm: Date;
   atualizadaEm: Date;
 }
@@ -78,6 +88,8 @@ export class FichaFamilia {
     private _etapa: Etapa,
     private _atribuicao: Atribuicao | undefined,
     private readonly _eventos: EventoDaFicha[],
+    private _consentimentoPedidoEm?: Date,
+    private _consentimento?: Consentimento,
   ) {}
 
   static criar(dados: DadosNovaFicha): FichaFamilia {
@@ -135,6 +147,8 @@ export class FichaFamilia {
           }
         : undefined,
       [...(foto.eventos ?? [])],
+      foto.consentimentoPedidoEm,
+      foto.consentimento,
     );
   }
 
@@ -164,6 +178,43 @@ export class FichaFamilia {
 
   get eventos(): readonly EventoDaFicha[] {
     return this._eventos;
+  }
+
+  get consentimentoPedidoEm(): Date | undefined {
+    return this._consentimentoPedidoEm;
+  }
+
+  get consentimento(): Consentimento | undefined {
+    return this._consentimento;
+  }
+
+  /** Sem aceite, o sistema não guarda áudio nem extrai dados da família. */
+  get consentiu(): boolean {
+    return this._consentimento?.aceito === true;
+  }
+
+  marcarConsentimentoPedido(agora: Date): void {
+    this._consentimentoPedidoEm = agora;
+    this._atualizadaEm = agora;
+  }
+
+  registrarConsentimento(consentimento: Consentimento): void {
+    this._consentimento = { ...consentimento };
+    this._atualizadaEm = consentimento.em;
+  }
+
+  /** Revoga o aceite e deixa o pedido na linha do tempo, para o intermediário apagar os dados. */
+  pedirExclusaoDosDados(agora: Date): void {
+    if (this._consentimento) {
+      this._consentimento = { ...this._consentimento, aceito: false, em: agora };
+    }
+    this._eventos.push({ tipo: 'exclusao-de-dados-pedida', em: agora, autor: 'agricultor' });
+    this._atualizadaEm = agora;
+  }
+
+  /** O nome do perfil só é guardado depois do aceite. */
+  identificar(nome: string): void {
+    if (nome.trim().length >= 2) this._nomeResponsavel = nome.trim();
   }
 
   get documentos(): Documento[] {
@@ -326,6 +377,10 @@ export class FichaFamilia {
       etapa: this._etapa,
       ...(this._atribuicao ?? {}),
       eventos: [...this._eventos],
+      ...(this._consentimentoPedidoEm
+        ? { consentimentoPedidoEm: this._consentimentoPedidoEm }
+        : {}),
+      ...(this._consentimento ? { consentimento: { ...this._consentimento } } : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,
     };

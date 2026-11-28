@@ -17,6 +17,7 @@ const CAMPOS_DE_DATA = new Set([
   'registradoEm',
   'confirmadoEm',
   'substituidoEm',
+  'consentimentoPedidoEm',
 ]);
 
 const reviverDatas = (valor: unknown): unknown => {

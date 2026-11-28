@@ -17,6 +17,7 @@ const base = { em: z.iso.datetime(), autor: z.string() };
 
 export const EventoDaFichaSchema = z
   .discriminatedUnion('tipo', [
+    z.object({ tipo: z.literal('exclusao-de-dados-pedida'), ...base }),
     z.object({ tipo: z.literal('ficha-criada'), ...base, origem: z.enum(['whatsapp', 'painel']) }),
     z.object({
       tipo: z.literal('etapa-alterada'),

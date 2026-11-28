@@ -47,6 +47,7 @@ export interface Atribuicao {
 
 /** Eventos da ficha: base da linha do tempo (#21). Append-only. */
 export type EventoDaFicha =
+  | { tipo: 'exclusao-de-dados-pedida'; em: Date; autor: Autor }
   | { tipo: 'ficha-criada'; em: Date; autor: Autor; origem: OrigemDaFicha }
   | {
       tipo: 'etapa-alterada';

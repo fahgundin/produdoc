@@ -12,6 +12,7 @@ export {
 } from './ficha/documento';
 export {
   FichaFamilia,
+  type Consentimento,
   type DadosNovaFicha,
   type FotoDaFicha,
   type OrigemDaFicha,

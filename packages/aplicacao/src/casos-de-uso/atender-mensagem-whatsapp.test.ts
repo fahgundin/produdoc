@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { FichaFamilia } from '@produdoc/dominio';
 import {
+  DescarteDeAudioEspiao,
   ExtratorFixo,
   GeradorDeIdSequencial,
   MensageiroEspiao,
@@ -22,57 +24,145 @@ const montar = (
   const mensageiro = new MensageiroEspiao();
   const transcricoes = new RegistroDeTranscricoesEmMemoria();
   const relogio = new RelogioFixo();
+  const descarte = new DescarteDeAudioEspiao();
   const caso = new AtenderMensagemWhatsApp(
     repositorio,
     mensageiro,
     transcritor,
     transcricoes,
+    descarte,
     new GeradorDeIdSequencial(),
     relogio,
     new RegistrarRelatoDoAgricultor(repositorio, extrator, relogio),
   );
-  return { repositorio, mensageiro, transcricoes, caso, extrator };
+  return { repositorio, mensageiro, transcricoes, descarte, caso, extrator };
 };
 
-describe('AtenderMensagemWhatsApp', () => {
-  it('número desconhecido: cria ficha rascunho de origem whatsapp e dá boas-vindas', async () => {
+const telefone = '5565999990009';
+const texto = (t: string) => ({ tipo: 'texto', telefone, nomePerfil: 'Zé', texto: t }) as const;
+const audio = { tipo: 'audio', telefone, referenciaDoAudio: 'a.ogg' } as const;
+
+/** Número que já recebeu a pergunta e respondeu SIM. */
+const comAceite = async (...args: Parameters<typeof montar>) => {
+  const m = montar(...args);
+  await m.caso.executar(texto('oi'));
+  await m.caso.executar(texto('sim'));
+  return m;
+};
+
+describe('AtenderMensagemWhatsApp: consentimento', () => {
+  it('número desconhecido: cria ficha só com o telefone e pede consentimento', async () => {
     const { repositorio, mensageiro, caso } = montar();
-    const r = await caso.executar({
-      tipo: 'texto',
-      telefone: '5565999990009',
-      nomePerfil: 'Zé',
-      texto: 'oi',
-    });
-    expect(r).toEqual({ acao: 'ficha-criada', fichaId: 'ficha-1' });
+    expect(await caso.executar(texto('sim'))).toEqual({ acao: 'ficha-criada', fichaId: 'ficha-1' });
     const ficha = await repositorio.buscarPorId('ficha-1');
     expect(ficha?.origem).toBe('whatsapp');
-    expect(ficha?.nomeResponsavel).toBe('Zé');
-    expect(mensageiro.enviadas[0]?.texto).toMatch(/^Olá!.*próximo passo é o CPF/);
+    expect(ficha?.nomeResponsavel).toBe('Agricultor(a)');
+    expect(ficha?.consentiu).toBe(false);
+    expect(mensageiro.enviadas[0]?.texto).toMatch(/automática da Produdoc.*SIM ou NÃO/);
   });
 
-  it('número conhecido: responde só o próximo passo', async () => {
-    const { mensageiro, caso } = montar();
-    await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi' });
-    const r = await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'e agora?' });
-    expect(r.acao).toBe('proximo-passo-enviado');
-    expect(mensageiro.enviadas).toHaveLength(2);
+  it('SIM registra data, versão e canal, guarda o nome e manda o próximo passo', async () => {
+    const { repositorio, mensageiro } = await comAceite();
+    const ficha = await repositorio.buscarPorId('ficha-1');
+    expect(ficha?.consentimento).toEqual({
+      aceito: true,
+      em: new Date('2026-11-28T12:00:00Z'),
+      versao: '2026-11-28.2',
+      canal: 'whatsapp',
+    });
+    expect(ficha?.nomeResponsavel).toBe('Zé');
+    expect(mensageiro.enviadas[1]?.texto).toMatch(/próximo passo é o CPF/);
+  });
+
+  it('NÃO registra a recusa e passa a dar só a orientação geral', async () => {
+    const { repositorio, mensageiro, caso } = montar();
+    await caso.executar(texto('oi'));
+    expect((await caso.executar(texto('Não.'))).acao).toBe('consentimento-recusado');
+    expect((await caso.executar(texto('tenho 20 hectares'))).acao).toBe('aguardando-consentimento');
+    expect((await repositorio.buscarPorId('ficha-1'))?.consentiu).toBe(false);
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/não vamos guardar.*CAR/);
+  });
+
+  it.each([
+    ['Sim.', 'consentimento-registrado'],
+    ['Não, não aceito.', 'consentimento-recusado'],
+  ])('resposta "%s" por áudio vale, e o áudio é descartado sem guardar', async (fala, acao) => {
+    const { transcricoes, descarte, caso } = montar(fala);
+    await caso.executar(texto('oi'));
+    expect((await caso.executar(audio)).acao).toBe(acao);
+    expect(await transcricoes.listarPorFicha('ficha-1')).toEqual([]);
+    expect(descarte.descartados).toEqual(['a.ogg']);
+  });
+
+  it.each([
+    ['tenho vinte hectares', new TranscritorFixo('tenho vinte hectares')],
+    ['sim com pouca confiança', new TranscritorFixo('sim', 0.2)],
+    ['serviço fora do ar', new TranscritorComFalha()],
+  ])('áudio sem aceite claro (%s): repete a pergunta e descarta', async (_caso, transcritor) => {
+    const { mensageiro, transcricoes, descarte, caso } = montar(
+      '',
+      new ExtratorFixo(),
+      transcritor,
+    );
+    await caso.executar(audio);
+    expect((await caso.executar(audio)).acao).toBe('aguardando-consentimento');
+    expect(await transcricoes.listarPorFicha('ficha-1')).toEqual([]);
+    expect(descarte.descartados).toEqual(['a.ogg', 'a.ogg']);
+    expect(mensageiro.enviadas[1]?.texto).toMatch(/SIM ou NÃO, escrevendo ou por áudio/);
+  });
+
+  it('SIM de quem nunca recebeu a pergunta não vale como aceite', async () => {
+    const { repositorio, caso } = montar();
+    await repositorio.salvar(
+      FichaFamilia.criar({
+        id: 'do-painel',
+        nomeResponsavel: 'Família Exemplo',
+        telefone,
+        municipio: '',
+        uf: 'MT',
+        origem: 'painel',
+        agora: new Date('2026-11-28T12:00:00Z'),
+      }),
+    );
+    expect((await caso.executar(texto('sim'))).acao).toBe('aguardando-consentimento');
+    expect((await caso.executar(texto('sim'))).acao).toBe('consentimento-registrado');
+  });
+
+  it.each(['não entendi', 'quero ajuda'])('"%s" sem aceite chama uma pessoa', async (t) => {
+    const { caso } = montar();
+    await caso.executar(texto('oi'));
+    expect((await caso.executar(texto(t))).acao).toBe('encaminhado-para-humano');
+  });
+
+  it('"quero apagar meus dados" revoga o aceite e registra o pedido', async () => {
+    const { repositorio, mensageiro, caso } = await comAceite();
+    expect((await caso.executar(texto('Quero apagar meus dados'))).acao).toBe(
+      'exclusao-solicitada',
+    );
+    const ficha = await repositorio.buscarPorId('ficha-1');
+    expect(ficha?.consentiu).toBe(false);
+    expect(ficha?.eventos.at(-1)?.tipo).toBe('exclusao-de-dados-pedida');
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/pedido para apagar/);
+  });
+});
+
+describe('AtenderMensagemWhatsApp: com aceite', () => {
+  it('responde só o próximo passo', async () => {
+    const { mensageiro, caso } = await comAceite();
+    expect((await caso.executar(texto('e agora?'))).acao).toBe('proximo-passo-enviado');
+    expect(mensageiro.enviadas).toHaveLength(3);
   });
 
   it('pedido de ajuda vai para uma pessoa, inclusive por áudio', async () => {
-    const { caso } = montar('eu não entendi nada');
-    await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi' });
-    const r = await caso.executar({
-      tipo: 'audio',
-      telefone: '5565999990009',
-      referenciaDoAudio: 'midia-1',
+    const { caso } = await comAceite('eu não entendi nada');
+    expect(await caso.executar(audio)).toMatchObject({
+      acao: 'encaminhado-para-humano',
+      texto: 'eu não entendi nada',
     });
-    expect(r).toMatchObject({ acao: 'encaminhado-para-humano', texto: 'eu não entendi nada' });
   });
 
-  const audio = { tipo: 'audio', telefone: '5565999990009', referenciaDoAudio: 'a.ogg' } as const;
-
   it('guarda a transcrição e a confiança na ficha de quem falou', async () => {
-    const { transcricoes, caso } = montar('tenho vinte hectares');
+    const { transcricoes, caso } = await comAceite('tenho vinte hectares');
     await caso.executar(audio);
     expect(await transcricoes.listarPorFicha('ficha-1')).toEqual([
       {
@@ -89,74 +179,10 @@ describe('AtenderMensagemWhatsApp', () => {
     ['o serviço falha', new TranscritorComFalha()],
     ['não se entende nada', new TranscritorFixo('  ')],
   ])('quando %s, pede para repetir ou escrever', async (_caso, transcritor) => {
-    const { mensageiro, transcricoes, caso } = montar('', undefined, transcritor);
-    await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi' });
-    const r = await caso.executar(audio);
-    expect(r).toEqual({ acao: 'audio-nao-entendido', fichaId: 'ficha-1' });
-    expect(mensageiro.enviadas[1]?.texto).toMatch(/clareza.*menos barulho.*mensagem de texto/);
+    const { mensageiro, transcricoes, caso } = await comAceite('', new ExtratorFixo(), transcritor);
+    expect(await caso.executar(audio)).toEqual({ acao: 'audio-nao-entendido', fichaId: 'ficha-1' });
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/clareza.*menos barulho.*mensagem de texto/);
     expect(await transcricoes.listarPorFicha('ficha-1')).toEqual([]);
-  });
-
-  it('número novo com falha na transcrição ainda ganha ficha e é avisado', async () => {
-    const { mensageiro, caso } = montar('', undefined, new TranscritorComFalha());
-    expect((await caso.executar(audio)).acao).toBe('ficha-criada');
-    expect(mensageiro.enviadas[0]?.texto).toMatch(/^Olá!.*clareza.*mensagem de texto/);
-  });
-
-  describe('relato do agricultor (extração de dados)', () => {
-    const area = () =>
-      new ExtratorFixo({
-        sugestoes: [{ campo: 'areaHectares', valor: 10, confianca: 0.9, trecho: 'dez hectares' }],
-        naoSabe: [],
-      });
-
-    it('áudio transcrito vira dado em rascunho com origem audio', async () => {
-      const { repositorio, caso } = montar('tenho dez hectares', area());
-      await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi' });
-      await caso.executar({
-        tipo: 'audio',
-        telefone: '5565999990009',
-        referenciaDoAudio: 'midia-1',
-      });
-      const ficha = await repositorio.buscarPorId('ficha-1');
-      expect(ficha?.dados.campo('areaHectares')).toMatchObject({
-        valor: 10,
-        origem: 'audio',
-        confirmacao: 'rascunho',
-      });
-    });
-
-    it('texto vira dado com origem texto, e a resposta continua sendo só o próximo passo', async () => {
-      const { repositorio, mensageiro, caso } = montar('oi', area());
-      await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi' });
-      await caso.executar({
-        tipo: 'texto',
-        telefone: '5565999990009',
-        texto: 'tenho dez hectares',
-      });
-      const ficha = await repositorio.buscarPorId('ficha-1');
-      expect(ficha?.dados.campo('areaHectares')?.origem).toBe('texto');
-      expect(mensageiro.enviadas[1]?.texto).toMatch(/próximo passo é o CPF/);
-    });
-
-    it('a primeira mensagem de um número novo também é lida', async () => {
-      const { repositorio, caso } = montar('oi', area());
-      await caso.executar({
-        tipo: 'texto',
-        telefone: '5565999990009',
-        texto: 'tenho dez hectares',
-      });
-      const ficha = await repositorio.buscarPorId('ficha-1');
-      expect(ficha?.dados.campo('areaHectares')?.valor).toBe(10);
-    });
-
-    it('pedido de ajuda não passa pelo extrator', async () => {
-      const { caso, extrator } = montar('oi', area());
-      await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi' });
-      const antes = extrator.pedidos.length;
-      await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'socorro, medo' });
-      expect(extrator.pedidos).toHaveLength(antes);
-    });
   });
 
   it('ignora remetente com telefone inválido', async () => {
@@ -166,5 +192,43 @@ describe('AtenderMensagemWhatsApp', () => {
       motivo: 'TELEFONE_INVALIDO',
     });
     expect(mensageiro.enviadas).toHaveLength(0);
+  });
+});
+
+describe('AtenderMensagemWhatsApp: relato (extração de dados)', () => {
+  const area = () =>
+    new ExtratorFixo({
+      sugestoes: [{ campo: 'areaHectares', valor: 10, confianca: 0.9, trecho: 'dez hectares' }],
+      naoSabe: [],
+    });
+
+  it('antes do aceite nada vai ao extrator', async () => {
+    const { repositorio, caso, extrator } = montar('tenho dez hectares', area());
+    await caso.executar(texto('tenho dez hectares'));
+    await caso.executar(texto('tenho dez hectares'));
+    await caso.executar(audio);
+    expect(extrator.pedidos).toHaveLength(0);
+    expect((await repositorio.buscarPorId('ficha-1'))?.dados.campo('areaHectares')).toBeUndefined();
+  });
+
+  it.each([
+    ['audio', audio],
+    ['texto', texto('tenho dez hectares')],
+  ])('com aceite, o relato por %s vira rascunho com a origem certa', async (origem, mensagem) => {
+    const { repositorio, caso } = await comAceite('tenho dez hectares', area());
+    await caso.executar(mensagem);
+    const ficha = await repositorio.buscarPorId('ficha-1');
+    expect(ficha?.dados.campo('areaHectares')).toMatchObject({
+      valor: 10,
+      origem,
+      confirmacao: 'rascunho',
+    });
+  });
+
+  it('pedido de ajuda não passa pelo extrator', async () => {
+    const { caso, extrator } = await comAceite('oi', area());
+    const antes = extrator.pedidos.length;
+    await caso.executar(texto('socorro, medo'));
+    expect(extrator.pedidos).toHaveLength(antes);
   });
 });

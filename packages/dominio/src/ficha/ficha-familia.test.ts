@@ -109,3 +109,37 @@ describe('FichaFamilia', () => {
     expect(FichaFamilia.restaurar(ficha.foto()).foto()).toEqual(ficha.foto());
   });
 });
+
+describe('FichaFamilia: consentimento', () => {
+  const agora = new Date('2026-11-28T12:00:00Z');
+  const nova = () =>
+    FichaFamilia.criar({
+      id: 'c',
+      nomeResponsavel: 'Agricultor(a)',
+      telefone: '65999990009',
+      municipio: '',
+      uf: 'MT',
+      origem: 'whatsapp',
+      agora,
+    });
+  const aceite = { aceito: true, em: agora, versao: 'v1', canal: 'whatsapp' } as const;
+
+  it('começa sem consentimento e guarda data, versão e canal', () => {
+    const f = nova();
+    expect(f.consentiu).toBe(false);
+    f.marcarConsentimentoPedido(agora);
+    f.registrarConsentimento(aceite);
+    const volta = FichaFamilia.restaurar(f.foto());
+    expect(volta.consentiu).toBe(true);
+    expect(volta.consentimento).toEqual(aceite);
+    expect(volta.consentimentoPedidoEm).toEqual(agora);
+  });
+
+  it('pedido de exclusão revoga o aceite e vai para a linha do tempo', () => {
+    const f = nova();
+    f.registrarConsentimento(aceite);
+    f.pedirExclusaoDosDados(agora);
+    expect(f.consentiu).toBe(false);
+    expect(f.eventos.at(-1)).toMatchObject({ tipo: 'exclusao-de-dados-pedida' });
+  });
+});

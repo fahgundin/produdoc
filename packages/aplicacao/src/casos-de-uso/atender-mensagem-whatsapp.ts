@@ -1,4 +1,5 @@
 import { ErroDeDominio, FichaFamilia, Telefone } from '@produdoc/dominio';
+import type { DescarteDeAudio } from '../portas/descarte-de-audio';
 import type { GeradorDeId } from '../portas/gerador-de-id';
 import type { Mensageiro } from '../portas/mensageiro';
 import type { RegistroDeTranscricoes } from '../portas/registro-de-transcricoes';
@@ -6,7 +7,14 @@ import type { Relogio } from '../portas/relogio';
 import type { RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 import type { Transcricao, Transcritor } from '../portas/transcritor';
 import type { RegistrarRelatoDoAgricultor } from './registrar-relato-do-agricultor';
-import { PEDIDO_PARA_REPETIR, textoDoProximoPasso } from './textos';
+import {
+  ORIENTACAO_SEM_CONSENTIMENTO,
+  PEDIDO_DE_CONSENTIMENTO,
+  PEDIDO_DE_EXCLUSAO_ANOTADO,
+  PEDIDO_PARA_REPETIR,
+  VERSAO_DO_CONSENTIMENTO,
+  textoDoProximoPasso,
+} from './textos';
 
 export type MensagemRecebida =
   | { tipo: 'texto'; telefone: string; nomePerfil?: string; texto: string }
@@ -15,15 +23,30 @@ export type MensagemRecebida =
 export type ResultadoDoAtendimento =
   | { acao: 'ficha-criada'; fichaId: string }
   | { acao: 'proximo-passo-enviado'; fichaId: string }
+  | { acao: 'aguardando-consentimento'; fichaId: string }
+  | { acao: 'consentimento-registrado'; fichaId: string }
+  | { acao: 'consentimento-recusado'; fichaId: string }
+  | { acao: 'exclusao-solicitada'; fichaId: string }
   | { acao: 'audio-nao-entendido'; fichaId: string }
   | { acao: 'encaminhado-para-humano'; fichaId: string; texto: string }
   | { acao: 'ignorada'; motivo: string };
 
 const PEDIDOS_DE_AJUDA = /\b(ajuda|socorro|n[aã]o entendi|falar com algu[eé]m|medo)\b/i;
+// Estritos de propósito: só uma resposta inequívoca vale como consentimento.
+const ACEITE = /^\s*(sim|aceito)([\s,.!]+(sim|eu aceito|aceito))*[\s.!]*$/i;
+const RECUSA = /^\s*n[aã]o([\s,.!]+(n[aã]o( aceito)?|aceito))*[\s.!]*$/i;
+/** Abaixo disso, o que se ouviu antes do aceite é ignorado e a pergunta se repete. */
+const CONFIANCA_MINIMA_PARA_CONSENTIMENTO = 0.5;
+const PEDIDO_DE_EXCLUSAO = /(apag|exclu)\S*.*\bdados\b/i;
+const CHAMAR_PESSOA = 'Certo. Vou chamar uma pessoa para falar com você por aqui.';
+const NOME_PROVISORIO = 'Agricultor(a)';
 
 /**
  * Atende uma mensagem que chegou pelo WhatsApp.
- * - Número desconhecido: cria ficha rascunho (origem whatsapp) e dá boas-vindas.
+ * - Número desconhecido: cria ficha rascunho só com o telefone e pede o consentimento.
+ * - Sem aceite: não guarda nem extrai nada. O áudio é transcrito só para entender SIM, NÃO, ajuda
+ *   ou exclusão, e descartado em seguida.
+ * - "Apagar meus dados": revoga o aceite e registra o pedido para o intermediário.
  * - Áudio que não deu para transcrever: pede para repetir ou escrever.
  * - Pedido de ajuda: encaminha para uma pessoa (o bot resolve o simples e passa o resto adiante).
  * - Demais casos: o que o agricultor contou vira rascunho nos dados cadastrais (RegistrarRelato...) e
@@ -35,6 +58,7 @@ export class AtenderMensagemWhatsApp {
     private readonly mensageiro: Mensageiro,
     private readonly transcritor: Transcritor,
     private readonly transcricoes: RegistroDeTranscricoes,
+    private readonly descarte: DescarteDeAudio,
     private readonly ids: GeradorDeId,
     private readonly relogio: Relogio,
     private readonly relato: RegistrarRelatoDoAgricultor,
@@ -49,16 +73,11 @@ export class AtenderMensagemWhatsApp {
       throw erro;
     }
 
-    const transcricao =
-      mensagem.tipo === 'audio' ? await this.tentarTranscrever(mensagem.referenciaDoAudio) : null;
-    const naoEntendido = mensagem.tipo === 'audio' && !transcricao;
-    const texto = mensagem.tipo === 'texto' ? mensagem.texto : (transcricao?.texto ?? '');
-
     const existente = await this.repositorio.buscarPorTelefone(telefone);
     if (!existente) {
       const ficha = FichaFamilia.criar({
         id: this.ids.novo(),
-        nomeResponsavel: mensagem.nomePerfil?.trim() || 'Agricultor(a)',
+        nomeResponsavel: NOME_PROVISORIO,
         telefone,
         municipio: '',
         uf: 'MT',
@@ -66,29 +85,27 @@ export class AtenderMensagemWhatsApp {
         agora: this.relogio.agora(),
       });
       await this.repositorio.salvar(ficha);
-      await this.guardar(ficha.id, mensagem, transcricao);
-      await this.registrarRelato(ficha.id, texto, mensagem.tipo);
-      await this.mensageiro.enviarTexto(
-        telefone,
-        'Olá! Aqui a gente ajuda você a juntar os documentos para o crédito, um passo de cada vez. ' +
-          'Um técnico da sua região vai confirmar seus dados. ' +
-          textoDoProximoPasso(ficha) +
-          (naoEntendido ? ` ${PEDIDO_PARA_REPETIR}` : ''),
-      );
+      if (mensagem.tipo === 'audio') await this.descarte.descartar(mensagem.referenciaDoAudio);
+      await this.pedirConsentimento(ficha);
       return { acao: 'ficha-criada', fichaId: ficha.id };
     }
+
+    if (!existente.consentiu) return this.atenderSemConsentimento(existente, mensagem);
+
+    const transcricao =
+      mensagem.tipo === 'audio' ? await this.tentarTranscrever(mensagem.referenciaDoAudio) : null;
+    const naoEntendido = mensagem.tipo === 'audio' && !transcricao;
+    const texto = mensagem.tipo === 'texto' ? mensagem.texto : (transcricao?.texto ?? '');
 
     if (naoEntendido) {
       await this.mensageiro.enviarTexto(telefone, PEDIDO_PARA_REPETIR);
       return { acao: 'audio-nao-entendido', fichaId: existente.id };
     }
+    if (PEDIDO_DE_EXCLUSAO.test(texto)) return this.registrarExclusao(existente);
     await this.guardar(existente.id, mensagem, transcricao);
 
     if (PEDIDOS_DE_AJUDA.test(texto)) {
-      await this.mensageiro.enviarTexto(
-        telefone,
-        'Certo. Vou chamar uma pessoa para falar com você por aqui.',
-      );
+      await this.mensageiro.enviarTexto(telefone, CHAMAR_PESSOA);
       return { acao: 'encaminhado-para-humano', fichaId: existente.id, texto };
     }
 
@@ -96,6 +113,82 @@ export class AtenderMensagemWhatsApp {
     const atual = (await this.repositorio.buscarPorId(existente.id)) ?? existente;
     await this.mensageiro.enviarTexto(telefone, textoDoProximoPasso(atual));
     return { acao: 'proximo-passo-enviado', fichaId: existente.id };
+  }
+
+  private async atenderSemConsentimento(
+    ficha: FichaFamilia,
+    mensagem: MensagemRecebida,
+  ): Promise<ResultadoDoAtendimento> {
+    const telefone = ficha.telefone.valor;
+    const fichaId = ficha.id;
+    const texto =
+      mensagem.tipo === 'texto'
+        ? mensagem.texto
+        : await this.ouvirSemGuardar(mensagem.referenciaDoAudio);
+
+    if (PEDIDO_DE_EXCLUSAO.test(texto)) return this.registrarExclusao(ficha);
+    if (PEDIDOS_DE_AJUDA.test(texto)) {
+      await this.mensageiro.enviarTexto(telefone, CHAMAR_PESSOA);
+      return { acao: 'encaminhado-para-humano', fichaId, texto };
+    }
+    // SIM ou NÃO só valem se a pergunta já foi feita a este número.
+    if (ficha.consentimentoPedidoEm && ACEITE.test(texto)) {
+      this.responderConsentimento(ficha, true);
+      if (mensagem.nomePerfil && ficha.nomeResponsavel === NOME_PROVISORIO) {
+        ficha.identificar(mensagem.nomePerfil);
+      }
+      await this.repositorio.salvar(ficha);
+      await this.mensageiro.enviarTexto(
+        telefone,
+        'Obrigado! Um técnico da sua região vai confirmar seus dados. ' +
+          textoDoProximoPasso(ficha),
+      );
+      return { acao: 'consentimento-registrado', fichaId };
+    }
+    if (ficha.consentimentoPedidoEm && RECUSA.test(texto)) {
+      this.responderConsentimento(ficha, false);
+      await this.repositorio.salvar(ficha);
+      await this.mensageiro.enviarTexto(telefone, ORIENTACAO_SEM_CONSENTIMENTO);
+      return { acao: 'consentimento-recusado', fichaId };
+    }
+    if (ficha.consentimento) {
+      await this.mensageiro.enviarTexto(telefone, ORIENTACAO_SEM_CONSENTIMENTO);
+    } else {
+      await this.pedirConsentimento(ficha);
+    }
+    return { acao: 'aguardando-consentimento', fichaId };
+  }
+
+  private async ouvirSemGuardar(referencia: string): Promise<string> {
+    try {
+      const t = await this.tentarTranscrever(referencia);
+      return t && t.confianca >= CONFIANCA_MINIMA_PARA_CONSENTIMENTO ? t.texto : '';
+    } finally {
+      await this.descarte.descartar(referencia);
+    }
+  }
+
+  /** Só marca como pedido depois que o envio deu certo. */
+  private async pedirConsentimento(ficha: FichaFamilia): Promise<void> {
+    await this.mensageiro.enviarTexto(ficha.telefone.valor, PEDIDO_DE_CONSENTIMENTO);
+    ficha.marcarConsentimentoPedido(this.relogio.agora());
+    await this.repositorio.salvar(ficha);
+  }
+
+  private responderConsentimento(ficha: FichaFamilia, aceito: boolean): void {
+    ficha.registrarConsentimento({
+      aceito,
+      em: this.relogio.agora(),
+      versao: VERSAO_DO_CONSENTIMENTO,
+      canal: 'whatsapp',
+    });
+  }
+
+  private async registrarExclusao(ficha: FichaFamilia): Promise<ResultadoDoAtendimento> {
+    ficha.pedirExclusaoDosDados(this.relogio.agora());
+    await this.repositorio.salvar(ficha);
+    await this.mensageiro.enviarTexto(ficha.telefone.valor, PEDIDO_DE_EXCLUSAO_ANOTADO);
+    return { acao: 'exclusao-solicitada', fichaId: ficha.id };
   }
 
   /** Falha do serviço não derruba o atendimento; quem registra o erro é o adaptador. */

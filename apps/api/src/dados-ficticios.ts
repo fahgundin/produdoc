@@ -151,5 +151,11 @@ export async function carregarDadosFicticios(repo: RepositorioDeFichas, agora = 
   ana.mudarEtapa('em-validacao', 'sistema', agora);
   ana.mudarEtapa('novo-lead', 'sistema', agora);
 
+  // Já aceitaram o consentimento, para a demonstração seguir direto ao próximo passo.
+  for (const f of fichas) {
+    f.marcarConsentimentoPedido(agora);
+    f.registrarConsentimento({ aceito: true, em: agora, versao: 'demo', canal: 'whatsapp' });
+  }
+
   for (const f of fichas) await repo.salvar(f);
 }
