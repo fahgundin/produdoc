@@ -182,7 +182,7 @@ describe('relato do agricultor pelo webhook (#11)', () => {
     expect(ficha?.dados.campo('atividades')?.precisaRevisao).toBeFalsy();
   });
 
-  it('dado conferido pelo intermediário não é tocado e o atendimento segue', async () => {
+  it('campo já preenchido pelo intermediário não é pedido ao extrator e o atendimento segue', async () => {
     const { entregar, repositorio, mensageiro } = montar();
     await entregar(upsert());
     const ficha = (await repositorio.buscarPorTelefone('5565999990077'))!;
