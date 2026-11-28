@@ -15,12 +15,12 @@ export const NOME_SIMPLES: Record<TipoDeDocumento, string> = {
 };
 
 /** Mudou o texto do consentimento? Mude também a versão. */
-export const VERSAO_DO_CONSENTIMENTO = '2026-11-28.4';
+export const VERSAO_DO_CONSENTIMENTO = '2026-11-28.5';
 export const PEDIDO_DE_CONSENTIMENTO =
   'Olá! Esta é uma mensagem automática da Produdoc. Para ajudar com seus documentos, ' +
-  'precisamos guardar seus dados e usar nos nossos servidores. Seu áudio não é enviado a outras ' +
-  'empresas para ser transcrito. Você aceita? Responda SIM ou NÃO, escrevendo ou por áudio. Se responder por áudio, ' +
-  'ele só é usado para entender o seu sim ou não.';
+  'precisamos guardar seus dados e usar nos nossos servidores. Suas fotos e seu áudio não são ' +
+  'enviados a outras empresas para serem lidos ou transcritos. Você aceita? Responda SIM ou NÃO, ' +
+  'escrevendo ou por áudio. Se responder por áudio, ele só é usado para entender o seu sim ou não.';
 
 export const ORIENTACAO_SEM_CONSENTIMENTO =
   'Tudo bem, não vamos anotar os dados da sua família. Para o crédito, em geral ' +
@@ -28,6 +28,17 @@ export const ORIENTACAO_SEM_CONSENTIMENTO =
 
 export const PEDIDO_DE_EXCLUSAO_ANOTADO =
   'Anotamos o seu pedido para apagar os dados. Uma pessoa vai cuidar disso.';
+
+const COM_ARQUIVO = Object.entries(NOME_SIMPLES).filter(([tipo]) => tipo !== 'consulta-embargo');
+/** Opções numeradas, na ordem de `NOME_SIMPLES` (a consulta de embargo não é um arquivo da família). */
+export const TIPOS_POR_NUMERO = COM_ARQUIVO.map(([tipo]) => tipo as TipoDeDocumento);
+export const PERGUNTA_QUAL_DOCUMENTO = `Recebi, mas não reconheci. Isso é o quê? Responda o número: ${COM_ARQUIVO.map(
+  ([, nome], i) => `${i + 1}) ${nome}`,
+).join('; ')}.`;
+export const ARQUIVO_GRANDE_DEMAIS =
+  'Esse arquivo é grande demais. Pode mandar uma foto ou PDF de até 10 MB?';
+export const FORMATO_NAO_ACEITO = 'Só consigo receber foto ou PDF. Pode mandar de novo?';
+export const ARQUIVO_NAO_RECEBIDO = 'Não consegui receber o arquivo. Pode mandar de novo?';
 
 export const PEDIDO_PARA_REPETIR =
   'Não consegui entender o seu áudio. Pode mandar outro, falando com clareza, ' +
@@ -42,7 +53,8 @@ export function textoDoProximoPasso(ficha: FichaFamilia): string {
   if (passo.situacao === 'irregular') {
     return `${primeiroNome}, tem um problema com ${NOME_SIMPLES[passo.tipo]}: ${passo.observacao ?? ''}. Responda "ajuda" que um técnico fala com você.`;
   }
-  return `${primeiroNome}, o próximo passo é ${NOME_SIMPLES[passo.tipo]}. Pode mandar uma foto aqui mesmo.`;
+  const convite = passo.tipo === 'consulta-embargo' ? '' : ' Pode mandar uma foto aqui mesmo.';
+  return `${primeiroNome}, o próximo passo é ${NOME_SIMPLES[passo.tipo]}.${convite}`;
 }
 
 /**

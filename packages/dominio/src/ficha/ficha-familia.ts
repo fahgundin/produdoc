@@ -70,6 +70,7 @@ export interface FotoDaFicha {
   eventos: EventoDaFicha[];
   consentimentoPedidoEm?: Date;
   consentimento?: Consentimento;
+  arquivoSemTipo?: string;
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
   criadaEm: Date;
@@ -99,6 +100,7 @@ export class FichaFamilia {
     private readonly _eventos: EventoDaFicha[],
     private _consentimentoPedidoEm?: Date,
     private _consentimento?: Consentimento,
+    private _arquivoSemTipo?: string,
     private _validacao: RelatorioDeValidacao | undefined = undefined,
   ) {}
 
@@ -159,6 +161,7 @@ export class FichaFamilia {
       [...(foto.eventos ?? [])],
       foto.consentimentoPedidoEm,
       foto.consentimento,
+      foto.arquivoSemTipo,
       foto.validacao
         ? { ...foto.validacao, itens: foto.validacao.itens.map((i) => ({ ...i })) }
         : undefined,
@@ -259,6 +262,7 @@ export class FichaFamilia {
       tipo,
       situacao,
       atualizadoEm: agora,
+      ...this.anexoDe(tipo),
       ...(obs ? { observacao: obs } : {}),
     });
     if (antes && (antes.situacao !== situacao || antes.observacao !== obs)) {
@@ -273,6 +277,34 @@ export class FichaFamilia {
       });
     }
     this._atualizadaEm = agora;
+  }
+
+  /** Arquivo recebido da família. Não desfaz a conferência já feita por uma pessoa. */
+  anexarDocumento(tipo: TipoDeDocumento, anexo: string, agora: Date): void {
+    const atual = this._documentos.get(tipo)!;
+    this._documentos.set(tipo, {
+      tipo,
+      situacao: atual.situacao === 'conferido' ? 'conferido' : 'enviado',
+      atualizadoEm: agora,
+      anexo,
+    });
+    this._arquivoSemTipo = undefined;
+    this._atualizadaEm = agora;
+  }
+
+  /** Arquivo que ainda não se sabe qual documento é; a família é perguntada. */
+  get arquivoSemTipo(): string | undefined {
+    return this._arquivoSemTipo;
+  }
+
+  guardarArquivoSemTipo(anexo: string, agora: Date): void {
+    this._arquivoSemTipo = anexo;
+    this._atualizadaEm = agora;
+  }
+
+  private anexoDe(tipo: TipoDeDocumento): { anexo?: string } {
+    const anexo = this._documentos.get(tipo)?.anexo;
+    return anexo ? { anexo } : {};
   }
 
   /** Move a ficha no acompanhamento. Transições fora de `TRANSICOES` são recusadas. */
@@ -531,6 +563,7 @@ export class FichaFamilia {
         ? { consentimentoPedidoEm: this._consentimentoPedidoEm }
         : {}),
       ...(this._consentimento ? { consentimento: { ...this._consentimento } } : {}),
+      ...(this._arquivoSemTipo ? { arquivoSemTipo: this._arquivoSemTipo } : {}),
       ...(this._validacao
         ? {
             validacao: {

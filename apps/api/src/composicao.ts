@@ -36,6 +36,8 @@ import {
   type PoliticaDeChecagemDeEmbargo,
   type DescarteDeAudio,
   type ArmazemDeMidia,
+  type LeitorDeDocumento,
+  SEM_LEITOR,
   SEM_DOWNLOAD,
   type GeradorDeId,
   type Mensageiro,
@@ -54,6 +56,7 @@ import { registrarResultado, rotasDoWhatsApp } from './adaptadores/entrada/http/
 import { exigirSessao, rotasDeSessao } from './adaptadores/entrada/http/sessao';
 import { tratarErro } from './adaptadores/entrada/http/tratador-de-erros';
 import { ArmazemDeMidiaEvolution } from './adaptadores/saida/armazem-de-midia-evolution';
+import { LeitorDeDocumentoOcr } from './adaptadores/saida/leitor-de-documento-ocr';
 import { DescarteDeAudioLocal } from './adaptadores/saida/audios-locais';
 import { CifradorScrypt } from './adaptadores/saida/cifrador-scrypt';
 import {
@@ -182,7 +185,14 @@ export function armazemDoAmbiente(env: Record<string, string | undefined>): Arma
   if (env.WHATSAPP_MODO !== 'evolution' || !url || !apiKey || !instancia || !pastaDeAudios) {
     return SEM_DOWNLOAD;
   }
-  return new ArmazemDeMidiaEvolution({ url, apiKey, instancia, pastaDeAudios });
+  const pastaDeDocumentos = env.DOCUMENTOS_PASTA;
+  return new ArmazemDeMidiaEvolution({
+    url,
+    apiKey,
+    instancia,
+    pastaDeAudios,
+    ...(pastaDeDocumentos ? { pastaDeDocumentos } : {}),
+  });
 }
 
 const SCRIPT_DE_TRANSCRICAO = fileURLToPath(
@@ -213,6 +223,7 @@ export interface Dependencias {
   extrator: ExtratorDeDados;
   descarte: DescarteDeAudio;
   midia: ArmazemDeMidia;
+  leitor: LeitorDeDocumento;
   validador: ValidadorDeCadastro;
   politicaDeValidacao: PoliticaDeProvedorDeValidacao;
   /** Extrator de terceiros (Claude): só para a ficha que a política permitir. Ausente = desligado. */
@@ -418,6 +429,9 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     transcricoes: new RegistroDeTranscricoesEmMemoria(),
     descarte: new DescarteDeAudioLocal(process.env.AUDIO_PASTA),
     midia: armazemDoAmbiente(process.env),
+    leitor: process.env.DOCUMENTOS_PASTA
+      ? new LeitorDeDocumentoOcr(process.env.DOCUMENTOS_PASTA)
+      : SEM_LEITOR,
     relogio,
     ids: new GeradorDeUuid(),
     segredoDoWebhookWhatsApp: process.env.EVOLUTION_WEBHOOK_SECRET ?? '',
@@ -475,6 +489,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     new ValidarCadastro(d.repositorio, d.validador, d.politicaDeValidacao, d.relogio),
     // No debug o áudio é simulado: nada é baixado da Evolution.
     d.debug.habilitado ? SEM_DOWNLOAD : d.midia,
+    d.debug.habilitado ? SEM_LEITOR : d.leitor,
     respostas,
   );
   const entradas = new ProcessarEntrada(

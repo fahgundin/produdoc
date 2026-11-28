@@ -65,6 +65,7 @@ const montar = (mensageiro: Mensageiro = new MensageiroEspiao()) => {
     new RegistrarRelatoDoAgricultor(repositorio, new ExtratorFixo(), relogio),
     undefined,
     undefined,
+    undefined,
     respostas,
   );
   const processar = new ProcessarEntrada(entrada, atender, relogio, POLITICA);
