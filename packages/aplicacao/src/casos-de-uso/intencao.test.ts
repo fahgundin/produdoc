@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FichaFamilia } from '@produdoc/dominio';
+import { novaFicha } from '../testes/cenario';
 import {
   DescarteDeAudioEspiao,
   ExtratorFixo,
@@ -25,7 +25,7 @@ const montar = async (
   const mensageiro = new MensageiroEspiao();
   const relogio = new RelogioFixo();
   const ouvidas: string[] = [];
-  const ficha = FichaFamilia.criar({
+  const ficha = novaFicha({
     id: 'ficha-1',
     nomeResponsavel: 'Zé Exemplo',
     telefone,
@@ -38,6 +38,8 @@ const montar = async (
   if (aceite) {
     ficha.registrarConsentimento({ aceito: true, em: agora, versao: 'teste', canal: 'whatsapp' });
   }
+  // Já identificada por um técnico: a intenção chama a pessoa direto.
+  ficha.atualizarDocumento('cpf', 'conferido', agora);
   await repositorio.salvar(ficha);
   const caso = new AtenderMensagemWhatsApp(
     repositorio,

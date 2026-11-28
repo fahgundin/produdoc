@@ -39,6 +39,19 @@ import { catalogoInicialDeMT } from '../checklist/catalogo-inicial';
 
 export type { OrigemDaFicha };
 
+/** O que a família pode pedir sobre o CAF e o CAR. */
+export type Servico = 'consultar-caf' | 'fazer-caf' | 'consultar-car' | 'fazer-car';
+
+export interface PedidoDeServico {
+  servico: Servico;
+  /** Ainda falta saber quem é a pessoa: o técnico não foi chamado. */
+  aguardandoIdentificacao: boolean;
+  tentativas: number;
+}
+
+/** Os dados iniciais; resolvidos, o bot pergunta o que a família quer fazer. */
+const ITENS_INICIAIS = ['cpf', 'identidade', 'comprovante-residencia'];
+
 /** Resposta do agricultor ao pedido de consentimento (LGPD, #9). */
 export interface Consentimento {
   aceito: boolean;
@@ -83,6 +96,7 @@ export interface FotoDaFicha {
   nomeInformado?: boolean;
   /** A família respondeu SIM ao nome e CPF. */
   identificacaoConfirmada?: boolean;
+  pedidoDeServico?: PedidoDeServico;
   opcoesDosArquivos?: string[];
   /** Campos devolvidos ao agricultor que esperam o SIM ou NÃO dele (#13). */
   devolutivaPendente?: NomeDoCampo[];
@@ -124,6 +138,7 @@ export class FichaFamilia {
     private _nomeInformado = false,
     private _identificacaoConfirmada = false,
     private _devolutivaPendente: NomeDoCampo[] = [],
+    private _pedidoDeServico: PedidoDeServico | undefined = undefined,
   ) {}
 
   static criar(dados: DadosNovaFicha): FichaFamilia {
@@ -228,6 +243,7 @@ export class FichaFamilia {
       foto.nomeInformado ?? false,
       foto.identificacaoConfirmada ?? false,
       [...(foto.devolutivaPendente ?? [])],
+      foto.pedidoDeServico ? { ...foto.pedidoDeServico } : undefined,
     );
     ficha._opcoesDosArquivos = foto.opcoesDosArquivos ? [...foto.opcoesDosArquivos] : undefined;
     return ficha;
@@ -334,6 +350,45 @@ export class FichaFamilia {
       }
     }
     this._atualizadaEm = agora;
+  }
+
+  /** Já se sabe quem é: confirmado pela família, conferido por uma pessoa ou criado no painel. */
+  get identificada(): boolean {
+    return (
+      this.origem !== 'whatsapp' ||
+      this._identificacaoConfirmada ||
+      this._checklist.item('cpf')?.situacao === 'conferido'
+    );
+  }
+
+  get pedidoDeServico(): PedidoDeServico | undefined {
+    return this._pedidoDeServico;
+  }
+
+  /** Anota o pedido. Sem identificação, fica esperando o nome e o CPF. */
+  pedirServico(servico: Servico, aguardandoIdentificacao: boolean, agora: Date): void {
+    const tentativas = this._pedidoDeServico?.tentativas ?? 0;
+    this._pedidoDeServico = { servico, aguardandoIdentificacao, tentativas };
+    this._atualizadaEm = agora;
+  }
+
+  /** Mais uma tentativa de se identificar sem sucesso; devolve quantas já foram. */
+  contarTentativaDeIdentificacao(agora: Date): number {
+    if (!this._pedidoDeServico?.aguardandoIdentificacao) return 0;
+    this._pedidoDeServico.tentativas += 1;
+    this._atualizadaEm = agora;
+    return this._pedidoDeServico.tentativas;
+  }
+
+  /** Só para quem se identificou pelo bot, já mandou os dados iniciais e ainda não pediu nada. */
+  get aguardandoEscolhaDoServico(): boolean {
+    const passo = this.proximoPasso()?.id;
+    return (
+      this._identificacaoConfirmada &&
+      !this._pedidoDeServico &&
+      !!passo &&
+      !ITENS_INICIAIS.includes(passo)
+    );
   }
 
   /** Relatório do validador anexado à ficha, se já foi validada. */
@@ -810,6 +865,7 @@ export class FichaFamilia {
         : {}),
       ...(this._nomeInformado ? { nomeInformado: true } : {}),
       ...(this._identificacaoConfirmada ? { identificacaoConfirmada: true } : {}),
+      ...(this._pedidoDeServico ? { pedidoDeServico: { ...this._pedidoDeServico } } : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,
     };
