@@ -39,3 +39,12 @@ export {
   type VersaoAnterior,
   type FotoDosDadosCadastrais,
 } from './ficha/dados-cadastrais';
+export {
+  ETAPAS,
+  TRANSICOES,
+  ETAPA_INICIAL,
+  type Etapa,
+  type Autor,
+  type Atribuicao,
+  type EventoDaFicha,
+} from './ficha/acompanhamento';
