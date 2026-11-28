@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "2.4.0",
+    "version": "2.5.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -84,6 +84,18 @@
               "string",
               "null"
             ]
+          },
+          "indicadorDeValidacao": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "pronto",
+              "precisa-de-atencao",
+              null
+            ],
+            "description": "Resultado da validação do cadastro (#26); `null` enquanto a ficha não foi validada (ficha do painel ou ainda em coleta). A API sempre envia o campo."
           },
           "atualizadaEm": {
             "type": "string",
@@ -239,6 +251,38 @@
                   "$ref": "#/components/schemas/EventoDaFicha"
                 },
                 "description": "Linha do tempo, do mais antigo ao mais novo"
+              },
+              "validacao": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "geradoEm": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "indicador": {
+                    "$ref": "#/components/schemas/IndicadorDeValidacao"
+                  },
+                  "validador": {
+                    "type": "string",
+                    "example": "regras-v1"
+                  },
+                  "itens": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ItemDeValidacao"
+                    }
+                  }
+                },
+                "required": [
+                  "geradoEm",
+                  "indicador",
+                  "validador",
+                  "itens"
+                ],
+                "description": "Relatório do validador anexado ao lead (#26); `null` enquanto a ficha não foi validada. A API sempre envia o campo."
               },
               "criadaEm": {
                 "type": "string",
@@ -1114,6 +1158,73 @@
           "atividades",
           "rendaAnualEstimada",
           "membros"
+        ]
+      },
+      "IndicadorDeValidacao": {
+        "type": "string",
+        "enum": [
+          "pronto",
+          "precisa-de-atencao"
+        ],
+        "description": "`pronto`: todos os itens ok. `precisa-de-atencao`: algum item falta, destoa ou precisa ser perguntado de novo ao agricultor."
+      },
+      "ItemDeValidacao": {
+        "type": "object",
+        "properties": {
+          "assunto": {
+            "$ref": "#/components/schemas/AssuntoDoItemDeValidacao"
+          },
+          "situacao": {
+            "$ref": "#/components/schemas/SituacaoDoItemDeValidacao"
+          },
+          "justificativa": {
+            "type": "string",
+            "description": "Por que o item está nessa situação."
+          },
+          "evidencia": {
+            "type": "string",
+            "description": "O dado ou o trecho da fala que sustenta a justificativa. Nunca traz CPF."
+          },
+          "origem": {
+            "type": "string",
+            "enum": [
+              "verificacao",
+              "agente"
+            ],
+            "description": "`verificacao`: regra determinística. `agente`: validador (regras de leitura ou IA)."
+          }
+        },
+        "required": [
+          "assunto",
+          "situacao",
+          "justificativa",
+          "evidencia",
+          "origem"
+        ]
+      },
+      "AssuntoDoItemDeValidacao": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/NomeDoCampo"
+          },
+          {
+            "type": "string",
+            "enum": [
+              "municipio",
+              "cpf",
+              "documentos",
+              "geral"
+            ]
+          }
+        ]
+      },
+      "SituacaoDoItemDeValidacao": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "faltando",
+          "inconsistente",
+          "perguntar-ao-agricultor"
         ]
       },
       "CriarFichaEntrada": {

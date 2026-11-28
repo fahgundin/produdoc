@@ -6,6 +6,7 @@ import type {
   FichaFamilia,
   MembroDaFamilia,
   NomeDoCampo,
+  RelatorioDeValidacao,
   ValoresCadastrais,
 } from '@produdoc/dominio';
 import { CAMADA_DO_DOCUMENTO, NOMES_DOS_CAMPOS } from '@produdoc/dominio';
@@ -16,6 +17,7 @@ import type {
   FichaDetalheDto,
   FichaResumoDto,
   MembroDto,
+  RelatorioDeValidacaoDto,
 } from '@produdoc/contratos';
 
 /** Domínio → contrato. Único lugar onde a forma pública é montada. CPF nunca sai sem máscara. */
@@ -66,6 +68,13 @@ export const paraDadosCadastrais = (dados: DadosCadastrais): DadosCadastraisDto 
 
 const evento = (e: EventoDaFicha): EventoDaFichaDto => ({ ...e, em: e.em.toISOString() });
 
+const relatorio = (r: RelatorioDeValidacao): RelatorioDeValidacaoDto => ({
+  geradoEm: r.geradoEm.toISOString(),
+  indicador: r.indicador,
+  validador: r.validador,
+  itens: r.itens.map((i) => ({ ...i })),
+});
+
 export const paraResumo = (f: FichaFamilia): FichaResumoDto => {
   const passo = f.proximoPasso();
   return {
@@ -80,6 +89,7 @@ export const paraResumo = (f: FichaFamilia): FichaResumoDto => {
     aguardandoResposta: f.aguardandoResposta,
     instituicaoId: f.instituicaoId ?? null,
     intermediarioId: f.intermediarioId ?? null,
+    indicadorDeValidacao: f.validacao?.indicador ?? null,
     atualizadaEm: f.atualizadaEm.toISOString(),
   };
 };
@@ -91,5 +101,6 @@ export const paraDetalhe = (f: FichaFamilia): FichaDetalheDto => ({
   documentos: f.documentos.map(documento),
   dadosCadastrais: paraDadosCadastrais(f.dados),
   eventos: f.eventos.map(evento),
+  validacao: f.validacao ? relatorio(f.validacao) : null,
   criadaEm: f.criadaEm.toISOString(),
 });
