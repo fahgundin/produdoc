@@ -22,7 +22,9 @@ import {
   type Sessoes,
   type Transcritor,
   type TrilhaDeAuditoria,
+  type RegistroDeTranscricoes,
 } from '@produdoc/aplicacao';
+import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
 import { rotasDeDebug } from './adaptadores/entrada/http/rotas-debug';
 import { rotasDeFichas } from './adaptadores/entrada/http/rotas-fichas';
@@ -32,6 +34,7 @@ import { tratarErro } from './adaptadores/entrada/http/tratador-de-erros';
 import { CifradorScrypt } from './adaptadores/saida/cifrador-scrypt';
 import {
   GeradorDeUuid,
+  RegistroDeTranscricoesEmMemoria,
   RelogioDoSistema,
   RepositorioDeFichasEmMemoria,
   RepositorioDeUsuariosEmMemoria,
@@ -43,6 +46,7 @@ import {
 } from './adaptadores/saida/desenvolvimento/simulacoes';
 import { MensageiroConsole } from './adaptadores/saida/mensageiro-console';
 import { SessoesAssinadas } from './adaptadores/saida/sessoes-assinadas';
+import { TranscritorFasterWhisper } from './adaptadores/saida/transcritor-faster-whisper';
 import { TranscritorIndisponivel } from './adaptadores/saida/transcritor-indisponivel';
 import { Diagnostico, type AdaptadorDiagnosticavel } from './desenvolvimento/diagnostico';
 import { Conversas, Simulacoes } from './desenvolvimento/estado';
@@ -70,6 +74,16 @@ export function configDoDebug(env: Record<string, string | undefined>): ConfigDo
   return { habilitado: true, painelUrl, ...(env.DEBUG_TOKEN ? { token: env.DEBUG_TOKEN } : {}) };
 }
 
+const SCRIPT_DE_TRANSCRICAO = fileURLToPath(
+  new URL('../transcricao/transcrever.py', import.meta.url),
+);
+
+export function transcritorDoAmbiente(env: Record<string, string | undefined>): Transcritor {
+  const { TRANSCRICAO_PYTHON: python, AUDIO_PASTA: pastaDeAudios } = env;
+  if (!python || !pastaDeAudios) return new TranscritorIndisponivel();
+  return new TranscritorFasterWhisper({ python, pastaDeAudios, script: SCRIPT_DE_TRANSCRICAO });
+}
+
 export interface Dependencias {
   repositorio: RepositorioDeFichas;
   usuarios: RepositorioDeUsuarios;
@@ -78,6 +92,7 @@ export interface Dependencias {
   sessoes: Sessoes;
   mensageiro: Mensageiro;
   transcritor: Transcritor;
+  transcricoes: RegistroDeTranscricoes;
   relogio: Relogio;
   ids: GeradorDeId;
   tokenDeVerificacaoWhatsApp: string;
@@ -103,7 +118,8 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     cifrador: new CifradorScrypt(),
     sessoes: new SessoesAssinadas(segredoDaSessao(), relogio),
     mensageiro: new MensageiroConsole(),
-    transcritor: new TranscritorIndisponivel(),
+    transcritor: transcritorDoAmbiente(process.env),
+    transcricoes: new RegistroDeTranscricoesEmMemoria(),
     relogio,
     ids: new GeradorDeUuid(),
     tokenDeVerificacaoWhatsApp: process.env.WHATSAPP_VERIFY_TOKEN ?? 'dev',
@@ -135,6 +151,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     d.repositorio,
     d.mensageiro,
     d.transcritor,
+    d.transcricoes,
     d.ids,
     d.relogio,
   );
@@ -189,7 +206,7 @@ function prepararDebug(d: Dependencias) {
       porta: 'transcritor de áudio',
       adaptador: 'desenvolvimento: devolve o texto informado no debug',
       tipo: 'simulado',
-      observacao: 'Serviço real ainda não implementado (#10)',
+      observacao: 'O adaptador real (faster-whisper) não é usado com o debug ligado',
     },
     {
       porta: 'sessões do painel',

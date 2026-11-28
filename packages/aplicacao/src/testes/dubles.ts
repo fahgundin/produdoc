@@ -9,7 +9,11 @@ import type {
 } from '../portas/acesso';
 import type { FiltroDeFichas, RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 import type { Mensageiro } from '../portas/mensageiro';
-import type { Transcritor } from '../portas/transcritor';
+import type { Transcricao, Transcritor } from '../portas/transcritor';
+import type {
+  RegistroDeTranscricoes,
+  TranscricaoRegistrada,
+} from '../portas/registro-de-transcricoes';
 import type { Relogio } from '../portas/relogio';
 import type { GeradorDeId } from '../portas/gerador-de-id';
 
@@ -52,9 +56,28 @@ export class MensageiroEspiao implements Mensageiro {
 }
 
 export class TranscritorFixo implements Transcritor {
-  constructor(private readonly texto = 'texto transcrito') {}
-  async transcrever(): Promise<string> {
-    return this.texto;
+  constructor(
+    private readonly texto = 'texto transcrito',
+    private readonly confianca = 0.9,
+  ) {}
+  async transcrever(): Promise<Transcricao> {
+    return { texto: this.texto, confianca: this.confianca };
+  }
+}
+
+export class TranscritorComFalha implements Transcritor {
+  async transcrever(): Promise<Transcricao> {
+    throw new Error('transcrição indisponível');
+  }
+}
+
+export class RegistroDeTranscricoesEmMemoria implements RegistroDeTranscricoes {
+  private readonly itens: TranscricaoRegistrada[] = [];
+  async salvar(transcricao: TranscricaoRegistrada): Promise<void> {
+    this.itens.push({ ...transcricao });
+  }
+  async listarPorFicha(fichaId: string): Promise<TranscricaoRegistrada[]> {
+    return this.itens.filter((t) => t.fichaId === fichaId).map((t) => ({ ...t }));
   }
 }
 

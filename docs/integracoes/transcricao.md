@@ -1,0 +1,49 @@
+# Transcrição de áudio
+
+Adaptador `TranscritorFasterWhisper` da porta `Transcritor` (ADR 0008).
+
+## Preparar
+
+```bash
+python -m venv .venv && .venv/bin/pip install faster-whisper
+# baixa o modelo uma vez; depois disso a transcrição não usa rede
+.venv/bin/python -c "from faster_whisper import WhisperModel; WhisperModel('medium', download_root='/caminho/para/modelos')"
+```
+
+No `.env`, com caminhos absolutos: `TRANSCRICAO_PYTHON`, `AUDIO_PASTA` e `TRANSCRICAO_MODELOS`
+(ver `.env.exemplo`). Sem `TRANSCRICAO_PYTHON` e `AUDIO_PASTA`, o agricultor é convidado a escrever.
+
+A referência do áudio é o nome do arquivo dentro de `AUDIO_PASTA`. Enquanto o download da Meta (#8) não
+existe, ponha o arquivo na pasta e use o nome dele como `audio.id` no webhook.
+
+## Retenção
+
+O áudio em `AUDIO_PASTA` é apagado depois de `AUDIO_RETENCAO_DIAS` (padrão: 7), na subida da API e a cada
+hora. A idade vem da data de modificação do arquivo. A transcrição fica em memória junto da confiança
+média, e se perde quando a API reinicia.
+
+## Taxa de acerto
+
+```bash
+.venv/bin/python apps/api/transcricao/medir.py pasta-com-pares-ogg-e-txt/
+```
+
+**A bateria com áudios gravados pelo time ainda não foi feita.** O único número até agora é de **um** áudio
+de **voz sintética** (45 palavras), que não representa fala real, sotaque nem ruído:
+
+| Modelo   | Acerto por palavra | Tempo (CPU, com carga) | Erros em termos do domínio      |
+| -------- | ------------------ | ---------------------- | ------------------------------- |
+| `small`  | 86,7%              | cerca de 5 s           | "pronafo", "car", "Mato-Brosso" |
+| `medium` | 88,9%              | cerca de 9 s           | "Mato Brosso"                   |
+
+Parte dos erros contados é de grafia ("68" no lugar de "sessenta e oito").
+
+Para a bateria: áudios **fictícios**, de pessoas diferentes, com os termos CAF, CAR, Pronaf, módulo fiscal
+e hectare. Os áudios não entram no repositório.
+
+## Pendências
+
+- O webhook só responde depois de transcrever. Antes de ligar um provedor real, que reenvia quando a
+  resposta demora, a transcrição precisa sair do ciclo da requisição.
+- Vários áudios ao mesmo tempo abrem vários processos, sem limite.
+- Consentimento antes de processar o áudio (#9).

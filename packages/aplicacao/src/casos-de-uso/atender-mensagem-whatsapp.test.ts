@@ -3,22 +3,30 @@ import {
   GeradorDeIdSequencial,
   MensageiroEspiao,
   RelogioFixo,
+  RegistroDeTranscricoesEmMemoria,
   RepositorioDeFichasEmMemoria,
+  TranscritorComFalha,
   TranscritorFixo,
 } from '../testes/dubles';
+import type { Transcritor } from '../portas/transcritor';
 import { AtenderMensagemWhatsApp } from './atender-mensagem-whatsapp';
 
-const montar = (transcricao = 'oi') => {
+const montar = (
+  transcricao = 'oi',
+  transcritor: Transcritor = new TranscritorFixo(transcricao),
+) => {
   const repositorio = new RepositorioDeFichasEmMemoria();
   const mensageiro = new MensageiroEspiao();
+  const transcricoes = new RegistroDeTranscricoesEmMemoria();
   const caso = new AtenderMensagemWhatsApp(
     repositorio,
     mensageiro,
-    new TranscritorFixo(transcricao),
+    transcritor,
+    transcricoes,
     new GeradorDeIdSequencial(),
     new RelogioFixo(),
   );
-  return { repositorio, mensageiro, caso };
+  return { repositorio, mensageiro, transcricoes, caso };
 };
 
 describe('AtenderMensagemWhatsApp', () => {
@@ -54,6 +62,40 @@ describe('AtenderMensagemWhatsApp', () => {
       referenciaDoAudio: 'midia-1',
     });
     expect(r).toMatchObject({ acao: 'encaminhado-para-humano', texto: 'eu não entendi nada' });
+  });
+
+  const audio = { tipo: 'audio', telefone: '5565999990009', referenciaDoAudio: 'a.ogg' } as const;
+
+  it('guarda a transcrição e a confiança na ficha de quem falou', async () => {
+    const { transcricoes, caso } = montar('tenho vinte hectares');
+    await caso.executar(audio);
+    expect(await transcricoes.listarPorFicha('ficha-1')).toEqual([
+      {
+        fichaId: 'ficha-1',
+        referenciaDoAudio: 'a.ogg',
+        texto: 'tenho vinte hectares',
+        confianca: 0.9,
+        em: new Date('2026-11-28T12:00:00Z'),
+      },
+    ]);
+  });
+
+  it.each([
+    ['o serviço falha', new TranscritorComFalha()],
+    ['não se entende nada', new TranscritorFixo('  ')],
+  ])('quando %s, pede para repetir ou escrever', async (_caso, transcritor) => {
+    const { mensageiro, transcricoes, caso } = montar('', transcritor);
+    await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi' });
+    const r = await caso.executar(audio);
+    expect(r).toEqual({ acao: 'audio-nao-entendido', fichaId: 'ficha-1' });
+    expect(mensageiro.enviadas[1]?.texto).toMatch(/clareza.*menos barulho.*mensagem de texto/);
+    expect(await transcricoes.listarPorFicha('ficha-1')).toEqual([]);
+  });
+
+  it('número novo com falha na transcrição ainda ganha ficha e é avisado', async () => {
+    const { mensageiro, caso } = montar('', new TranscritorComFalha());
+    expect((await caso.executar(audio)).acao).toBe('ficha-criada');
+    expect(mensageiro.enviadas[0]?.texto).toMatch(/^Olá!.*clareza.*mensagem de texto/);
   });
 
   it('ignora remetente com telefone inválido', async () => {

@@ -527,4 +527,36 @@ describe('webhook do WhatsApp', () => {
     });
     expect(lixo.statusCode).toBe(200);
   });
+
+  it('áudio sem transcrição configurada: pede para repetir ou escrever, sem derrubar', async () => {
+    const { app, mensageiro } = await montar();
+    const r = await app.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      payload: {
+        object: 'whatsapp_business_account',
+        entry: [
+          {
+            changes: [
+              {
+                value: {
+                  messages: [
+                    {
+                      from: '5565999990077',
+                      id: 'w2',
+                      timestamp: '1',
+                      type: 'audio',
+                      audio: { id: 'x.ogg' },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(mensageiro.enviadas[0]?.texto).toMatch(/mensagem de texto/);
+  });
 });

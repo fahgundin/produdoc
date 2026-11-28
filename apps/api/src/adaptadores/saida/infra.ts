@@ -22,3 +22,4 @@ export {
   RepositorioDeUsuariosEmMemoria,
   TrilhaDeAuditoriaEmMemoria,
 } from '@produdoc/aplicacao/testes';
+export { RegistroDeTranscricoesEmMemoria } from '@produdoc/aplicacao/testes';

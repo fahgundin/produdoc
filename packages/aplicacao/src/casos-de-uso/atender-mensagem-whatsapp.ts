@@ -1,10 +1,11 @@
 import { ErroDeDominio, FichaFamilia, Telefone } from '@produdoc/dominio';
 import type { GeradorDeId } from '../portas/gerador-de-id';
 import type { Mensageiro } from '../portas/mensageiro';
+import type { RegistroDeTranscricoes } from '../portas/registro-de-transcricoes';
 import type { Relogio } from '../portas/relogio';
 import type { RepositorioDeFichas } from '../portas/repositorio-de-fichas';
-import type { Transcritor } from '../portas/transcritor';
-import { textoDoProximoPasso } from './textos';
+import type { Transcricao, Transcritor } from '../portas/transcritor';
+import { PEDIDO_PARA_REPETIR, textoDoProximoPasso } from './textos';
 
 export type MensagemRecebida =
   | { tipo: 'texto'; telefone: string; nomePerfil?: string; texto: string }
@@ -13,6 +14,7 @@ export type MensagemRecebida =
 export type ResultadoDoAtendimento =
   | { acao: 'ficha-criada'; fichaId: string }
   | { acao: 'proximo-passo-enviado'; fichaId: string }
+  | { acao: 'audio-nao-entendido'; fichaId: string }
   | { acao: 'encaminhado-para-humano'; fichaId: string; texto: string }
   | { acao: 'ignorada'; motivo: string };
 
@@ -21,6 +23,7 @@ const PEDIDOS_DE_AJUDA = /\b(ajuda|socorro|n[aã]o entendi|falar com algu[eé]m|
 /**
  * Atende uma mensagem que chegou pelo WhatsApp.
  * - Número desconhecido: cria ficha rascunho (origem whatsapp) e dá boas-vindas.
+ * - Áudio que não deu para transcrever: pede para repetir ou escrever.
  * - Pedido de ajuda: encaminha para uma pessoa (o bot resolve o simples e passa o resto adiante).
  * - Demais casos: responde com o próximo passo, um por vez.
  */
@@ -29,6 +32,7 @@ export class AtenderMensagemWhatsApp {
     private readonly repositorio: RepositorioDeFichas,
     private readonly mensageiro: Mensageiro,
     private readonly transcritor: Transcritor,
+    private readonly transcricoes: RegistroDeTranscricoes,
     private readonly ids: GeradorDeId,
     private readonly relogio: Relogio,
   ) {}
@@ -42,10 +46,10 @@ export class AtenderMensagemWhatsApp {
       throw erro;
     }
 
-    const texto =
-      mensagem.tipo === 'audio'
-        ? await this.transcritor.transcrever(mensagem.referenciaDoAudio)
-        : mensagem.texto;
+    const transcricao =
+      mensagem.tipo === 'audio' ? await this.tentarTranscrever(mensagem.referenciaDoAudio) : null;
+    const naoEntendido = mensagem.tipo === 'audio' && !transcricao;
+    const texto = mensagem.tipo === 'texto' ? mensagem.texto : (transcricao?.texto ?? '');
 
     const existente = await this.repositorio.buscarPorTelefone(telefone);
     if (!existente) {
@@ -59,14 +63,22 @@ export class AtenderMensagemWhatsApp {
         agora: this.relogio.agora(),
       });
       await this.repositorio.salvar(ficha);
+      await this.guardar(ficha.id, mensagem, transcricao);
       await this.mensageiro.enviarTexto(
         telefone,
         'Olá! Aqui a gente ajuda você a juntar os documentos para o crédito, um passo de cada vez. ' +
           'Um técnico da sua região vai confirmar seus dados. ' +
-          textoDoProximoPasso(ficha),
+          textoDoProximoPasso(ficha) +
+          (naoEntendido ? ` ${PEDIDO_PARA_REPETIR}` : ''),
       );
       return { acao: 'ficha-criada', fichaId: ficha.id };
     }
+
+    if (naoEntendido) {
+      await this.mensageiro.enviarTexto(telefone, PEDIDO_PARA_REPETIR);
+      return { acao: 'audio-nao-entendido', fichaId: existente.id };
+    }
+    await this.guardar(existente.id, mensagem, transcricao);
 
     if (PEDIDOS_DE_AJUDA.test(texto)) {
       await this.mensageiro.enviarTexto(
@@ -78,5 +90,30 @@ export class AtenderMensagemWhatsApp {
 
     await this.mensageiro.enviarTexto(telefone, textoDoProximoPasso(existente));
     return { acao: 'proximo-passo-enviado', fichaId: existente.id };
+  }
+
+  /** Falha do serviço não derruba o atendimento; quem registra o erro é o adaptador. */
+  private async tentarTranscrever(referencia: string): Promise<Transcricao | null> {
+    try {
+      const transcricao = await this.transcritor.transcrever(referencia);
+      return transcricao.texto.trim() ? transcricao : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async guardar(
+    fichaId: string,
+    mensagem: MensagemRecebida,
+    transcricao: Transcricao | null,
+  ): Promise<void> {
+    if (mensagem.tipo !== 'audio' || !transcricao) return;
+    await this.transcricoes.salvar({
+      fichaId,
+      referenciaDoAudio: mensagem.referenciaDoAudio,
+      texto: transcricao.texto,
+      confianca: transcricao.confianca,
+      em: this.relogio.agora(),
+    });
   }
 }
