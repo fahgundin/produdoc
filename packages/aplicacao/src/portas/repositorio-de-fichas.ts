@@ -11,6 +11,7 @@ export interface FiltroDeFichas {
 export interface RepositorioDeFichas {
   salvar(ficha: FichaFamilia): Promise<void>;
   buscarPorId(id: string): Promise<FichaFamilia | undefined>;
+  /** Acha o mesmo celular com ou sem o nono dígito. */
   buscarPorTelefone(telefone: string): Promise<FichaFamilia | undefined>;
   listar(filtro?: FiltroDeFichas): Promise<FichaFamilia[]>;
 }

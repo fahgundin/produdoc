@@ -56,7 +56,12 @@ const montar = async (debug: ConfigDoDebug = LIGADO) => {
     }),
   );
   await carregarLoginsDeDemonstracao(usuarios, cifrador);
-  const { app, debug: estadoDoDebug } = montarApp({
+  const {
+    app,
+    debug: estadoDoDebug,
+    webhookOcioso,
+  } = montarApp({
+    segredoDoWebhookWhatsApp: 'segredo-de-teste',
     repositorio,
     usuarios,
     cifrador,
@@ -72,28 +77,21 @@ const montar = async (debug: ConfigDoDebug = LIGADO) => {
     expect(r.statusCode, r.body).toBe(200);
     return schema.parse(r.json());
   };
-  return { app, pedir, estadoDoDebug };
+  return { app, pedir, estadoDoDebug, webhookOcioso };
 };
 
-const webhookDe = (telefone: string, ...textos: string[]) => ({
-  object: 'whatsapp_business_account',
-  entry: [
-    {
-      changes: [
-        {
-          value: {
-            messages: (textos.length ? textos : ['oi']).map((body, i) => ({
-              from: telefone,
-              id: `w${i}`,
-              timestamp: '1',
-              type: 'text',
-              text: { body },
-            })),
-          },
-        },
-      ],
+const webhookDe = (telefone: string, id = 'w') => ({
+  method: 'POST' as const,
+  url: '/webhooks/whatsapp',
+  headers: { 'x-webhook-secret': 'segredo-de-teste' },
+  payload: {
+    event: 'messages.upsert',
+    instance: 'produdoc',
+    data: {
+      key: { remoteJid: `${telefone}@s.whatsapp.net`, fromMe: false, id },
+      message: { conversation: 'oi' },
     },
-  ],
+  },
 });
 
 describe('configDoDebug', () => {
@@ -266,12 +264,9 @@ describe('só dados fictícios', () => {
   });
 
   it('o mensageiro de desenvolvimento não guarda mensagens de telefones reais (webhook)', async () => {
-    const { app, estadoDoDebug } = await montar();
-    const r = await app.inject({
-      method: 'POST',
-      url: '/webhooks/whatsapp',
-      payload: webhookDe(TELEFONE_NAO_FICTICIO),
-    });
+    const { app, estadoDoDebug, webhookOcioso } = await montar();
+    const r = await app.inject(webhookDe(TELEFONE_NAO_FICTICIO));
+    await webhookOcioso();
     expect(r.statusCode).toBe(200);
     expect(estadoDoDebug?.conversas.telefones()).toEqual([]);
   });
@@ -447,7 +442,7 @@ describe('relógio e correlação', () => {
 
 describe('falhas simuladas', () => {
   it('falha no envio aparece na execução e o serviço continua depois', async () => {
-    const { app, pedir } = await montar();
+    const { app, pedir, webhookOcioso } = await montar();
     await pedir(EstadoDoDebugSchema, {
       method: 'PUT',
       url: '/debug/simulacoes',
@@ -465,33 +460,9 @@ describe('falhas simuladas', () => {
       falhou.execucoes[0]?.etapas.find((e) => e.nome === 'mensageiro.enviarTexto'),
     ).toMatchObject({ ok: false });
 
-    // O webhook real continua respondendo 200 mesmo com a falha (a Meta não reenvia o lote).
-    const webhook = await app.inject({
-      method: 'POST',
-      url: '/webhooks/whatsapp',
-      payload: {
-        object: 'whatsapp_business_account',
-        entry: [
-          {
-            changes: [
-              {
-                value: {
-                  messages: [
-                    {
-                      from: '5565999990001',
-                      id: 'w',
-                      timestamp: '1',
-                      type: 'text',
-                      text: { body: 'oi' },
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-      },
-    });
+    // O webhook real responde 200 mesmo quando o envio falha depois.
+    const webhook = await app.inject(webhookDe('5565999990001'));
+    await webhookOcioso();
     expect(webhook.statusCode).toBe(200);
 
     await pedir(EstadoDoDebugSchema, {

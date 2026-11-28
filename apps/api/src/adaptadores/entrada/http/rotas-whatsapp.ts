@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type {
   AtenderMensagemWhatsApp,
   MensagemRecebida,
@@ -7,42 +8,41 @@ import { WebhookWhatsAppSchema, type WebhookWhatsAppDto } from '@produdoc/contra
 import type { FastifyInstance } from 'fastify';
 import { resumoDoErro } from '../../../privacidade';
 
-/** Converte o payload da Meta em mensagens do nosso caso de uso. Tipos não suportados são descartados. */
-export function extrairMensagens(payload: WebhookWhatsAppDto): MensagemRecebida[] {
-  const mensagens: MensagemRecebida[] = [];
-  for (const entrada of payload.entry) {
-    for (const mudanca of entrada.changes) {
-      const nomes = new Map(
-        (mudanca.value.contacts ?? []).map((c) => [c.wa_id, c.profile?.name] as const),
-      );
-      for (const m of mudanca.value.messages ?? []) {
-        const nome = nomes.get(m.from);
-        const base = { telefone: m.from, ...(nome ? { nomePerfil: nome } : {}) };
-        if (m.type === 'text' && m.text)
-          mensagens.push({ ...base, tipo: 'texto', texto: m.text.body });
-        if (m.type === 'audio' && m.audio) {
-          mensagens.push({ ...base, tipo: 'audio', referenciaDoAudio: m.audio.id });
-        }
-      }
-    }
-  }
-  return mensagens;
+export interface MensagemDoWebhook {
+  /** `key.id` da Evolution: identifica a entrega para não atender duas vezes. */
+  id: string;
+  mensagem: MensagemRecebida;
 }
 
-export type ResultadoDaMensagem =
-  | { ok: true; mensagem: MensagemRecebida; resultado: ResultadoDoAtendimento }
-  | { ok: false; mensagem: MensagemRecebida; erro: Error };
+const SUFIXO_DE_PESSOA = '@s.whatsapp.net';
 
 /**
- * Processamento ÚNICO de um corpo de webhook: valida pelo contrato, extrai as mensagens e atende uma a uma.
- * A falha de uma mensagem não impede as seguintes. Usado pelo webhook real e pelo painel de debug (#32).
+ * Converte o payload da Evolution numa mensagem do nosso caso de uso. Descarta o que não é mensagem de
+ * uma pessoa para nós (outros eventos, `fromMe`, grupos, status, LID sem telefone) e tipos não suportados.
  */
-export async function processarWebhook(
+export function extrairMensagens(payload: WebhookWhatsAppDto): MensagemDoWebhook[] {
+  const { key, message, pushName } = payload.data;
+  if (payload.event !== 'messages.upsert' || !key || !message || key.fromMe) return [];
+  // `remoteJidAlt` só vale quando o remetente veio como LID: em grupo e status ele não nos interessa.
+  const jid = key.remoteJid.endsWith('@lid') ? key.remoteJidAlt : key.remoteJid;
+  if (!jid?.endsWith(SUFIXO_DE_PESSOA)) return [];
+
+  const base = {
+    // O identificador pode trazer o aparelho depois de ":".
+    telefone: jid.slice(0, -SUFIXO_DE_PESSOA.length).split(':')[0]!,
+    ...(pushName ? { nomePerfil: pushName } : {}),
+  };
+  const texto = message.conversation ?? message.extendedTextMessage?.text;
+  if (texto !== undefined) return [{ id: key.id, mensagem: { ...base, tipo: 'texto', texto } }];
+  if (message.audioMessage) {
+    return [{ id: key.id, mensagem: { ...base, tipo: 'audio', referenciaDoAudio: key.id } }];
+  }
+  return [];
+}
+
+function lerWebhook(
   corpo: unknown,
-  atender: AtenderMensagemWhatsApp,
-): Promise<
-  { valido: false; problemas: string[] } | { valido: true; resultados: ResultadoDaMensagem[] }
-> {
+): { valido: false; problemas: string[] } | { valido: true; mensagens: MensagemDoWebhook[] } {
   const payload = WebhookWhatsAppSchema.safeParse(corpo);
   if (!payload.success) {
     return {
@@ -50,60 +50,117 @@ export async function processarWebhook(
       problemas: payload.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`),
     };
   }
+  return { valido: true, mensagens: extrairMensagens(payload.data) };
+}
+
+export type ResultadoDaMensagem =
+  | { ok: true; mensagem: MensagemRecebida; resultado: ResultadoDoAtendimento }
+  | { ok: false; mensagem: MensagemRecebida; erro: Error };
+
+async function atenderUma(
+  mensagem: MensagemRecebida,
+  atender: AtenderMensagemWhatsApp,
+): Promise<ResultadoDaMensagem> {
+  try {
+    return { ok: true, mensagem, resultado: await atender.executar(mensagem) };
+  } catch (erro) {
+    return { ok: false, mensagem, erro: erro instanceof Error ? erro : new Error(String(erro)) };
+  }
+}
+
+/**
+ * Processamento de um corpo de webhook: valida pelo contrato, extrai as mensagens e atende uma a uma.
+ * A falha de uma mensagem não impede as seguintes. Usado pelo painel de debug (#32); o webhook real usa as
+ * mesmas leitura e execução, em segundo plano.
+ */
+export async function processarWebhook(
+  corpo: unknown,
+  atender: AtenderMensagemWhatsApp,
+): Promise<
+  { valido: false; problemas: string[] } | { valido: true; resultados: ResultadoDaMensagem[] }
+> {
+  const lido = lerWebhook(corpo);
+  if (!lido.valido) return lido;
   const resultados: ResultadoDaMensagem[] = [];
-  for (const mensagem of extrairMensagens(payload.data)) {
-    try {
-      resultados.push({ ok: true, mensagem, resultado: await atender.executar(mensagem) });
-    } catch (erro) {
-      resultados.push({
-        ok: false,
-        mensagem,
-        erro: erro instanceof Error ? erro : new Error(String(erro)),
-      });
-    }
+  for (const { mensagem } of lido.mensagens) {
+    resultados.push(await atenderUma(mensagem, atender));
   }
   return { valido: true, resultados };
 }
 
-/** Adaptador de entrada da frente do agricultor (WhatsApp Cloud API). */
+/** Compara em tempo constante; sem segredo configurado, ninguém entra. */
+function segredoConfere(recebido: unknown, esperado: string): boolean {
+  if (!esperado || typeof recebido !== 'string') return false;
+  const resumo = (v: string) => createHash('sha256').update(v).digest();
+  return timingSafeEqual(resumo(recebido), resumo(esperado));
+}
+
+const IDS_LEMBRADOS = 5_000;
+
+/**
+ * Adaptador de entrada da frente do agricultor (webhook da Evolution API).
+ * Responde 200 antes de atender, para a Evolution não reenviar; atende na ordem de chegada e ignora
+ * `key.id` repetido. Fila e ids ficam em memória (ADR 0009).
+ */
 export function rotasDoWhatsApp(
   app: FastifyInstance,
-  deps: { atender: AtenderMensagemWhatsApp; tokenDeVerificacao: string },
+  deps: { atender: AtenderMensagemWhatsApp; segredo: string },
 ) {
-  app.get('/webhooks/whatsapp', async (req, resposta) => {
-    const q = req.query as Record<string, string | undefined>;
-    if (q['hub.mode'] === 'subscribe' && q['hub.verify_token'] === deps.tokenDeVerificacao) {
-      return resposta.type('text/plain').send(q['hub.challenge'] ?? '');
-    }
-    return resposta.status(403).send();
-  });
+  const vistos = new Set<string>();
+  let fila: Promise<void> = Promise.resolve();
 
-  app.post('/webhooks/whatsapp', async (req, resposta) => {
-    // Sempre 200: a Meta reenviaria o lote inteiro em caso de erro e duplicaria o atendimento.
-    const processado = await processarWebhook(req.body, deps.atender);
-    if (!processado.valido) {
-      req.log.warn({ problemas: processado.problemas }, 'webhook do WhatsApp fora do contrato');
-      return resposta.status(200).send();
-    }
-    // Logs sem dado pessoal: nada de fala do produtor (`resultado.texto`) nem `detail` do pg (traz o telefone).
-    let falhas = 0;
-    for (const r of processado.resultados) {
-      if (r.ok) {
-        const { acao } = r.resultado;
-        req.log.info(
-          { acao, ...('fichaId' in r.resultado ? { fichaId: r.resultado.fichaId } : {}) },
-          'mensagem do WhatsApp atendida',
-        );
-      } else {
-        falhas += 1;
-        req.log.error({ erro: resumoDoErro(r.erro) }, 'falha ao atender mensagem do WhatsApp');
+  const inedito = (id: string) => {
+    if (vistos.has(id)) return false;
+    vistos.add(id);
+    // O Set guarda a ordem de inserção: o primeiro é o mais antigo.
+    if (vistos.size > IDS_LEMBRADOS) vistos.delete(vistos.values().next().value!);
+    return true;
+  };
+
+  app.post(
+    '/webhooks/whatsapp',
+    {
+      // Antes de ler o corpo: quem não tem o segredo não chega a ser processado.
+      onRequest: async (req, resposta) => {
+        if (!segredoConfere(req.headers['x-webhook-secret'], deps.segredo)) {
+          return resposta.status(401).send();
+        }
+      },
+    },
+    async (req, resposta) => {
+      const lido = lerWebhook(req.body);
+      if (!lido.valido) {
+        req.log.warn({ problemas: lido.problemas }, 'webhook do WhatsApp fora do contrato');
+        return resposta.status(200).send();
       }
-    }
-    if (falhas > 0)
-      req.log.warn(
-        { falhas, total: processado.resultados.length },
-        'mensagens do WhatsApp perdidas neste lote (sem nova tentativa)',
-      );
-    return resposta.status(200).send();
-  });
+      for (const { id, mensagem } of lido.mensagens) {
+        if (!inedito(id)) continue;
+        fila = fila.then(async () => {
+          // Logs sem dado pessoal: nada da fala do produtor nem `detail` do pg (traz o telefone).
+          const r = await atenderUma(mensagem, deps.atender);
+          if (r.ok) {
+            const { resultado } = r;
+            req.log.info(
+              {
+                acao: resultado.acao,
+                ...('fichaId' in resultado ? { fichaId: resultado.fichaId } : {}),
+              },
+              'mensagem do WhatsApp atendida',
+            );
+          } else {
+            req.log.warn(
+              { erro: resumoDoErro(r.erro) },
+              'mensagem do WhatsApp perdida (sem nova tentativa)',
+            );
+          }
+        });
+      }
+      return resposta.status(200).send();
+    },
+  );
+
+  return {
+    /** Resolve quando tudo o que já foi aceito terminou de ser atendido. */
+    ocioso: () => fila,
+  };
 }
