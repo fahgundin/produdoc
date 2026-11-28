@@ -193,4 +193,48 @@ describe('DadosCadastrais', () => {
     expect(restaurado.foto()).toEqual(dados.foto());
     expect(restaurado.campo('membros')?.valor[0]?.cpf?.valor).toBe('52998224725');
   });
+
+  describe('marca de revisão (confiança baixa)', () => {
+    it('dado registrado com precisaRevisao fica marcado, e o padrão é não marcar', () => {
+      const dados = DadosCadastrais.vazio();
+      dados.registrar('areaHectares', 10, 'audio', t0, { precisaRevisao: true });
+      dados.registrar('comunidade', 'Bananal', 'audio', t0);
+      expect(dados.campo('areaHectares')?.precisaRevisao).toBe(true);
+      expect(dados.campo('comunidade')?.precisaRevisao).toBeFalsy();
+    });
+
+    it('a conferência do intermediário tira a marca; a do agricultor não', () => {
+      const dados = DadosCadastrais.vazio();
+      dados.registrar('areaHectares', 10, 'audio', t0, { precisaRevisao: true });
+      dados.confirmar('areaHectares', 'agricultor', t1);
+      expect(dados.campo('areaHectares')?.precisaRevisao).toBe(true);
+      dados.confirmar('areaHectares', 'intermediario', t2);
+      expect(dados.campo('areaHectares')?.precisaRevisao).toBe(false);
+    });
+
+    it('o intermediário corrigindo o valor também tira a marca, e a versão marcada vai ao histórico', () => {
+      const dados = DadosCadastrais.vazio();
+      dados.registrar('areaHectares', 10, 'audio', t0, { precisaRevisao: true });
+      dados.registrar('areaHectares', 12, 'intermediario', t1);
+      expect(dados.campo('areaHectares')?.precisaRevisao).toBeFalsy();
+      expect(dados.campo('areaHectares')?.historico[0]?.precisaRevisao).toBe(true);
+    });
+
+    it('sobrevive a foto e restaurar; foto antiga, sem a marca, continua válida', () => {
+      const dados = DadosCadastrais.vazio();
+      dados.registrar('areaHectares', 10, 'audio', t0, { precisaRevisao: true });
+      const volta = DadosCadastrais.restaurar(dados.foto());
+      expect(volta.campo('areaHectares')?.precisaRevisao).toBe(true);
+      const antiga = DadosCadastrais.restaurar({
+        areaHectares: {
+          valor: 3,
+          origem: 'audio',
+          confirmacao: 'rascunho',
+          registradoEm: t0,
+          historico: [],
+        },
+      });
+      expect(antiga.campo('areaHectares')?.precisaRevisao).toBeFalsy();
+    });
+  });
 });
