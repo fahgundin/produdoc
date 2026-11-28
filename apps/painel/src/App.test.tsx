@@ -54,6 +54,8 @@ const apiFalsa = (logado = true): ClienteApi => ({
   sair: vi.fn(),
   listarFichas: vi.fn().mockResolvedValue([resumo]),
   buscarFicha: vi.fn().mockResolvedValue(detalhe),
+  criarFicha: vi.fn(),
+  enviarBoasVindas: vi.fn(),
   atualizarDocumento: vi.fn().mockResolvedValue(detalhe),
   responderAoAgricultor: vi.fn().mockResolvedValue(detalhe),
 });

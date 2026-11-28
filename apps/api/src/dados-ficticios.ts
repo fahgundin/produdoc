@@ -52,6 +52,38 @@ export async function carregarLoginsDeDemonstracao(
 }
 
 /**
+ * O QUE É "FICTÍCIO" (definição única; o painel de debug, o mensageiro de desenvolvimento e os cenários
+ * só tocam em fichas e telefones que passam por aqui):
+ * - fichas de demonstração, com id `demo-*` (carregadas abaixo);
+ * - telefones dessas fichas e a faixa 55 65 99999-0900..0999, reservada a produtores simulados.
+ */
+export const TELEFONES_DAS_FICHAS_DE_DEMONSTRACAO = [
+  '5565999990001',
+  '5565999990002',
+  '5566999990003',
+] as const;
+export const PREFIXO_DA_FAIXA_SIMULADA = '556599999';
+export const FAIXA_SIMULADA = { de: 900, ate: 999 } as const;
+
+/** Telefone da faixa reservada aos produtores simulados (`n` entre 900 e 999). */
+export const telefoneSimulado = (n: number) =>
+  `${PREFIXO_DA_FAIXA_SIMULADA}${String(n).padStart(4, '0')}`;
+
+const soDigitos = (t: string) => t.replace(/\D/g, '');
+
+export function ehTelefoneFicticio(telefone: string): boolean {
+  let d = soDigitos(telefone);
+  if (d.length === 11) d = `55${d}`;
+  if ((TELEFONES_DAS_FICHAS_DE_DEMONSTRACAO as readonly string[]).includes(d)) return true;
+  if (!d.startsWith(PREFIXO_DA_FAIXA_SIMULADA) || d.length !== 13) return false;
+  const n = Number(d.slice(PREFIXO_DA_FAIXA_SIMULADA.length));
+  return n >= FAIXA_SIMULADA.de && n <= FAIXA_SIMULADA.ate;
+}
+
+export const ehFichaFicticia = (f: { id: string; telefone: { valor: string } }): boolean =>
+  f.id.startsWith('demo-') || ehTelefoneFicticio(f.telefone.valor);
+
+/**
  * Famílias FICTÍCIAS de MT (Baixada Cuiabana e Araguaia) para demonstração.
  * Proibido usar dados reais de pessoas aqui (AGENTS.md, regra de dados pessoais).
  */

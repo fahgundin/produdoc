@@ -51,6 +51,8 @@ function Descricao({ evento }: { evento: EventoDaFichaDto }) {
           {evento.observacao ? ` (${evento.observacao})` : ''}
         </>
       );
+    case 'boas-vindas-enviada':
+      return <>Convite de boas-vindas ao WhatsApp, com consentimento confirmado</>;
     case 'documento-alterado':
       return (
         <>

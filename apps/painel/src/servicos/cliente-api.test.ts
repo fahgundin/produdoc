@@ -39,6 +39,18 @@ describe('cliente da API', () => {
     );
   });
 
+  it('ENTRADA_INVALIDA leva os `campos` estruturados para o ErroDaApi', async () => {
+    const campos = [{ campo: 'uf', motivo: 'Too big' }];
+    const buscar = vi
+      .fn()
+      .mockResolvedValue(
+        resposta(422, { codigo: 'ENTRADA_INVALIDA', mensagem: 'uf: Too big', campos }),
+      );
+    await expect(criarClienteHttp({ buscar }).buscarFicha('x')).rejects.toEqual(
+      new ErroDaApi('ENTRADA_INVALIDA', 'uf: Too big', campos),
+    );
+  });
+
   it('entrar guarda o token e as próximas requisições o enviam', async () => {
     const guarda = armazenamento();
     const buscar = vi
@@ -68,6 +80,67 @@ describe('cliente da API', () => {
     expect(guarda.m.size).toBe(0);
     expect(await api.usuarioAtual()).toBeNull();
     expect(buscar).toHaveBeenCalledTimes(1);
+  });
+
+  it('criarFicha envia o corpo do contrato e valida a ficha devolvida', async () => {
+    const agora = '2026-11-28T12:00:00.000Z';
+    const criada = {
+      id: 'f1',
+      nomeResponsavel: 'Ana',
+      municipio: 'X',
+      uf: 'MT',
+      origem: 'painel',
+      progresso: 0,
+      proximoPasso: null,
+      etapa: 'em-conferencia',
+      instituicaoId: 'coop',
+      intermediarioId: 'u1',
+      aguardandoResposta: false,
+      atualizadaEm: agora,
+      telefone: '5565999990001',
+      cpfMascarado: null,
+      documentos: [],
+      dadosCadastrais: {},
+      eventos: [],
+      criadaEm: agora,
+    };
+    const buscar = vi.fn().mockResolvedValue(resposta(201, criada));
+    const entrada = { nomeResponsavel: 'Ana', telefone: '65999990001', municipio: 'X', uf: 'MT' };
+    expect(await criarClienteHttp({ buscar }).criarFicha(entrada)).toEqual(criada);
+    expect(buscar).toHaveBeenCalledWith('/api/fichas', {
+      method: 'POST',
+      body: JSON.stringify(entrada),
+      headers: { 'content-type': 'application/json' },
+    });
+  });
+
+  it('criarFicha traduz erro do contrato em ErroDaApi', async () => {
+    const buscar = vi
+      .fn()
+      .mockResolvedValue(
+        resposta(409, { codigo: 'TELEFONE_JA_CADASTRADO', mensagem: 'Já existe ficha' }),
+      );
+    await expect(
+      criarClienteHttp({ buscar }).criarFicha({
+        nomeResponsavel: 'Ana',
+        telefone: '65999990001',
+        municipio: 'X',
+        uf: 'MT',
+      }),
+    ).rejects.toEqual(new ErroDaApi('TELEFONE_JA_CADASTRADO', 'Já existe ficha'));
+  });
+
+  it('enviarBoasVindas envia o consentimento e devolve a data do envio', async () => {
+    const buscar = vi
+      .fn()
+      .mockResolvedValue(resposta(200, { enviadaEm: '2026-11-28T12:00:00.000Z' }));
+    const r = await criarClienteHttp({ buscar }).enviarBoasVindas('f 1', true);
+    expect(r.enviadaEm).toBe('2026-11-28T12:00:00.000Z');
+    expect(buscar).toHaveBeenCalledWith('/api/fichas/f%201/boas-vindas', {
+      method: 'POST',
+      body: JSON.stringify({ consentimentoConfirmado: true }),
+      headers: { 'content-type': 'application/json' },
+    });
   });
 
   it('sair apaga o token', async () => {

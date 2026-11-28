@@ -66,6 +66,7 @@ const fichaCompleta = () => {
   );
   f.registrarMensagemAutomatica('Vou chamar uma pessoa', t1);
   f.responderAoAgricultor('Bom dia!', 'tec-1', t1);
+  f.registrarBoasVindas('tec-1', t1);
   return f;
 };
 

@@ -1,3 +1,5 @@
+import { semDadosDeConexao } from '../privacidade';
+
 /**
  * Diagnóstico dos adaptadores ligados na raiz de composição.
  * `real` / `simulado` / `nao-configurado` dizem O QUE está ligado; só `verificar()` diz se FUNCIONA.
@@ -23,7 +25,7 @@ export class Diagnostico {
 
   constructor(
     private readonly adaptadores: AdaptadorDiagnosticavel[],
-    private readonly agora = () => new Date(),
+    private readonly agora: () => Date,
   ) {}
 
   estado() {
@@ -45,11 +47,18 @@ export class Diagnostico {
       try {
         this.ultimas.set(a.porta, { em: this.agora(), ok: true, detalhe: await a.verificar() });
       } catch (e) {
-        const detalhe = e instanceof Error ? e.message : String(e);
-        // Mensagens de driver podem trazer host/usuário da conexão: mostra só o começo.
-        this.ultimas.set(a.porta, { em: this.agora(), ok: false, detalhe: detalhe.slice(0, 120) });
+        this.ultimas.set(a.porta, { em: this.agora(), ok: false, detalhe: detalheSeguro(e) });
       }
     }
     return this.estado();
   }
+}
+
+/** Detalhe de uma falha sem usuário, senha, host, IP nem URL de conexão, cortado em 120 caracteres. */
+function detalheSeguro(e: unknown): string {
+  const mensagem = semDadosDeConexao(e instanceof Error ? e.message : String(e));
+  const codigo = (e as { code?: unknown } | null)?.code;
+  const texto =
+    typeof codigo === 'string' && !mensagem.includes(codigo) ? `${codigo}: ${mensagem}` : mensagem;
+  return texto.slice(0, 120);
 }

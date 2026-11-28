@@ -27,12 +27,13 @@ válida: **401 `SESSAO_INVALIDA`**. Públicas: `POST /sessoes`, `/webhooks/whats
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v1.2.0)
+### Rotas (v1.3.0)
 
 | Método | Rota                             | Quem usa       | Descrição                                                                                                                                                      |
 | ------ | -------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/fichas?uf=&municipio=`         | painel         | fila priorizada                                                                                                                                                |
 | POST   | `/fichas`                        | painel         | cria ficha sem WhatsApp (201, 409 telefone repetido, 422 inválido)                                                                                             |
+| POST   | `/fichas/{id}/boas-vindas`       | painel         | convida a família ao WhatsApp (ver abaixo)                                                                                                                     |
 | GET    | `/fichas/{id}`                   | painel         | ficha completa (404)                                                                                                                                           |
 | PUT    | `/fichas/{id}/documentos/{tipo}` | painel         | muda situação; avisa o agricultor se o próximo passo mudar                                                                                                     |
 | POST   | `/fichas/{id}/mensagens`         | painel         | responde ao agricultor pelo mesmo número do WhatsApp (201, 404, 422)                                                                                           |
@@ -49,7 +50,20 @@ Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis
 `IDADE_INVALIDA`, `DATA_INVALIDA`, `MAIS_DE_UM_RESPONSAVEL` e, do acompanhamento,
 `TRANSICAO_INVALIDA`, `MOTIVO_OBRIGATORIO`, `PENDENCIAS_ABERTAS`, `INSTITUICAO_OBRIGATORIA`,
 `AUTOR_OBRIGATORIO`, da conversa, `MENSAGEM_VAZIA` e `MENSAGEM_LONGA_DEMAIS` e, de acesso, `CREDENCIAIS_INVALIDAS` (401), `SESSAO_INVALIDA` (401),
-`ACESSO_NEGADO` (403), `INTERMEDIARIO_INVALIDO` (422) e, das checagens, `CPF_NAO_INFORMADO` (422), `CONSENTIMENTO_AUSENTE` (403, só na checagem automática, sem rota ainda) e `BASE_DE_EMBARGOS_INDISPONIVEL` (503).
+`ACESSO_NEGADO` (403), `INTERMEDIARIO_INVALIDO` (422), `CONSENTIMENTO_NAO_CONFIRMADO` (422), `BOAS_VINDAS_NAO_PERMITIDA` (422), `BOAS_VINDAS_JA_ENVIADAS` (409) e, das checagens, `CPF_NAO_INFORMADO` (422), `CONSENTIMENTO_AUSENTE` (403, só na checagem automática, sem rota ainda) e `BASE_DE_EMBARGOS_INDISPONIVEL` (503).
+
+`ENTRADA_INVALIDA` traz, além de `mensagem`, a lista estruturada `campos` (`{ campo, motivo }`), para o painel
+mostrar cada erro no campo certo.
+
+### Boas-vindas ao WhatsApp (`POST /fichas/{id}/boas-vindas`)
+
+- Corpo `{ consentimentoConfirmado: true }`: quem atende confirma que a família autorizou receber mensagens
+  no número cadastrado. Com `false`: **422 `CONSENTIMENTO_NAO_CONFIRMADO`**, nada é enviado.
+- Só vale para ficha criada pelo painel (`origem: painel`) **da instituição de quem pede**. Lead da fila geral,
+  ficha do WhatsApp ou ficha sem instituição: **422 `BOAS_VINDAS_NAO_PERMITIDA`**. Ficha de outra instituição: 404.
+- **Uma vez por ficha:** o envio vira o evento `boas-vindas-enviada` (autor, telefone e quem confirmou o
+  consentimento); um segundo pedido responde **409 `BOAS_VINDAS_JA_ENVIADAS`** sem reenviar. Se o envio falhar,
+  nada é registrado e o pedido pode ser repetido.
 
 ### Acompanhamento do cadastro
 
@@ -57,9 +71,9 @@ Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis
 `eventos`, a linha do tempo, do mais antigo ao mais novo. O `autor` de cada evento é o usuário da sessão
 (até a v0.3.0 ele vinha no corpo), `sistema` (bot e automações) ou `agricultor` (mensagem recebida).
 
-### Linha do tempo (v1.2.0, #21)
+### Linha do tempo (v1.3.0, #21)
 
-Tipos de evento: `ficha-criada`, `etapa-alterada`, `ficha-atribuida` e, desde a v1.2.0,
+Tipos de evento: `ficha-criada`, `etapa-alterada`, `ficha-atribuida`, `boas-vindas-enviada` (v1.2.0) e, desde a v1.3.0,
 `mensagem-recebida` (`formato`: `texto` ou `transcricao`, esta é rascunho), `mensagem-enviada`
 (`automatica`: `true` para o bot e avisos), `documento-alterado` (`documento`, `de`, `para`) e
 `dado-alterado` (`campo`, `acao`: `registrado` ou `confirmado`; **nunca traz o valor**, porque pode ser CPF).

@@ -5,6 +5,7 @@ import type {
 } from '@produdoc/aplicacao';
 import { WebhookWhatsAppSchema, type WebhookWhatsAppDto } from '@produdoc/contratos';
 import type { FastifyInstance } from 'fastify';
+import { resumoDoErro, semDadosPessoais } from '../../../privacidade';
 
 /** Converte o payload da Meta em mensagens do nosso caso de uso. Tipos não suportados são descartados. */
 export function extrairMensagens(payload: WebhookWhatsAppDto): MensagemRecebida[] {
@@ -90,23 +91,30 @@ export function rotasDoWhatsApp(
       req.log.warn({ problemas: processado.problemas }, 'webhook do WhatsApp fora do contrato');
       return resposta.status(200).send();
     }
+    // Logs sem dado pessoal: nada de fala do produtor (`resultado.texto`) nem `detail` do pg (traz o telefone).
+    let falhas = 0;
     for (const r of processado.resultados) {
-      if (!r.ok) {
-        req.log.error({ err: r.erro }, 'falha ao atender mensagem do WhatsApp');
-        continue;
-      }
-      // Nunca o conteúdo da mensagem no log (pode ter CPF e dado de família).
-      const resumo = resumoParaLog(r.resultado);
-      if (r.resultado.acao === 'recebida-sem-resposta') {
-        // Mensagem salva, resposta do bot não saiu: segue 200 para a Meta não reenviar.
-        req.log.warn(
-          { ...resumo, motivo: r.resultado.motivo },
-          'resposta do bot ao WhatsApp falhou',
-        );
+      if (r.ok) {
+        const resumo = resumoParaLog(r.resultado);
+        if (r.resultado.acao === 'recebida-sem-resposta') {
+          // Mensagem salva, resposta do bot não saiu: não conta como mensagem perdida.
+          req.log.warn(
+            { ...resumo, motivo: semDadosPessoais(r.resultado.motivo) },
+            'resposta do bot ao WhatsApp falhou',
+          );
+        } else {
+          req.log.info(resumo, 'mensagem do WhatsApp atendida');
+        }
       } else {
-        req.log.info(resumo, 'mensagem do WhatsApp atendida');
+        falhas += 1;
+        req.log.error({ erro: resumoDoErro(r.erro) }, 'falha ao atender mensagem do WhatsApp');
       }
     }
+    if (falhas > 0)
+      req.log.warn(
+        { falhas, total: processado.resultados.length },
+        'mensagens do WhatsApp perdidas neste lote (sem nova tentativa)',
+      );
     return resposta.status(200).send();
   });
 }

@@ -87,3 +87,16 @@ form.resposta label {
   display: grid;
   gap: 0.25rem;
 }
+form.entrada fieldset {
+  display: grid;
+  gap: 0.5rem;
+}
+form.entrada label.opcao {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+form.entrada .campo {
+  display: grid;
+  gap: 0.25rem;
+}

@@ -59,7 +59,7 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
 - [x] Fila de fichas (irregular primeiro, depois menor progresso), filtro por UF/município
 - [x] Ficha completa com documentos por camada; mudar situação (irregular pede observação)
 - [x] Criar ficha sem WhatsApp (API)
-- [ ] Formulário de criação de ficha no painel
+- [x] Formulário de criação de ficha no painel, com convite opcional ao WhatsApp (só com consentimento confirmado)
 - [x] Linha do tempo da ficha (mensagens, etapa, documento e campo) e resposta ao agricultor pelo painel
 - [x] Autenticação do intermediário e visibilidade por instituição (logins de demonstração no README)
 - [x] Persistência real (PostgreSQL), com memória como alternativa de desenvolvimento

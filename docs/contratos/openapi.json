@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -179,6 +179,25 @@
           },
           "mensagem": {
             "type": "string"
+          },
+          "campos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "campo": {
+                  "type": "string"
+                },
+                "motivo": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "campo",
+                "motivo"
+              ]
+            },
+            "description": "Só em ENTRADA_INVALIDA: cada campo do corpo recusado, com o caminho (ex.: `uf`) e o motivo."
           }
         },
         "required": [
@@ -852,6 +871,37 @@
               "tipo": {
                 "type": "string",
                 "enum": [
+                  "boas-vindas-enviada"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "telefone": {
+                "type": "string"
+              },
+              "consentimentoConfirmadoPor": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "telefone",
+              "consentimentoConfirmadoPor"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
                   "mensagem-recebida"
                 ]
               },
@@ -1034,6 +1084,30 @@
           "telefone",
           "municipio",
           "uf"
+        ]
+      },
+      "BoasVindasEnviadas": {
+        "type": "object",
+        "properties": {
+          "enviadaEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "enviadaEm"
+        ]
+      },
+      "EnviarBoasVindasEntrada": {
+        "type": "object",
+        "properties": {
+          "consentimentoConfirmado": {
+            "type": "boolean",
+            "description": "O intermediário confirma que a família autorizou receber mensagens neste WhatsApp. Sem `true`, nada é enviado (422 CONSENTIMENTO_NAO_CONFIRMADO)."
+          }
+        },
+        "required": [
+          "consentimentoConfirmado"
         ]
       },
       "AtualizarDocumentoEntrada": {
@@ -1868,6 +1942,90 @@
           },
           "422": {
             "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/boas-vindas": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Convida a família para o WhatsApp: só com consentimento, só ficha criada pelo painel na instituição de quem pede, e uma vez por ficha",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnviarBoasVindasEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Mensagem enviada ao telefone cadastrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoasVindasEnviadas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BOAS_VINDAS_JA_ENVIADAS: já enviadas para esta ficha (nada é reenviado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "CONSENTIMENTO_NAO_CONFIRMADO, BOAS_VINDAS_NAO_PERMITIDA (só ficha do painel da própria instituição) ou corpo inválido",
             "content": {
               "application/json": {
                 "schema": {

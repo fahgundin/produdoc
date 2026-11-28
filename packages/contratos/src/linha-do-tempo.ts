@@ -27,6 +27,12 @@ export const EventoDaFichaSchema = z
       observacao: z.string().optional(),
     }),
     z.object({
+      tipo: z.literal('boas-vindas-enviada'),
+      ...base,
+      telefone: z.string(),
+      consentimentoConfirmadoPor: z.string(),
+    }),
+    z.object({
       tipo: z.literal('mensagem-recebida'),
       ...base,
       formato: z.enum(['texto', 'transcricao']).openapi({

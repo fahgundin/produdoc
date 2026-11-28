@@ -109,4 +109,12 @@ export type EventoDaFicha =
       autor: Autor;
       campo: NomeDoCampo;
       acao: 'registrado' | 'confirmado';
+    }
+  | {
+      /** Convite ao WhatsApp enviado pelo painel, com o consentimento declarado por quem atende (#20). */
+      tipo: 'boas-vindas-enviada';
+      em: Date;
+      autor: Autor;
+      telefone: string;
+      consentimentoConfirmadoPor: Autor;
     };

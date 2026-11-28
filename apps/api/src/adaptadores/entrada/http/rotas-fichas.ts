@@ -5,6 +5,7 @@ import type {
   ConfirmarDadoCadastral,
   ConsultarFicha,
   CriarFicha,
+  EnviarBoasVindas,
   ListarAcessosDaFicha,
   ListarFichas,
   MudarEtapa,
@@ -15,6 +16,7 @@ import {
   AtribuirFichaEntradaSchema,
   AtualizarDocumentoEntradaSchema,
   CriarFichaEntradaSchema,
+  EnviarBoasVindasEntradaSchema,
   EnviarMensagemEntradaSchema,
   FiltroDeFichasSchema,
   MudarEtapaEntradaSchema,
@@ -23,6 +25,7 @@ import {
   TipoDeDocumentoSchema,
   type AcessosDaFichaDto,
   type ChecagemDeEmbargoDto,
+  type BoasVindasEnviadasDto,
   type ListaDeFichasDto,
 } from '@produdoc/contratos';
 import type { FastifyInstance } from 'fastify';
@@ -32,6 +35,7 @@ import { atorDe } from './sessao';
 
 export interface CasosDeUsoDoPainel {
   criarFicha: CriarFicha;
+  enviarBoasVindas: EnviarBoasVindas;
   consultarFicha: ConsultarFicha;
   listarFichas: ListarFichas;
   atualizarDocumento: AtualizarDocumento;
@@ -73,6 +77,17 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
       ...(cpf ? { cpf } : {}),
     });
     return resposta.status(201).send(paraDetalhe(ficha));
+  });
+
+  app.post('/fichas/:id/boas-vindas', async (req) => {
+    const { id } = ParamsDaFicha.parse(req.params);
+    const { consentimentoConfirmado } = EnviarBoasVindasEntradaSchema.parse(req.body);
+    const { enviadaEm } = await casos.enviarBoasVindas.executar({
+      ator: atorDe(req),
+      fichaId: id,
+      consentimentoConfirmado,
+    });
+    return { enviadaEm: enviadaEm.toISOString() } satisfies BoasVindasEnviadasDto;
   });
 
   app.get('/fichas/:id', async (req) => {
