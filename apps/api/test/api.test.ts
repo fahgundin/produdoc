@@ -687,6 +687,11 @@ describe('POST /fichas/:id/checagens/embargo', () => {
     expect(r.statusCode).toBe(403);
     expect(ErroSchema.parse(r.json()).codigo).toBe('CHECAGEM_SO_FICHA_FICTICIA');
     expect(consulta.consultas).toEqual([]);
+    // Recusada pela política: a trilha não ganha um "alterou" falso.
+    const trilha = AcessosDaFichaSchema.parse(
+      (await pedir({ url: `/fichas/${id}/acessos` }, 'gestora')).json(),
+    );
+    expect(trilha.itens.filter((a) => a.acao === 'alterou')).toEqual([]);
   });
 
   it('desligada (padrão sem EMBARGOS_CHECAGEM) → 403 CHECAGEM_DE_EMBARGO_DESLIGADA', async () => {
@@ -697,7 +702,40 @@ describe('POST /fichas/:id/checagens/embargo', () => {
     const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
     expect(r.statusCode).toBe(403);
     expect(ErroSchema.parse(r.json()).codigo).toBe('CHECAGEM_DE_EMBARGO_DESLIGADA');
+    const trilha = AcessosDaFichaSchema.parse(
+      (await pedir({ url: '/fichas/demo-1/acessos' }, 'gestora')).json(),
+    );
+    expect(trilha.itens.filter((a) => a.acao === 'alterou')).toEqual([]);
   });
+
+  it.each(['lixo', '', '2099-01-01'])(
+    'base com data %j → 503 BASE_DE_EMBARGOS_INDISPONIVEL, nunca conferido',
+    async (data) => {
+      const pasta = await mkdtemp(join(tmpdir(), 'produdoc-api-embargos-'));
+      try {
+        const caminho = join(pasta, 'base.json');
+        await writeFile(
+          caminho,
+          JSON.stringify({ versao: 1, dataDaBase: data, geradaEm: '', termos: [] }),
+        );
+        const { pedir } = await montar({
+          consultaDeEmbargos: new ConsultaDeEmbargosEmArquivo(caminho, {
+            idadeMaximaDias: 30,
+            agora: () => new Date('2026-11-28T12:00:00Z'),
+          }),
+        });
+        const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
+        expect(r.statusCode).toBe(503);
+        expect(ErroSchema.parse(r.json()).codigo).toBe('BASE_DE_EMBARGOS_INDISPONIVEL');
+        const ficha = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+        expect(ficha.documentos.find((d) => d.tipo === 'consulta-embargo')?.situacao).not.toBe(
+          'conferido',
+        );
+      } finally {
+        await rm(pasta, { recursive: true, force: true });
+      }
+    },
+  );
 
   it('ficha de outra instituição → 404', async () => {
     const { pedir } = await montar({ consultaDeEmbargos: comEmbargo });
