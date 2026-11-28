@@ -2539,6 +2539,16 @@
               }
             }
           },
+          "403": {
+            "description": "CHECAGEM_DE_EMBARGO_DESLIGADA (desligada por padrão até o consentimento, #9) ou CHECAGEM_SO_FICHA_FICTICIA (ligada só para demonstração)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Não encontrada",
             "content": {
@@ -2560,7 +2570,7 @@
             }
           },
           "503": {
-            "description": "BASE_DE_EMBARGOS_INDISPONIVEL: a base do Ibama ainda não foi carregada",
+            "description": "BASE_DE_EMBARGOS_INDISPONIVEL (não carregada ou corrompida) ou BASE_DE_EMBARGOS_DESATUALIZADA (mais velha que EMBARGOS_IDADE_MAXIMA_DIAS)",
             "content": {
               "application/json": {
                 "schema": {

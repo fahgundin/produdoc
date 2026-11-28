@@ -4,6 +4,7 @@ import { ErroDeAplicacao } from '../erros';
 import type {
   ConsentimentoDeConsulta,
   ConsultaDeEmbargos,
+  PoliticaDeChecagemDeEmbargo,
   TermoDeEmbargo,
 } from '../portas/consulta-de-embargos';
 import type { Relogio } from '../portas/relogio';
@@ -25,6 +26,19 @@ export interface ResultadoDaChecagemDeEmbargo {
 
 const descreverTermo = (t: TermoDeEmbargo) => (t.data ? `${t.numero} (${t.data})` : t.numero);
 
+/** Termos citados na observação do documento; o resto vira "e mais N" (a resposta da checagem traz todos). */
+export const MAXIMO_DE_TERMOS_NA_OBSERVACAO = 5;
+
+/** Os mais recentes primeiro (sem data por último), sem repetir número. */
+function termosParaObservacao(termos: TermoDeEmbargo[]): string {
+  const unicos = [...new Map(termos.map((t) => [t.numero, t])).values()].sort((a, b) =>
+    (b.data ?? '').localeCompare(a.data ?? ''),
+  );
+  const citados = unicos.slice(0, MAXIMO_DE_TERMOS_NA_OBSERVACAO).map(descreverTermo).join(', ');
+  const restantes = unicos.length - MAXIMO_DE_TERMOS_NA_OBSERVACAO;
+  return restantes > 0 ? `${citados} e mais ${restantes}` : citados;
+}
+
 /**
  * Checa o embargo do Ibama de uma ficha pelo CPF e grava o resultado no documento `consulta-embargo`.
  *
@@ -33,6 +47,7 @@ const descreverTermo = (t: TermoDeEmbargo) => (t.data ? `${t.numero} (${t.data})
  *   pode ver (visibilidade e trilha de acesso de `AcessoAFichas`).
  * - `executarAutomatica`: sem operador (agendamento). Só roda com consentimento registrado (#9).
  *
+ * Só roda se a política deixar (desligada até a #9; ligada só para demonstração, com ficha fictícia).
  * Só consulta ficha com CPF informado. Base indisponível nunca vira "sem embargo".
  */
 export class ChecarEmbargoDaFicha {
@@ -42,14 +57,17 @@ export class ChecarEmbargoDaFicha {
     private readonly consulta: ConsultaDeEmbargos,
     private readonly consentimento: ConsentimentoDeConsulta,
     private readonly relogio: Relogio,
+    private readonly politica: PoliticaDeChecagemDeEmbargo,
   ) {}
 
   async executar(entrada: EntradaChecarEmbargo): Promise<ResultadoDaChecagemDeEmbargo> {
+    this.politica.exigirLigada();
     const ficha = await this.acesso.abrir(entrada.ator, entrada.fichaId, 'alterou');
     return this.checar(ficha);
   }
 
   async executarAutomatica(fichaId: string): Promise<ResultadoDaChecagemDeEmbargo> {
+    this.politica.exigirLigada();
     const ficha = await this.repositorio.buscarPorId(fichaId);
     if (!ficha) throw new ErroDeAplicacao('FICHA_NAO_ENCONTRADA', 'Ficha não encontrada');
     if (!(await this.consentimento.registrado(fichaId))) {
@@ -62,6 +80,7 @@ export class ChecarEmbargoDaFicha {
   }
 
   private async checar(ficha: FichaFamilia): Promise<ResultadoDaChecagemDeEmbargo> {
+    this.politica.exigirPermitida(ficha);
     if (!ficha.cpf) {
       throw new ErroDeAplicacao(
         'CPF_NAO_INFORMADO',
@@ -72,7 +91,7 @@ export class ChecarEmbargoDaFicha {
     const situacao = termos.length > 0 ? 'irregular' : 'conferido';
     const observacao =
       termos.length > 0
-        ? `Embargo ativo no Ibama: ${termos.map(descreverTermo).join(', ')}. Base do Ibama de ${dataDaBase}.`
+        ? `Embargo ativo no Ibama: ${termosParaObservacao(termos)}. Base do Ibama de ${dataDaBase}.`
         : `Sem embargo ativo na base do Ibama de ${dataDaBase}.`;
     ficha.atualizarDocumento('consulta-embargo', situacao, this.relogio.agora(), observacao);
     await this.acesso.salvar(ficha);

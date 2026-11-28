@@ -23,6 +23,7 @@ import {
   type ConsentimentoDeConsulta,
   type ConsultaDeEmbargos,
   type ExtratorDeDados,
+  type PoliticaDeChecagemDeEmbargo,
   type GeradorDeId,
   type Mensageiro,
   type Relogio,
@@ -51,6 +52,7 @@ import {
   TranscritorDeDesenvolvimento,
 } from './adaptadores/saida/desenvolvimento/simulacoes';
 import { ConsultaDeEmbargosEmArquivo } from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
+import { PoliticaDeEmbargoDeDemonstracao } from './adaptadores/saida/politica-de-embargo';
 import { SemConsentimentoRegistrado } from './adaptadores/saida/sem-consentimento-registrado';
 import { MensageiroConsole } from './adaptadores/saida/mensageiro-console';
 import { MensageiroEvolution } from './adaptadores/saida/mensageiro-evolution';
@@ -140,6 +142,7 @@ export interface Dependencias {
   mensageiro: Mensageiro;
   consultaDeEmbargos: ConsultaDeEmbargos;
   consentimento: ConsentimentoDeConsulta;
+  politicaDeEmbargo: PoliticaDeChecagemDeEmbargo;
   transcritor: Transcritor;
   extrator: ExtratorDeDados;
   relogio: Relogio;
@@ -150,6 +153,39 @@ export interface Dependencias {
   debug: ConfigDoDebug;
   /** Como a persistência aparece no diagnóstico do debug (o servidor informa quando usa PostgreSQL). */
   diagnosticoDaPersistencia: AdaptadorDiagnosticavel;
+}
+
+export interface ConfigDosEmbargos {
+  /** `EMBARGOS_CHECAGEM=sim`: só demonstração, só ficha fictícia (#45). Desligada por padrão. */
+  checagemLigada: boolean;
+  /** `EMBARGOS_IDADE_MAXIMA_DIAS`: base mais velha que isso responde 503 (padrão 30). */
+  idadeMaximaDias: number;
+  /** `EMBARGOS_RECARGA_MINUTOS`: de quanto em quanto tempo a API confere o arquivo (padrão 60). */
+  recargaMinutos: number;
+  /** Valores inválidos recusados (o padrão foi usado no lugar). */
+  avisos: string[];
+}
+
+export const IDADE_MAXIMA_PADRAO_DIAS = 30;
+export const RECARGA_PADRAO_MINUTOS = 60;
+
+/** Lê as variáveis dos embargos. Inteiro menor que 1, vazio ou não numérico é recusado e vira o padrão. */
+export function configDosEmbargos(env: Record<string, string | undefined>): ConfigDosEmbargos {
+  const avisos: string[] = [];
+  const inteiro = (nome: string, padrao: number) => {
+    const bruto = env[nome];
+    if (bruto === undefined || bruto === '') return padrao;
+    const n = Number(bruto);
+    if (Number.isInteger(n) && n >= 1) return n;
+    avisos.push(`${nome}="${bruto}" é inválido (inteiro maior ou igual a 1): usando ${padrao}.`);
+    return padrao;
+  };
+  return {
+    checagemLigada: env.EMBARGOS_CHECAGEM === 'sim',
+    idadeMaximaDias: inteiro('EMBARGOS_IDADE_MAXIMA_DIAS', IDADE_MAXIMA_PADRAO_DIAS),
+    recargaMinutos: inteiro('EMBARGOS_RECARGA_MINUTOS', RECARGA_PADRAO_MINUTOS),
+    avisos,
+  };
 }
 
 /** Base de embargos indexada por `embargos:atualizar`; o caminho padrão não depende do diretório atual. */
@@ -206,8 +242,14 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     cifrador: new CifradorScrypt(),
     sessoes: new SessoesAssinadas(segredoDaSessao(), relogio),
     mensageiro: sobrescritas.mensageiro ?? mensageiroDoAmbiente(process.env, relogio),
-    consultaDeEmbargos: new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos()),
+    consultaDeEmbargos: new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos(), {
+      idadeMaximaDias: configDosEmbargos(process.env).idadeMaximaDias,
+      agora: () => relogio.agora(),
+    }),
     consentimento: new SemConsentimentoRegistrado(),
+    politicaDeEmbargo: new PoliticaDeEmbargoDeDemonstracao(
+      configDosEmbargos(process.env).checagemLigada,
+    ),
     transcritor: new TranscritorIndisponivel(),
     relogio,
     ids: new GeradorDeUuid(),
@@ -270,6 +312,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
         d.consultaDeEmbargos,
         d.consentimento,
         d.relogio,
+        d.politicaDeEmbargo,
       ),
     });
   });
@@ -331,7 +374,7 @@ function prepararDebug(d: Dependencias) {
         adaptador: 'base aberta em arquivo, indexada em memória',
         tipo: 'real',
         observacao:
-          'Precisa de "pnpm --filter @produdoc/api embargos:atualizar" (docs/integracoes/embargos-ibama.md)',
+          'Precisa de "pnpm --filter @produdoc/api embargos:atualizar" e de base recente (EMBARGOS_IDADE_MAXIMA_DIAS); docs/integracoes/embargos-ibama.md',
         verificar: async () => {
           const { dataDaBase } = await d.consultaDeEmbargos.consultarPorCpf('00000000000');
           return `base de ${dataDaBase} carregada`;
@@ -342,7 +385,7 @@ function prepararDebug(d: Dependencias) {
         adaptador: 'nenhum consentimento registrado',
         tipo: 'nao-configurado',
         observacao:
-          'Registro de consentimento (#9) ainda não implementado: só a checagem acionada pelo intermediário roda',
+          'Registro de consentimento (#9) ainda não implementado: a checagem de embargo fica desligada (EMBARGOS_CHECAGEM) e, ligada, só aceita ficha fictícia',
       },
       {
         porta: 'sessões do painel',
@@ -386,7 +429,6 @@ function prepararDebug(d: Dependencias) {
       ),
       transcritor: rastreador.rastrear('transcritor', transcritor),
       extrator: rastreador.rastrear('extrator', d.extrator),
-      consultaDeEmbargos: rastreador.rastrear('embargos', d.consultaDeEmbargos),
     },
   };
 }

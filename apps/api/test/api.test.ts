@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   CifradorDeSenhaFalso,
   ConsultaDeEmbargosFixa,
@@ -42,7 +45,9 @@ import {
   TIPOS_DE_POSSE,
 } from '@produdoc/dominio';
 import { describe, expect, it } from 'vitest';
-import { montarApp, type Dependencias } from '../src/composicao';
+import { PoliticaDeEmbargoDeDemonstracao } from '../src/adaptadores/saida/politica-de-embargo';
+import { ConsultaDeEmbargosEmArquivo } from '../src/adaptadores/saida/embargos-ibama/consulta-em-arquivo';
+import { configDosEmbargos, montarApp, type Dependencias } from '../src/composicao';
 import {
   carregarDadosFicticios,
   carregarLoginsDeDemonstracao,
@@ -80,6 +85,9 @@ const montar = async (sobrescritas: Partial<Dependencias> = {}) => {
     ids: new GeradorDeIdSequencial(),
     relogio: new RelogioFixo(),
     log: false,
+    // Nunca o caminho padrão (apps/api/dados/embargos-ibama.json pode existir na máquina) e checagem ligada.
+    consultaDeEmbargos: new ConsultaDeEmbargosFixa({}, '2026-11-27', false),
+    politicaDeEmbargo: new PoliticaDeEmbargoDeDemonstracao(true),
     ...sobrescritas,
   });
 
@@ -660,22 +668,42 @@ describe('POST /fichas/:id/checagens/embargo', () => {
     expect(ChecagemDeEmbargoSchema.parse(r.json()).situacao).toBe('conferido');
   });
 
-  it('ficha sem CPF → 422 CPF_NAO_INFORMADO', async () => {
+  it('ficha fictícia sem CPF → 422 CPF_NAO_INFORMADO', async () => {
     const { pedir } = await montar({ consultaDeEmbargos: comEmbargo });
+    const r = await pedir({ method: 'POST', url: '/fichas/demo-2/checagens/embargo' }, 'empaer');
+    expect(r.statusCode).toBe(422);
+    expect(ErroSchema.parse(r.json()).codigo).toBe('CPF_NAO_INFORMADO');
+  });
+
+  it('ficha real (não fictícia) → 403 CHECAGEM_SO_FICHA_FICTICIA, sem consultar', async () => {
+    const consulta = new ConsultaDeEmbargosFixa();
+    const { pedir } = await montar({ consultaDeEmbargos: consulta });
     const criada = await pedir({
       method: 'POST',
       url: '/fichas',
       payload: {
         nomeResponsavel: 'Sem Cpf',
         telefone: '65999990077',
+        cpf: '11144477735',
         municipio: 'Cáceres',
         uf: 'MT',
       },
     });
     const { id } = FichaDetalheSchema.parse(criada.json());
     const r = await pedir({ method: 'POST', url: `/fichas/${id}/checagens/embargo` });
-    expect(r.statusCode).toBe(422);
-    expect(ErroSchema.parse(r.json()).codigo).toBe('CPF_NAO_INFORMADO');
+    expect(r.statusCode).toBe(403);
+    expect(ErroSchema.parse(r.json()).codigo).toBe('CHECAGEM_SO_FICHA_FICTICIA');
+    expect(consulta.consultas).toEqual([]);
+  });
+
+  it('desligada (padrão sem EMBARGOS_CHECAGEM) → 403 CHECAGEM_DE_EMBARGO_DESLIGADA', async () => {
+    const { pedir } = await montar({
+      consultaDeEmbargos: comEmbargo,
+      politicaDeEmbargo: new PoliticaDeEmbargoDeDemonstracao(configDosEmbargos({}).checagemLigada),
+    });
+    const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
+    expect(r.statusCode).toBe(403);
+    expect(ErroSchema.parse(r.json()).codigo).toBe('CHECAGEM_DE_EMBARGO_DESLIGADA');
   });
 
   it('ficha de outra instituição → 404', async () => {
@@ -690,14 +718,43 @@ describe('POST /fichas/:id/checagens/embargo', () => {
     expect(r.statusCode).toBe(401);
   });
 
-  it('base não carregada (padrão) → 503 BASE_DE_EMBARGOS_INDISPONIVEL', async () => {
-    const { pedir } = await montar();
-    const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
-    expect(r.statusCode).toBe(503);
-    expect(ErroSchema.parse(r.json()).codigo).toBe('BASE_DE_EMBARGOS_INDISPONIVEL');
+  it('base não carregada → 503 BASE_DE_EMBARGOS_INDISPONIVEL (caminho temporário, sem depender da máquina)', async () => {
+    const pasta = await mkdtemp(join(tmpdir(), 'produdoc-api-embargos-'));
+    try {
+      const { pedir } = await montar({
+        consultaDeEmbargos: new ConsultaDeEmbargosEmArquivo(join(pasta, 'inexistente.json')),
+      });
+      const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
+      expect(r.statusCode).toBe(503);
+      expect(ErroSchema.parse(r.json()).codigo).toBe('BASE_DE_EMBARGOS_INDISPONIVEL');
+    } finally {
+      await rm(pasta, { recursive: true, force: true });
+    }
   });
 
-  it('sem consentimento registrado (#9 pendente) a checagem sem operador fica bloqueada', async () => {
+  it('base velha demais → 503 BASE_DE_EMBARGOS_DESATUALIZADA, nunca conferido', async () => {
+    const pasta = await mkdtemp(join(tmpdir(), 'produdoc-api-embargos-'));
+    try {
+      const caminho = join(pasta, 'base.json');
+      await writeFile(
+        caminho,
+        JSON.stringify({ versao: 1, dataDaBase: '2026-01-01', geradaEm: '', termos: [] }),
+      );
+      const { pedir } = await montar({
+        consultaDeEmbargos: new ConsultaDeEmbargosEmArquivo(caminho, {
+          idadeMaximaDias: 30,
+          agora: () => new Date('2026-11-28T12:00:00Z'),
+        }),
+      });
+      const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
+      expect(r.statusCode).toBe(503);
+      expect(ErroSchema.parse(r.json()).codigo).toBe('BASE_DE_EMBARGOS_DESATUALIZADA');
+    } finally {
+      await rm(pasta, { recursive: true, force: true });
+    }
+  });
+
+  it('SemConsentimentoRegistrado responde sempre false', async () => {
     const { SemConsentimentoRegistrado } =
       await import('../src/adaptadores/saida/sem-consentimento-registrado');
     expect(await new SemConsentimentoRegistrado().registrado()).toBe(false);
@@ -891,5 +948,36 @@ describe('webhook: entrega repetida e falha do bot (#21)', () => {
     const ficha = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
     expect(ficha.aguardandoResposta).toBe(true);
     expect(ficha.eventos.at(-1)).toMatchObject({ tipo: 'mensagem-recebida', texto: 'socorro' });
+  });
+});
+
+describe('configDosEmbargos', () => {
+  it('padrões: desligada, 30 dias, 60 minutos', () => {
+    expect(configDosEmbargos({})).toEqual({
+      checagemLigada: false,
+      idadeMaximaDias: 30,
+      recargaMinutos: 60,
+      avisos: [],
+    });
+  });
+
+  it('só "sim" liga a checagem', () => {
+    expect(configDosEmbargos({ EMBARGOS_CHECAGEM: 'sim' }).checagemLigada).toBe(true);
+    expect(configDosEmbargos({ EMBARGOS_CHECAGEM: 'true' }).checagemLigada).toBe(false);
+  });
+
+  it.each(['0', '-5', 'abc', '1.5', ' '])(
+    'recarga/idade inválida %j cai no padrão com aviso',
+    (v) => {
+      const c = configDosEmbargos({ EMBARGOS_RECARGA_MINUTOS: v, EMBARGOS_IDADE_MAXIMA_DIAS: v });
+      expect(c.recargaMinutos).toBe(60);
+      expect(c.idadeMaximaDias).toBe(30);
+      expect(c.avisos).toHaveLength(2);
+    },
+  );
+
+  it('valores válidos são usados', () => {
+    const c = configDosEmbargos({ EMBARGOS_RECARGA_MINUTOS: '5', EMBARGOS_IDADE_MAXIMA_DIAS: '7' });
+    expect([c.recargaMinutos, c.idadeMaximaDias, c.avisos]).toEqual([5, 7, []]);
   });
 });

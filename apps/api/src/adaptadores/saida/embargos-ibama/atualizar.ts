@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import type { ReadableStream as FluxoWeb } from 'node:stream/web';
 import { gravarBase } from './base';
 import { registrosCsv } from './csv';
-import { indexarTermos } from './indexar';
+import { dataLegivel, indexarTermos } from './indexar';
 
 /** Arquivo oficial dos dados abertos (Ibama, "Fiscalização – Termo de Embargo"), ~215 MB. */
 export const URL_DOS_TERMOS_DE_EMBARGO =
@@ -16,11 +16,18 @@ export interface OpcoesDeAtualizacao {
   origem: OrigemDosTermos;
   /** Onde gravar a base indexada. */
   destino: string;
-  /** `AAAA-MM-DD`. Padrão: `Last-Modified` do download, ou a data de modificação do arquivo local. */
+  /** `AAAA-MM-DD`. Padrão: `ULTIMA_ATUALIZACAO_RELATORIO` do CSV; sem ela, `Last-Modified` ou a modificação do arquivo. */
   dataDaBase?: string;
 }
 
 const dia = (data: Date) => data.toISOString().slice(0, 10);
+
+/** `AAAA-MM-DD` de um calendário real (recusa `27/11/2026` e `2026-02-31`). */
+export function dataDaBaseValida(texto: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false;
+  const data = new Date(`${texto}T00:00:00Z`);
+  return !Number.isNaN(data.getTime()) && dia(data) === texto;
+}
 
 /**
  * Carga da base: lê o CSV do Ibama (baixado em fluxo, sem guardar o bruto em disco, ou de um arquivo
@@ -31,6 +38,10 @@ export async function atualizarBaseDeEmbargos(
 ): Promise<{ dataDaBase: string; termos: number }> {
   let fonte: AsyncIterable<string | Uint8Array>;
   let dataDaBase = opcoes.dataDaBase;
+  if (dataDaBase !== undefined && !dataDaBaseValida(dataDaBase)) {
+    throw new Error(`Data da base inválida: "${dataDaBase}" (use AAAA-MM-DD)`);
+  }
+  const explicita = dataDaBase;
 
   if ('arquivo' in opcoes.origem) {
     dataDaBase ??= dia((await stat(opcoes.origem.arquivo)).mtime);
@@ -49,7 +60,20 @@ export async function atualizarBaseDeEmbargos(
     fonte = Readable.fromWeb(resposta.body as FluxoWeb<Uint8Array>);
   }
 
-  const termos = await indexarTermos(registrosCsv(fonte), dataDaBase);
+  // A fonte melhor é o próprio CSV (`ULTIMA_ATUALIZACAO_RELATORIO`); a explícita vence, o resto é reserva.
+  let doRelatorio: string | undefined;
+  const registros = (async function* () {
+    for await (const r of registrosCsv(fonte)) {
+      if (doRelatorio === undefined && r.ULTIMA_ATUALIZACAO_RELATORIO) {
+        const d = dataLegivel(r.ULTIMA_ATUALIZACAO_RELATORIO);
+        if (d && dataDaBaseValida(d)) doRelatorio = d;
+      }
+      yield r;
+    }
+  })();
+  const reserva = dataDaBase;
+  const termos = await indexarTermos(registros, () => explicita ?? doRelatorio ?? reserva);
+  dataDaBase = explicita ?? doRelatorio ?? reserva;
   if (termos.length === 0) {
     throw new Error('A base do Ibama veio sem nenhum termo ativo: arquivo recusado');
   }

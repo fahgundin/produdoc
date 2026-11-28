@@ -10,6 +10,7 @@ import { ErroDeAplicacao } from '../erros';
 import type {
   ConsentimentoDeConsulta,
   ConsultaDeEmbargos,
+  PoliticaDeChecagemDeEmbargo,
   ResultadoDaConsultaDeEmbargos,
   TermoDeEmbargo,
 } from '../portas/consulta-de-embargos';
@@ -189,6 +190,24 @@ export class ConsentimentoFixo implements ConsentimentoDeConsulta {
   constructor(private readonly fichasComConsentimento: readonly string[] = []) {}
   async registrado(fichaId: string): Promise<boolean> {
     return this.fichasComConsentimento.includes(fichaId);
+  }
+}
+
+/** Política da checagem de embargo para testes: ligada (padrão) ou desligada; `recusadas` = ids de ficha não permitidos. */
+export class PoliticaDeEmbargoFixa implements PoliticaDeChecagemDeEmbargo {
+  constructor(
+    private readonly ligada = true,
+    private readonly recusadas: readonly string[] = [],
+  ) {}
+  exigirLigada(): void {
+    if (!this.ligada) {
+      throw new ErroDeAplicacao('CHECAGEM_DE_EMBARGO_DESLIGADA', 'Checagem de embargo desligada');
+    }
+  }
+  exigirPermitida(ficha: FichaFamilia): void {
+    if (this.recusadas.includes(ficha.id)) {
+      throw new ErroDeAplicacao('CHECAGEM_SO_FICHA_FICTICIA', 'Só ficha fictícia');
+    }
   }
 }
 
