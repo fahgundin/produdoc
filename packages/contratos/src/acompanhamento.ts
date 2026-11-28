@@ -32,6 +32,12 @@ export const EventoDaFichaSchema = z
       intermediarioId: z.string().optional(),
       observacao: z.string().optional(),
     }),
+    z.object({
+      tipo: z.literal('boas-vindas-enviada'),
+      ...base,
+      telefone: z.string(),
+      consentimentoConfirmadoPor: z.string(),
+    }),
   ])
   .openapi('EventoDaFicha');
 

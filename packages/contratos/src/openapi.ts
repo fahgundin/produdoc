@@ -1,7 +1,9 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import {
   AtualizarDocumentoEntradaSchema,
+  BoasVindasEnviadasSchema,
   CriarFichaEntradaSchema,
+  EnviarBoasVindasEntradaSchema,
   ErroSchema,
   FichaDetalheSchema,
   FiltroDeFichasSchema,
@@ -26,7 +28,7 @@ import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '1.1.0';
+export const VERSAO_DO_CONTRATO = '1.3.0';
 
 const erro = (description: string) => ({
   description,
@@ -100,6 +102,29 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       },
       409: erro('Telefone já cadastrado'),
       422: erro('Dados inválidos'),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/boas-vindas',
+    tags: ['Painel'],
+    summary:
+      'Convida a família para o WhatsApp: só com consentimento, só ficha criada pelo painel na instituição de quem pede, e uma vez por ficha',
+    request: {
+      params: IdDaFicha,
+      body: { content: { 'application/json': { schema: EnviarBoasVindasEntradaSchema } } },
+    },
+    responses: {
+      200: {
+        description: 'Mensagem enviada ao telefone cadastrado',
+        content: { 'application/json': { schema: BoasVindasEnviadasSchema } },
+      },
+      404: erro('Não encontrada'),
+      409: erro('BOAS_VINDAS_JA_ENVIADAS: já enviadas para esta ficha (nada é reenviado)'),
+      422: erro(
+        'CONSENTIMENTO_NAO_CONFIRMADO, BOAS_VINDAS_NAO_PERMITIDA (só ficha do painel da própria instituição) ou corpo inválido',
+      ),
     },
   });
 

@@ -49,3 +49,16 @@ header {
   flex-wrap: wrap;
   gap: 1rem;
 }
+form.entrada fieldset {
+  display: grid;
+  gap: 0.5rem;
+}
+form.entrada label.opcao {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+form.entrada .campo {
+  display: grid;
+  gap: 0.25rem;
+}

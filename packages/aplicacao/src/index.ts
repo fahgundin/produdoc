@@ -61,3 +61,4 @@ export {
   type EntradaMudarEtapa,
   type EntradaAtribuirFicha,
 } from './casos-de-uso/acompanhamento';
+export { EnviarBoasVindas, type EntradaEnviarBoasVindas } from './casos-de-uso/enviar-boas-vindas';

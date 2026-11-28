@@ -245,6 +245,33 @@ export class FichaFamilia {
     this._atualizadaEm = agora;
   }
 
+  /** Quando o convite ao WhatsApp foi enviado, se já foi. Ele só é enviado uma vez por ficha. */
+  get boasVindasEnviadasEm(): Date | undefined {
+    return this._eventos.find((e) => e.tipo === 'boas-vindas-enviada')?.em;
+  }
+
+  /**
+   * Registra que o convite ao WhatsApp foi enviado ao telefone da ficha, com o consentimento
+   * declarado por `autor` (quem atendeu a família). Só uma vez por ficha.
+   */
+  registrarBoasVindas(autor: Autor, agora: Date): void {
+    const quem = FichaFamilia.autorValido(autor);
+    if (this.boasVindasEnviadasEm) {
+      throw new ErroDeDominio(
+        'BOAS_VINDAS_JA_ENVIADAS',
+        'As boas-vindas já foram enviadas para esta ficha',
+      );
+    }
+    this._eventos.push({
+      tipo: 'boas-vindas-enviada',
+      em: agora,
+      autor: quem,
+      telefone: this.telefone.valor,
+      consentimentoConfirmadoPor: quem,
+    });
+    this._atualizadaEm = agora;
+  }
+
   private static autorValido(autor: Autor): Autor {
     const quem = autor.trim();
     if (!quem) throw new ErroDeDominio('AUTOR_OBRIGATORIO', 'Informe quem fez a ação');

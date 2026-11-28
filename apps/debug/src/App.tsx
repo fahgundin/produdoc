@@ -138,6 +138,7 @@ export function App({ api }: { api: ClienteDebug }) {
         </ul>
         <button
           type="button"
+          className="primario"
           disabled={ocupado}
           onClick={() => void executar(async () => setEstado(await api.verificarAdaptadores()))}
         >
