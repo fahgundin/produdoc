@@ -75,6 +75,21 @@ const COMO_MANDAR_A_IDENTIDADE =
 /** O bot não sabe se os dois lados aparecem: convida, sem exigir (#80). */
 export const CONVITE_AO_OUTRO_LADO = 'Se faltou algum lado, pode mandar também.';
 
+/*
+ * Intenção sobre CAF e CAR (#101). Só repete o que foi entendido e chama uma pessoa: não orienta.
+ * Fonte: "regras fixas decidem; a IA só entende" —
+ * https://github.com/fahgundin/desafio3-hackathon-impacthub/blob/main/pesquisa/analises/solucao-chatbot-whatsapp-publico-idoso.md
+ */
+const O_QUE_ENTENDI = {
+  'consultar-caf': 'Entendi que você quer saber do seu CAF.',
+  'fazer-caf': 'Entendi que você quer fazer o CAF.',
+  'consultar-car': 'Entendi que você quer saber do seu CAR.',
+  'fazer-car': 'Entendi que você quer fazer o CAR.',
+} as const;
+export const textoDaIntencao = (intencao: keyof typeof O_QUE_ENTENDI) =>
+  `${O_QUE_ENTENDI[intencao]} Vou chamar um técnico para falar com você por aqui. ` +
+  'Se não for isso, é só me dizer.';
+
 /** Fonte: fluxo da #89 (identificar a família antes dos documentos). */
 export const PEDIDO_DO_NOME = 'Qual é o seu nome completo? Pode escrever ou falar num áudio.';
 export const saudacaoPeloNome = (nome: string) => `Ótimo, olá ${nome.split(' ')[0]}.`;

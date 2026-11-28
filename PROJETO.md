@@ -33,7 +33,8 @@ recorte abaixo: o produto entrega ao intermediário **leads** (famílias que che
    extraído **volta ao agricultor** (devolutiva) para ele confirmar ou corrigir.
 6. **Orientação é conteúdo curado** com fonte, nunca resposta livre de IA. IA só atrás de uma porta e com
    saída revisada por humano: transcrição e extração geram só rascunho; o agente validador do lead
-   (seção abaixo) só valida e aponta.
+   (seção abaixo) só valida e aponta. O classificador de intenção local (ADR 0015) só escolhe entre
+   intenções fixas, que levam a texto curado e a uma pessoa.
 7. **Privacidade por padrão:** CPF mascarado, cada intermediário vê só as fichas da própria instituição e
    os leads da fila geral (pós-MVP: por área). O MVP roda só com **dados fictícios**.
 
@@ -93,6 +94,7 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
 - [ ] Baixar a mídia recebida (áudio e foto) (#42) — áudio pronto; foto entra com a #14
 - [ ] Receber foto de documento e marcar como `enviado`
 - [x] Perguntar o nome completo antes dos documentos e confirmar nome e CPF com SIM ou NÃO (#89)
+- [x] Entender intenção sobre CAF e CAR com modelo local, desligado por padrão (#101)
 - [x] Receber o número do CPF por texto ou áudio (sem foto) e marcar como `enviado` (#73)
 - [x] Dados cadastrais extraídos do que o agricultor conta (rascunho; confiança baixa marcada para revisão; texto hoje, áudio quando houver transcrição)
 - [ ] Transcrição de áudio (adaptador da porta `Transcritor`)

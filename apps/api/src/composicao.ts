@@ -65,6 +65,8 @@ import {
   type RepositorioDeUsuarios,
   type Sessoes,
   type Transcritor,
+  SEM_CLASSIFICADOR,
+  type ClassificadorDeIntencao,
   type TrilhaDeAuditoria,
   type RegistroDeTranscricoes,
 } from '@produdoc/aplicacao';
@@ -77,6 +79,7 @@ import { registrarResultado, rotasDoWhatsApp } from './adaptadores/entrada/http/
 import { exigirSessao, rotasDeSessao } from './adaptadores/entrada/http/sessao';
 import { tratarErro } from './adaptadores/entrada/http/tratador-de-erros';
 import { ArmazemDeMidiaEvolution } from './adaptadores/saida/armazem-de-midia-evolution';
+import { ClassificadorLocal } from './adaptadores/saida/classificador-local';
 import { LeitorDeDocumentoOcr } from './adaptadores/saida/leitor-de-documento-ocr';
 import { DescarteDeAudioLocal, LeituraDeAudioLocal } from './adaptadores/saida/audios-locais';
 import { CifradorScrypt } from './adaptadores/saida/cifrador-scrypt';
@@ -227,7 +230,18 @@ export function transcritorDoAmbiente(env: Record<string, string | undefined>): 
   return new TranscritorFasterWhisper({ python, pastaDeAudios, script: SCRIPT_DE_TRANSCRICAO });
 }
 
+const SCRIPT_DE_INTENCAO = fileURLToPath(new URL('../intencao/classificar.py', import.meta.url));
+
+export function classificadorDoAmbiente(
+  env: Record<string, string | undefined>,
+): ClassificadorDeIntencao {
+  const { CLASSIFICADOR_PYTHON: python, CLASSIFICADOR_MODELO: modelo } = env;
+  if (!python || !modelo) return SEM_CLASSIFICADOR;
+  return new ClassificadorLocal({ python, modelo, script: SCRIPT_DE_INTENCAO });
+}
+
 export interface Dependencias {
+  classificador: ClassificadorDeIntencao;
   repositorio: RepositorioDeFichas;
   requisitos: RepositorioDeRequisitos;
   usuarios: RepositorioDeUsuarios;
@@ -451,6 +465,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     politicaDeEmbargo: new PoliticaDeEmbargoDeDemonstracao(configEmbargos.checagemLigada),
     embargos: configEmbargos,
     transcritor: transcritorDoAmbiente(process.env),
+    classificador: classificadorDoAmbiente(process.env),
     transcricoes: new RegistroDeTranscricoesEmMemoria(),
     leituraDeAudio: new LeituraDeAudioLocal(process.env.AUDIO_PASTA),
     descarte: new DescarteDeAudioLocal(process.env.AUDIO_PASTA),
@@ -519,6 +534,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     d.debug.habilitado ? SEM_LEITOR : d.leitor,
     respostas,
     montador,
+    d.debug.habilitado ? SEM_CLASSIFICADOR : d.classificador,
   );
   const entradas = new ProcessarEntrada(
     d.caixaDeEntrada,

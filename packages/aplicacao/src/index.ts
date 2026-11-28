@@ -50,6 +50,12 @@ export {
 export type { Mensageiro } from './portas/mensageiro';
 export type { Transcritor, Transcricao } from './portas/transcritor';
 export {
+  INTENCOES,
+  SEM_CLASSIFICADOR,
+  type ClassificadorDeIntencao,
+  type Intencao,
+} from './portas/classificador-de-intencao';
+export {
   SEM_DOWNLOAD,
   TAMANHO_MAXIMO_DO_ARQUIVO,
   type ArmazemDeMidia,
