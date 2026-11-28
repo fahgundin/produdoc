@@ -9,6 +9,7 @@ import {
 } from '@produdoc/aplicacao/testes';
 import {
   ConversaSchema,
+  ErroSchema,
   EstadoDoDebugSchema,
   ExecucaoSchema,
   FamiliaDoDebugSchema,
@@ -16,6 +17,7 @@ import {
   ResultadoDoDebugSchema,
   SessaoSchema,
 } from '@produdoc/contratos';
+import { gerarDocumentoOpenApi } from '@produdoc/contratos/openapi';
 import type { InjectOptions } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -28,7 +30,7 @@ import {
   SENHA_DE_DEMONSTRACAO,
 } from '../src/dados-ficticios';
 
-const LIGADO: ConfigDoDebug = { habilitado: true, painelUrl: 'http://localhost:5173', porta: 3333 };
+const LIGADO: ConfigDoDebug = { habilitado: true, painelUrl: 'http://localhost:5173', porta: 3334 };
 const AGORA = new Date('2026-11-28T12:00:00Z');
 /** Ficha de verdade (fora de demo-* e da faixa simulada): o debug não pode listá-la nem alterá-la. */
 const TELEFONE_NAO_FICTICIO = '5511988887777';
@@ -36,7 +38,7 @@ const TELEFONE_NAO_FICTICIO = '5511988887777';
 /** Requisição como o app de debug faz: pela máquina local, com o Host da API e o cabeçalho próprio. */
 const local = (opcoes: InjectOptions): InjectOptions => ({
   ...opcoes,
-  headers: { host: '127.0.0.1:3333', 'x-produdoc-debug': '1', ...opcoes.headers },
+  headers: { host: '127.0.0.1:3334', 'x-produdoc-debug': '1', ...opcoes.headers },
 });
 
 const montar = async (debug: ConfigDoDebug = LIGADO) => {
@@ -57,7 +59,8 @@ const montar = async (debug: ConfigDoDebug = LIGADO) => {
   );
   await carregarLoginsDeDemonstracao(usuarios, cifrador);
   const {
-    app,
+    app: principal,
+    appDebug,
     debug: estadoDoDebug,
     webhookOcioso,
   } = montarApp({
@@ -72,12 +75,14 @@ const montar = async (debug: ConfigDoDebug = LIGADO) => {
     log: false,
     debug,
   });
+  /** `app` é o listener de debug (porta própria); `principal` é a API do painel e do webhook. */
+  const app = appDebug ?? principal;
   const pedir = async <T extends z.ZodType>(schema: T, opcoes: InjectOptions) => {
     const r = await app.inject(local(opcoes));
     expect(r.statusCode, r.body).toBe(200);
     return schema.parse(r.json());
   };
-  return { app, pedir, estadoDoDebug, webhookOcioso };
+  return { app, principal, appDebug, pedir, estadoDoDebug, webhookOcioso };
 };
 
 const webhookDe = (telefone: string, id = 'w') => ({
@@ -111,10 +116,19 @@ describe('configDoDebug', () => {
 
   it('exige os dados fictícios e repassa o token e a porta', () => {
     expect(configDoDebug({ ...base, DADOS_FICTICIOS: 'nao' }).habilitado).toBe(false);
-    expect(configDoDebug({ ...base, DEBUG_TOKEN: 't', PORTA: '4000' })).toMatchObject({
+    expect(configDoDebug({ ...base, DEBUG_TOKEN: 't', DEBUG_PORTA: '4000' })).toMatchObject({
       token: 't',
       porta: 4000,
     });
+    // padrão: 3334, e a PORTA da API principal não interfere
+    expect(configDoDebug({ ...base, PORTA: '4000' }).porta).toBe(3334);
+    // DEBUG_PORTA inválida ou igual à da API desliga o debug, com o motivo
+    for (const DEBUG_PORTA of ['abc', '0', '70000', '3333', '1.5'])
+      expect(configDoDebug({ ...base, DEBUG_PORTA }), DEBUG_PORTA).toMatchObject({
+        habilitado: false,
+        motivo: expect.stringContaining('DEBUG_PORTA'),
+      });
+    expect(configDoDebug({ ...base, PORTA: '4000', DEBUG_PORTA: '3333' }).habilitado).toBe(true);
   });
 
   it('com DATABASE_URL só liga com DEBUG_PERMITIR_BANCO=sim', () => {
@@ -124,18 +138,47 @@ describe('configDoDebug', () => {
   });
 });
 
-describe('acesso ao debug', () => {
-  const NEGADO = { codigo: 'DEBUG_RESTRITO' };
+/** Todo 403 do debug tem de cumprir o schema de erro do contrato (e o código esperado). */
+const confereErro = (r: { statusCode: number; json: () => unknown }, codigo: string) => {
+  expect(r.statusCode).toBe(403);
+  expect(ErroSchema.parse(r.json())).toMatchObject({ codigo });
+};
 
-  it('desligado, as rotas nem existem (404)', async () => {
-    const { app } = await montar({ habilitado: false, painelUrl: '' });
-    expect((await app.inject(local({ url: '/debug/estado' }))).statusCode).toBe(404);
+describe('acesso ao debug', () => {
+  it('desligado, não existe listener de debug e a API principal responde 404', async () => {
+    const { principal, appDebug } = await montar({ habilitado: false, painelUrl: '' });
+    expect(appDebug).toBeUndefined();
+    expect((await principal.inject(local({ url: '/debug/estado' }))).statusCode).toBe(404);
+  });
+
+  it('com o debug ligado, a API principal continua sem nenhuma rota /debug (404)', async () => {
+    const { principal, appDebug } = await montar();
+    await principal.ready();
+    await appDebug?.ready();
+    expect(principal.printRoutes()).not.toMatch(/debug/);
+    expect(appDebug?.printRoutes()).toMatch(/debug/);
+    const r = await principal.inject(local({ method: 'POST', url: '/debug/cenarios/x' }));
+    expect(r.statusCode).toBe(404);
+  });
+
+  it('fechar a API principal fecha o listener de debug', async () => {
+    const { principal, appDebug } = await montar();
+    await appDebug!.listen({ port: 0, host: '127.0.0.1' });
+    expect(appDebug!.server.listening).toBe(true);
+    await principal.close();
+    expect(appDebug!.server.listening).toBe(false);
+  });
+
+  it('o listener de debug não serve as rotas do painel nem o webhook', async () => {
+    const { app } = await montar();
+    expect((await app.inject(local({ url: '/fichas' }))).statusCode).toBe(404);
+    expect((await app.inject(webhookDe('5565999990001'))).statusCode).toBe(404);
   });
 
   it('sem token: pela máquina local, com Host local; login de intermediário não libera', async () => {
-    const { app } = await montar();
+    const { app, principal } = await montar();
     expect((await app.inject(local({ url: '/debug/estado' }))).statusCode).toBe(200);
-    const sessao = await app.inject({
+    const sessao = await principal.inject({
       method: 'POST',
       url: '/sessoes',
       payload: { email: 'gestora@cooperativa-exemplo.org', senha: SENHA_DE_DEMONSTRACAO },
@@ -148,32 +191,36 @@ describe('acesso ao debug', () => {
         headers: { authorization: `Bearer ${token}` },
       }),
     );
-    expect(remoto.statusCode).toBe(403);
-    expect(remoto.json()).toMatchObject(NEGADO);
+    confereErro(remoto, 'DEBUG_RESTRITO');
   });
 
-  it.each(['localhost', 'localhost:3333', '127.0.0.1', '[::1]:3333'])(
-    'aceita Host %s',
-    async (host) => {
-      const { app } = await montar();
-      expect(
-        (await app.inject(local({ url: '/debug/estado', headers: { host } }))).statusCode,
-      ).toBe(200);
-    },
-  );
+  it.each([
+    'localhost',
+    'localhost:3334',
+    '127.0.0.1',
+    '[::1]',
+    '[::1]:3334',
+    'LOCALHOST:3334',
+    'LocalHost',
+  ])('aceita Host %s', async (host) => {
+    const { app } = await montar();
+    expect((await app.inject(local({ url: '/debug/estado', headers: { host } }))).statusCode).toBe(
+      200,
+    );
+  });
 
   it.each([
     'atacante.example',
-    'atacante.example:3333',
+    'atacante.example:3334',
     'localhost:9999',
+    'localhost:3333',
     '127.0.0.1.atacante.example',
   ])('recusa Host %s (DNS rebinding)', async (host) => {
     const { app } = await montar();
     const r = await app.inject(
       local({ url: '/debug/estado', remoteAddress: '127.0.0.1', headers: { host } }),
     );
-    expect(r.statusCode).toBe(403);
-    expect(r.json()).toMatchObject(NEGADO);
+    confereErro(r, 'DEBUG_RESTRITO');
   });
 
   it.each([
@@ -185,8 +232,7 @@ describe('acesso ao debug', () => {
     const r = await app.inject(
       local({ url: '/debug/estado', remoteAddress: '127.0.0.1', headers: { [cabecalho]: valor } }),
     );
-    expect(r.statusCode).toBe(403);
-    expect(r.json()).toMatchObject(NEGADO);
+    confereErro(r, 'DEBUG_RESTRITO');
   });
 
   it('mudança de estado exige o cabeçalho próprio ou Origin permitido (CSRF)', async () => {
@@ -194,22 +240,38 @@ describe('acesso ao debug', () => {
     const semCabecalho = { method: 'POST', url: '/debug/cenarios/pedido-de-ajuda' } as const;
     const sem = (headers: Record<string, string> = {}) => ({
       ...semCabecalho,
-      headers: { host: '127.0.0.1:3333', ...headers },
+      headers: { host: '127.0.0.1:3334', ...headers },
     });
-    for (const opcoes of [sem(), sem({ origin: 'https://atacante.example' })]) {
+    for (const opcoes of [
+      sem(),
+      sem({ origin: 'https://atacante.example' }),
+      sem({ origin: 'null' }),
+    ]) {
       const r = await app.inject(opcoes);
-      expect(r.statusCode).toBe(403);
-      expect(r.json()).toMatchObject(NEGADO);
+      confereErro(r, 'DEBUG_RESTRITO');
     }
     expect((await app.inject(sem({ origin: 'http://localhost:5174' }))).statusCode).toBe(200);
     expect((await app.inject(sem({ 'x-produdoc-debug': '1' }))).statusCode).toBe(200);
     // leitura não precisa do cabeçalho
     expect(
-      (await app.inject({ url: '/debug/estado', headers: { host: 'localhost:3333' } })).statusCode,
+      (await app.inject({ url: '/debug/estado', headers: { host: 'localhost:3334' } })).statusCode,
     ).toBe(200);
   });
 
-  it('com DEBUG_TOKEN: exige o token, inclusive na máquina local, e vale de outra máquina', async () => {
+  it('com DEBUG_TOKEN a regra de CSRF continua valendo nas mudanças de estado', async () => {
+    const { app } = await montar({ ...LIGADO, token: 'token-do-time' });
+    const comToken = (headers: Record<string, string>) => ({
+      method: 'POST' as const,
+      url: '/debug/cenarios/pedido-de-ajuda',
+      headers: { host: '127.0.0.1:3334', 'x-debug-token': 'token-do-time', ...headers },
+    });
+    for (const headers of [{}, { origin: 'https://atacante.example' }, { origin: 'null' }])
+      confereErro(await app.inject(comToken(headers)), 'DEBUG_RESTRITO');
+    expect((await app.inject(comToken({ 'x-produdoc-debug': '1' }))).statusCode).toBe(200);
+    expect((await app.inject(comToken({ origin: 'http://localhost:5174' }))).statusCode).toBe(200);
+  });
+
+  it('com DEBUG_TOKEN: exige o token, inclusive na máquina local, e as checagens locais continuam valendo', async () => {
     const { app } = await montar({ ...LIGADO, token: 'token-do-time' });
     expect((await app.inject(local({ url: '/debug/estado' }))).statusCode).toBe(403);
     expect(
@@ -219,12 +281,17 @@ describe('acesso ao debug', () => {
         )
       ).statusCode,
     ).toBe(403);
-    const ok = await app.inject({
-      url: '/debug/estado',
-      remoteAddress: '10.0.0.7',
-      headers: { 'x-debug-token': 'token-do-time' },
-    });
-    expect(ok.statusCode).toBe(200);
+    const comToken = { 'x-debug-token': 'token-do-time' };
+    expect((await app.inject(local({ url: '/debug/estado', headers: comToken }))).statusCode).toBe(
+      200,
+    );
+    // o token não é alternativa às checagens locais: Host, IP e proxy continuam recusados
+    for (const opcoes of [
+      { headers: { ...comToken, host: 'atacante.example' } },
+      { headers: comToken, remoteAddress: '10.0.0.7' },
+      { headers: { ...comToken, 'x-forwarded-for': '192.168.0.9' } },
+    ])
+      confereErro(await app.inject(local({ url: '/debug/estado', ...opcoes })), 'DEBUG_RESTRITO');
   });
 });
 
@@ -247,11 +314,17 @@ describe('só dados fictícios', () => {
         payload: { telefone: TELEFONE_NAO_FICTICIO, texto: 'oi' },
       }),
     );
-    expect(msg.statusCode).toBe(403);
-    expect(msg.json()).toMatchObject({ codigo: 'DEBUG_SO_FICTICIO' });
+    confereErro(msg, 'DEBUG_SO_FICTICIO');
     const conversa = await app.inject(local({ url: `/debug/conversas/${TELEFONE_NAO_FICTICIO}` }));
-    expect(conversa.statusCode).toBe(403);
+    confereErro(conversa, 'DEBUG_SO_FICTICIO');
     expect(estadoDoDebug?.conversas.tamanho).toBe(0);
+    // formatações do mesmo número da ficha de verdade também são recusadas
+    for (const t of ['(11) 98888-7777', '+55 11 98888-7777']) {
+      const r = await app.inject(
+        local({ method: 'POST', url: '/debug/mensagens', payload: { telefone: t, texto: 'oi' } }),
+      );
+      confereErro(r, 'DEBUG_SO_FICTICIO');
+    }
     // faixa fictícia vale, com qualquer formatação
     const ok = await app.inject(
       local({
@@ -264,8 +337,8 @@ describe('só dados fictícios', () => {
   });
 
   it('o mensageiro de desenvolvimento não guarda mensagens de telefones reais (webhook)', async () => {
-    const { app, estadoDoDebug, webhookOcioso } = await montar();
-    const r = await app.inject(webhookDe(TELEFONE_NAO_FICTICIO));
+    const { principal, estadoDoDebug, webhookOcioso } = await montar();
+    const r = await principal.inject(webhookDe(TELEFONE_NAO_FICTICIO));
     await webhookOcioso();
     expect(r.statusCode).toBe(200);
     expect(estadoDoDebug?.conversas.telefones()).toEqual([]);
@@ -355,7 +428,7 @@ describe('conversa simulada', () => {
   });
 
   it('fluxo completo: mensagem → ficha → painel → alteração documental → resposta ao produtor', async () => {
-    const { app, pedir } = await montar();
+    const { principal, pedir } = await montar();
     const conhecido = await pedir(ResultadoDoDebugSchema, {
       method: 'POST',
       url: '/debug/cenarios/produtor-conhecido',
@@ -368,12 +441,12 @@ describe('conversa simulada', () => {
     expect(conhecido.conversa.ficha?.proximoPasso?.tipo).toBe('car');
     semDadosPessoais(conhecido.execucoes, ['5565999990001', '65999990001', 'o que falta']);
 
-    const sessao = await app.inject({
+    const sessao = await principal.inject({
       method: 'POST',
       url: '/sessoes',
       payload: { email: 'tecnica@cooperativa-exemplo.org', senha: SENHA_DE_DEMONSTRACAO },
     });
-    const painel = await app.inject({
+    const painel = await principal.inject({
       url: '/fichas/demo-1',
       headers: { authorization: `Bearer ${SessaoSchema.parse(sessao.json()).token}` },
     });
@@ -447,7 +520,7 @@ describe('relógio e correlação', () => {
 
 describe('falhas simuladas', () => {
   it('falha no envio aparece na execução e o serviço continua depois', async () => {
-    const { app, pedir, webhookOcioso } = await montar();
+    const { principal, pedir, webhookOcioso } = await montar();
     await pedir(EstadoDoDebugSchema, {
       method: 'PUT',
       url: '/debug/simulacoes',
@@ -466,7 +539,7 @@ describe('falhas simuladas', () => {
     ).toMatchObject({ ok: false });
 
     // O webhook real responde 200 mesmo quando o envio falha depois.
-    const webhook = await app.inject(webhookDe('5565999990001'));
+    const webhook = await principal.inject(webhookDe('5565999990001'));
     await webhookOcioso();
     expect(webhook.statusCode).toBe(200);
 
@@ -515,5 +588,57 @@ describe('falhas simuladas', () => {
     });
     expect(r.execucoes[0]?.acao).toBe('encaminhado-para-humano');
     expect(r.execucoes[0]?.etapas.map((e) => e.nome)).toContain('transcritor.transcrever');
+  });
+});
+
+describe('contrato OpenAPI do debug', () => {
+  const doc = gerarDocumentoOpenApi();
+  interface Operacao {
+    parameters?: { in: string; name: string }[];
+    responses: Record<string, { description: string }>;
+  }
+  const operacao = (metodo: 'get' | 'post' | 'put', caminho: string) =>
+    (doc.paths as unknown as Record<string, Record<string, Operacao | undefined>>)[caminho]?.[
+      metodo
+    ] as Operacao;
+
+  it('POST e PUT declaram o cabeçalho x-produdoc-debug; GET não', () => {
+    const cabecalhos = (op: Operacao) =>
+      (op.parameters ?? []).filter((p) => p.in === 'header').map((p) => p.name);
+    expect(cabecalhos(operacao('post', '/debug/mensagens'))).toContain('x-produdoc-debug');
+    expect(cabecalhos(operacao('put', '/debug/simulacoes'))).toContain('x-produdoc-debug');
+    expect(cabecalhos(operacao('post', '/debug/cenarios/{cenario}'))).toContain('x-produdoc-debug');
+    expect(cabecalhos(operacao('get', '/debug/estado'))).toEqual([]);
+  });
+
+  it('declara o servidor do listener de debug nas rotas /debug/* (e só nelas)', () => {
+    const paths = doc.paths as unknown as Record<
+      string,
+      Record<string, { servers?: { url: string }[] } | undefined>
+    >;
+    for (const [caminho, itens] of Object.entries(paths))
+      for (const op of Object.values(itens)) {
+        const urls = op?.servers?.map((x) => x.url);
+        if (caminho.startsWith('/debug/')) expect(urls, caminho).toEqual(['http://127.0.0.1:3334']);
+        else expect(urls, caminho).toBeUndefined();
+      }
+  });
+
+  it('o cabeçalho x-produdoc-debug não é obrigatório (o Origin do app de debug também libera)', () => {
+    const cab = operacao('post', '/debug/mensagens').parameters?.find(
+      (p) => p.name === 'x-produdoc-debug',
+    ) as { required?: boolean } | undefined;
+    expect(cab?.required).toBeFalsy();
+  });
+
+  it('descreve o 403 DEBUG_SO_FICTICIO em mensagens e conversas, e o 403 de acesso nas demais', () => {
+    for (const op of [
+      operacao('post', '/debug/mensagens'),
+      operacao('get', '/debug/conversas/{telefone}'),
+    ])
+      expect(op.responses['403']?.description).toContain('DEBUG_SO_FICTICIO');
+    expect(operacao('get', '/debug/estado').responses['403']?.description).toContain(
+      'DEBUG_RESTRITO',
+    );
   });
 });

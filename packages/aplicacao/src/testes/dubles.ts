@@ -30,7 +30,13 @@ import type {
   TranscricaoRegistrada,
 } from '../portas/registro-de-transcricoes';
 import type { ExtratorDeDados, ResultadoDaExtracao } from '../portas/extrator-de-dados';
-import type { NomeDoCampo } from '@produdoc/dominio';
+import type { ItemDoRelatorio, NomeDoCampo } from '@produdoc/dominio';
+import type {
+  EntradaDoValidador,
+  PoliticaDeProvedorDeValidacao,
+  ResultadoDoValidador,
+  ValidadorDeCadastro,
+} from '../portas/validador-de-cadastro';
 import type { Relogio } from '../portas/relogio';
 import type { GeradorDeId } from '../portas/gerador-de-id';
 
@@ -142,6 +148,15 @@ function copiar(foto: FotoDaFicha): FotoDaFicha {
     eventos: foto.eventos.map((e) => ({ ...e, em: new Date(e.em) })),
     ...(foto.consentimento
       ? { consentimento: { ...foto.consentimento, em: new Date(foto.consentimento.em) } }
+      : {}),
+    ...(foto.validacao
+      ? {
+          validacao: {
+            ...foto.validacao,
+            geradoEm: new Date(foto.validacao.geradoEm),
+            itens: foto.validacao.itens.map((i) => ({ ...i })),
+          },
+        }
       : {}),
     criadaEm: new Date(foto.criadaEm),
     atualizadaEm: new Date(foto.atualizadaEm),
@@ -255,3 +270,25 @@ export const ATORES = {
   },
   tecnicoDaEmpaer: { usuarioId: 'tec-empaer', instituicaoId: 'empaer', papel: 'intermediario' },
 } as const satisfies Record<string, Ator>;
+
+/** Validador de teste: devolve sempre os mesmos itens (ou falha) e guarda o que lhe foi entregue. */
+export class ValidadorFixo implements ValidadorDeCadastro {
+  readonly entradas: EntradaDoValidador[] = [];
+  constructor(
+    private readonly itens: ItemDoRelatorio[] = [],
+    private readonly falha?: Error,
+  ) {}
+  async validar(entrada: EntradaDoValidador): Promise<ResultadoDoValidador> {
+    this.entradas.push(entrada);
+    if (this.falha) throw this.falha;
+    return { identificacao: 'fixo', itens: this.itens };
+  }
+}
+
+/** Política de teste: libera (ou não) o provedor externo para todas as fichas. */
+export class PoliticaDeProvedorFixa implements PoliticaDeProvedorDeValidacao {
+  constructor(private readonly permitido = false) {}
+  provedorExternoPermitido(): boolean {
+    return this.permitido;
+  }
+}

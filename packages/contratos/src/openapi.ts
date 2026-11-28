@@ -12,6 +12,7 @@ import {
 } from './fichas';
 import { ChecagemDeEmbargoSchema } from './checagens';
 import { AtribuirFichaEntradaSchema, MudarEtapaEntradaSchema } from './acompanhamento';
+import { EnviarMensagemEntradaSchema } from './linha-do-tempo';
 import { NomeDoCampoSchema, RegistrarDadoEntradaSchema } from './dados-cadastrais';
 import { AcessosDaFichaSchema, EntrarEntradaSchema, SessaoSchema, UsuarioSchema } from './sessao';
 import {
@@ -28,7 +29,7 @@ import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '2.2.0';
+export const VERSAO_DO_CONTRATO = '2.6.0';
 
 const erro = (description: string) => ({
   description,
@@ -45,7 +46,7 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
     in: 'header',
     name: 'x-debug-token',
     description:
-      'Só desenvolvimento. Sem DEBUG_TOKEN configurado, o acesso é apenas pela máquina local. Login de intermediário não vale aqui.',
+      'Só desenvolvimento. As rotas /debug/* NÃO existem na API principal: ficam num segundo listener, só em 127.0.0.1, na porta DEBUG_PORTA (padrão 3334). Sem DEBUG_TOKEN configurado, o acesso é apenas pela máquina local. Com ou sem token, POST e PUT exigem o cabeçalho x-produdoc-debug: 1 (ou Origin do app de debug). Login de intermediário não vale aqui.',
   });
 
   /** Rotas do painel exigem sessão e podem responder 401. */
@@ -56,9 +57,33 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
           ? {
               ...rota,
               security: [{ debug: [] }],
+              // As rotas /debug/* NÃO estão na API principal: só no listener de debug.
+              servers: [
+                {
+                  url: 'http://127.0.0.1:3334',
+                  description: 'Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback',
+                },
+              ],
+              // POST e PUT mudam estado: o cabeçalho próprio é a defesa contra CSRF.
+              ...(rota.method === 'post' || rota.method === 'put'
+                ? {
+                    request: {
+                      ...rota.request,
+                      headers: z.object({
+                        // Opcional no contrato: um `Origin` do app de debug também libera a mudança.
+                        'x-produdoc-debug': z.literal('1').optional().openapi({
+                          description:
+                            'Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO.',
+                        }),
+                      }),
+                    },
+                  }
+                : {}),
               responses: {
+                403: erro(
+                  'DEBUG_RESTRITO: fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token (quando há DEBUG_TOKEN) ou POST/PUT sem x-produdoc-debug',
+                ),
                 ...rota.responses,
-                403: erro('DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN'),
               },
             }
           : rota.tags?.includes('Painel')
@@ -253,8 +278,28 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       ),
       422: erro('CPF_NAO_INFORMADO: a ficha não tem CPF'),
       503: erro(
-        'BASE_DE_EMBARGOS_INDISPONIVEL (não carregada ou corrompida) ou BASE_DE_EMBARGOS_DESATUALIZADA (mais velha que EMBARGOS_IDADE_MAXIMA_DIAS)',
+        'BASE_DE_EMBARGOS_INDISPONIVEL (não carregada, corrompida, ilegível ou com data inválida ou futura) ou BASE_DE_EMBARGOS_DESATUALIZADA (mais velha que EMBARGOS_IDADE_MAXIMA_DIAS)',
       ),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/mensagens',
+    tags: ['Painel'],
+    summary:
+      'Intermediário responde ao agricultor pelo mesmo número do WhatsApp; entra na linha do tempo',
+    request: {
+      params: IdDaFicha,
+      body: { content: { 'application/json': { schema: EnviarMensagemEntradaSchema } } },
+    },
+    responses: {
+      201: {
+        description: 'Mensagem enviada; ficha com a linha do tempo atualizada',
+        content: { 'application/json': { schema: FichaDetalheSchema } },
+      },
+      404: erro('Não encontrada'),
+      422: erro('MENSAGEM_VAZIA, MENSAGEM_LONGA_DEMAIS ou entrada inválida'),
     },
   });
 
@@ -306,6 +351,9 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
     content: { 'application/json': { schema } },
   });
   const debug = 'Debug';
+  const erroDoDebug = erro(
+    'DEBUG_RESTRITO (fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token quando há DEBUG_TOKEN, ou POST/PUT sem x-produdoc-debug) ou DEBUG_SO_FICTICIO (telefone fora das famílias fictícias)',
+  );
   r.registerPath({
     method: 'get',
     path: '/debug/estado',
@@ -343,7 +391,7 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
     request: {
       body: { content: { 'application/json': { schema: MensagemSimuladaEntradaSchema } } },
     },
-    responses: { 200: json(ResultadoDoDebugSchema) },
+    responses: { 200: json(ResultadoDoDebugSchema), 403: erroDoDebug },
   });
   r.registerPath({
     method: 'get',
@@ -351,7 +399,7 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
     tags: [debug],
     summary: 'Conversa simulada e ficha vinculada',
     request: { params: z.object({ telefone: z.string() }) },
-    responses: { 200: json(ConversaSchema) },
+    responses: { 200: json(ConversaSchema), 403: erroDoDebug },
   });
   r.registerPath({
     method: 'get',

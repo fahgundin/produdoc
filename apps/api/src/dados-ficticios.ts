@@ -71,9 +71,9 @@ export const telefoneSimulado = (n: number) =>
 
 const soDigitos = (t: string) => t.replace(/\D/g, '');
 
+/** Recebe o telefone já normalizado (com `55`), como em `Telefone.valor`. */
 export function ehTelefoneFicticio(telefone: string): boolean {
-  let d = soDigitos(telefone);
-  if (d.length === 11) d = `55${d}`;
+  const d = soDigitos(telefone);
   if ((TELEFONES_DAS_FICHAS_DE_DEMONSTRACAO as readonly string[]).includes(d)) return true;
   if (!d.startsWith(PREFIXO_DA_FAIXA_SIMULADA) || d.length !== 13) return false;
   const n = Number(d.slice(PREFIXO_DA_FAIXA_SIMULADA.length));
@@ -151,6 +151,15 @@ export async function carregarDadosFicticios(repo: RepositorioDeFichas, agora = 
   ana.mudarEtapa('em-validacao', 'sistema', agora);
   ana.mudarEtapa('novo-lead', 'sistema', agora);
 
+  // Conversa fictícia: Ana pediu ajuda e ainda não foi respondida por uma pessoa (fica em destaque).
+  ana.registrarMensagemRecebida(
+    { texto: 'Não entendi o que é o CAR, socorro', formato: 'transcricao', encaminhada: true },
+    agora,
+  );
+  ana.registrarMensagemAutomatica(
+    'Certo. Vou chamar uma pessoa para falar com você por aqui.',
+    agora,
+  );
   // Já aceitaram o consentimento, para a demonstração seguir direto ao próximo passo.
   for (const f of fichas) {
     f.marcarConsentimentoPedido(agora);

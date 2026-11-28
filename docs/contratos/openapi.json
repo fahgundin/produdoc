@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "2.2.0",
+    "version": "2.6.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -15,7 +15,7 @@
         "type": "apiKey",
         "in": "header",
         "name": "x-debug-token",
-        "description": "Só desenvolvimento. Sem DEBUG_TOKEN configurado, o acesso é apenas pela máquina local. Login de intermediário não vale aqui."
+        "description": "Só desenvolvimento. As rotas /debug/* NÃO existem na API principal: ficam num segundo listener, só em 127.0.0.1, na porta DEBUG_PORTA (padrão 3334). Sem DEBUG_TOKEN configurado, o acesso é apenas pela máquina local. Com ou sem token, POST e PUT exigem o cabeçalho x-produdoc-debug: 1 (ou Origin do app de debug). Login de intermediário não vale aqui."
       }
     },
     "schemas": {
@@ -69,6 +69,10 @@
           "etapa": {
             "$ref": "#/components/schemas/Etapa"
           },
+          "aguardandoResposta": {
+            "type": "boolean",
+            "description": "Há mensagem encaminhada para uma pessoa que ainda não foi respondida por uma pessoa"
+          },
           "instituicaoId": {
             "type": [
               "string",
@@ -80,6 +84,18 @@
               "string",
               "null"
             ]
+          },
+          "indicadorDeValidacao": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "pronto",
+              "precisa-de-atencao",
+              null
+            ],
+            "description": "Resultado da validação do cadastro (#26); `null` enquanto a ficha não foi validada (ficha do painel ou ainda em coleta). A API sempre envia o campo."
           },
           "atualizadaEm": {
             "type": "string",
@@ -95,6 +111,7 @@
           "progresso",
           "proximoPasso",
           "etapa",
+          "aguardandoResposta",
           "instituicaoId",
           "intermediarioId",
           "atualizadaEm"
@@ -234,6 +251,38 @@
                   "$ref": "#/components/schemas/EventoDaFicha"
                 },
                 "description": "Linha do tempo, do mais antigo ao mais novo"
+              },
+              "validacao": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "geradoEm": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "indicador": {
+                    "$ref": "#/components/schemas/IndicadorDeValidacao"
+                  },
+                  "validador": {
+                    "type": "string",
+                    "example": "regras-v1"
+                  },
+                  "itens": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ItemDeValidacao"
+                    }
+                  }
+                },
+                "required": [
+                  "geradoEm",
+                  "indicador",
+                  "validador",
+                  "itens"
+                ],
+                "description": "Relatório do validador anexado ao lead (#26); `null` enquanto a ficha não foi validada. A API sempre envia o campo."
               },
               "criadaEm": {
                 "type": "string",
@@ -828,29 +877,6 @@
               "tipo": {
                 "type": "string",
                 "enum": [
-                  "exclusao-de-dados-pedida"
-                ]
-              },
-              "em": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "autor": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "tipo",
-              "em",
-              "autor"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "tipo": {
-                "type": "string",
-                "enum": [
                   "ficha-criada"
                 ]
               },
@@ -949,6 +975,29 @@
               "tipo": {
                 "type": "string",
                 "enum": [
+                  "exclusao-de-dados-pedida"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
                   "boas-vindas-enviada"
                 ]
               },
@@ -973,7 +1022,232 @@
               "telefone",
               "consentimentoConfirmadoPor"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "mensagem-recebida"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "formato": {
+                "type": "string",
+                "enum": [
+                  "texto",
+                  "transcricao"
+                ],
+                "description": "Transcrição de áudio é rascunho: pode ter erros e nunca vira dado sozinha."
+              },
+              "texto": {
+                "type": "string",
+                "description": "CPF digitado pelo agricultor vem mascarado"
+              },
+              "encaminhada": {
+                "type": "boolean",
+                "description": "Passada para uma pessoa; fica em destaque até alguém responder."
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "formato",
+              "texto",
+              "encaminhada"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "mensagem-enviada"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "texto": {
+                "type": "string"
+              },
+              "automatica": {
+                "type": "boolean",
+                "description": "Resposta do bot ou aviso automático. Só a resposta de uma pessoa é `false`."
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "texto",
+              "automatica"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "documento-alterado"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "documento": {
+                "$ref": "#/components/schemas/TipoDeDocumento"
+              },
+              "de": {
+                "$ref": "#/components/schemas/SituacaoDeDocumento"
+              },
+              "para": {
+                "$ref": "#/components/schemas/SituacaoDeDocumento"
+              },
+              "observacao": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "documento",
+              "de",
+              "para"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "dado-alterado"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "campo": {
+                "$ref": "#/components/schemas/NomeDoCampo"
+              },
+              "acao": {
+                "type": "string",
+                "enum": [
+                  "registrado",
+                  "confirmado"
+                ]
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "campo",
+              "acao"
+            ]
           }
+        ]
+      },
+      "NomeDoCampo": {
+        "type": "string",
+        "enum": [
+          "comunidade",
+          "areaHectares",
+          "tipoDePosse",
+          "atividades",
+          "rendaAnualEstimada",
+          "membros"
+        ]
+      },
+      "IndicadorDeValidacao": {
+        "type": "string",
+        "enum": [
+          "pronto",
+          "precisa-de-atencao"
+        ],
+        "description": "`pronto`: todos os itens ok. `precisa-de-atencao`: algum item falta, destoa ou precisa ser perguntado de novo ao agricultor."
+      },
+      "ItemDeValidacao": {
+        "type": "object",
+        "properties": {
+          "assunto": {
+            "$ref": "#/components/schemas/AssuntoDoItemDeValidacao"
+          },
+          "situacao": {
+            "$ref": "#/components/schemas/SituacaoDoItemDeValidacao"
+          },
+          "justificativa": {
+            "type": "string",
+            "description": "Por que o item está nessa situação."
+          },
+          "evidencia": {
+            "type": "string",
+            "description": "O dado ou o trecho da fala que sustenta a justificativa. Nunca traz CPF."
+          },
+          "origem": {
+            "type": "string",
+            "enum": [
+              "verificacao",
+              "agente"
+            ],
+            "description": "`verificacao`: regra determinística. `agente`: validador (regras de leitura ou IA)."
+          }
+        },
+        "required": [
+          "assunto",
+          "situacao",
+          "justificativa",
+          "evidencia",
+          "origem"
+        ]
+      },
+      "AssuntoDoItemDeValidacao": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/NomeDoCampo"
+          },
+          {
+            "type": "string",
+            "enum": [
+              "municipio",
+              "cpf",
+              "documentos",
+              "geral"
+            ]
+          }
+        ]
+      },
+      "SituacaoDoItemDeValidacao": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "faltando",
+          "inconsistente",
+          "perguntar-ao-agricultor"
         ]
       },
       "CriarFichaEntrada": {
@@ -1042,17 +1316,6 @@
         },
         "required": [
           "situacao"
-        ]
-      },
-      "NomeDoCampo": {
-        "type": "string",
-        "enum": [
-          "comunidade",
-          "areaHectares",
-          "tipoDePosse",
-          "atividades",
-          "rendaAnualEstimada",
-          "membros"
         ]
       },
       "RegistrarDadoEntrada": {
@@ -1208,6 +1471,18 @@
         },
         "required": [
           "numero"
+        ]
+      },
+      "EnviarMensagemEntrada": {
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string",
+            "description": "1 a 4096 caracteres (regra do domínio)"
+          }
+        },
+        "required": [
+          "texto"
         ]
       },
       "Sessao": {
@@ -2443,7 +2718,81 @@
             }
           },
           "503": {
-            "description": "BASE_DE_EMBARGOS_INDISPONIVEL (não carregada ou corrompida) ou BASE_DE_EMBARGOS_DESATUALIZADA (mais velha que EMBARGOS_IDADE_MAXIMA_DIAS)",
+            "description": "BASE_DE_EMBARGOS_INDISPONIVEL (não carregada, corrompida, ilegível ou com data inválida ou futura) ou BASE_DE_EMBARGOS_DESATUALIZADA (mais velha que EMBARGOS_IDADE_MAXIMA_DIAS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/mensagens": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Intermediário responde ao agricultor pelo mesmo número do WhatsApp; entra na linha do tempo",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnviarMensagemEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Mensagem enviada; ficha com a linha do tempo atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MENSAGEM_VAZIA, MENSAGEM_LONGA_DEMAIS ou entrada inválida",
             "content": {
               "application/json": {
                 "schema": {
@@ -2605,6 +2954,12 @@
             "debug": []
           }
         ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2617,7 +2972,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO: fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token (quando há DEBUG_TOKEN) ou POST/PUT sem x-produdoc-debug",
             "content": {
               "application/json": {
                 "schema": {
@@ -2640,6 +2995,27 @@
             "debug": []
           }
         ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO."
+            },
+            "required": false,
+            "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO.",
+            "name": "x-produdoc-debug",
+            "in": "header"
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2652,7 +3028,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO: fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token (quando há DEBUG_TOKEN) ou POST/PUT sem x-produdoc-debug",
             "content": {
               "application/json": {
                 "schema": {
@@ -2673,6 +3049,27 @@
         "security": [
           {
             "debug": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO."
+            },
+            "required": false,
+            "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO.",
+            "name": "x-produdoc-debug",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -2696,7 +3093,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO: fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token (quando há DEBUG_TOKEN) ou POST/PUT sem x-produdoc-debug",
             "content": {
               "application/json": {
                 "schema": {
@@ -2717,6 +3114,12 @@
         "security": [
           {
             "debug": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
           }
         ],
         "responses": {
@@ -2742,7 +3145,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO: fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token (quando há DEBUG_TOKEN) ou POST/PUT sem x-produdoc-debug",
             "content": {
               "application/json": {
                 "schema": {
@@ -2763,6 +3166,27 @@
         "security": [
           {
             "debug": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO."
+            },
+            "required": false,
+            "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO.",
+            "name": "x-produdoc-debug",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -2786,7 +3210,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO (fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token quando há DEBUG_TOKEN, ou POST/PUT sem x-produdoc-debug) ou DEBUG_SO_FICTICIO (telefone fora das famílias fictícias)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2807,6 +3231,12 @@
         "security": [
           {
             "debug": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
           }
         ],
         "parameters": [
@@ -2831,7 +3261,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO (fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token quando há DEBUG_TOKEN, ou POST/PUT sem x-produdoc-debug) ou DEBUG_SO_FICTICIO (telefone fora das famílias fictícias)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2852,6 +3282,12 @@
         "security": [
           {
             "debug": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
           }
         ],
         "responses": {
@@ -2877,7 +3313,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO: fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token (quando há DEBUG_TOKEN) ou POST/PUT sem x-produdoc-debug",
             "content": {
               "application/json": {
                 "schema": {
@@ -2900,6 +3336,12 @@
             "debug": []
           }
         ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
+          }
+        ],
         "parameters": [
           {
             "schema": {
@@ -2908,6 +3350,19 @@
             "required": true,
             "name": "cenario",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO."
+            },
+            "required": false,
+            "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO.",
+            "name": "x-produdoc-debug",
+            "in": "header"
           }
         ],
         "responses": {
@@ -2922,7 +3377,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO: fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token (quando há DEBUG_TOKEN) ou POST/PUT sem x-produdoc-debug",
             "content": {
               "application/json": {
                 "schema": {

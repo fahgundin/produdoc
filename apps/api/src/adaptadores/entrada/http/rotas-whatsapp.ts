@@ -6,7 +6,8 @@ import type {
 } from '@produdoc/aplicacao';
 import { WebhookWhatsAppSchema, type WebhookWhatsAppDto } from '@produdoc/contratos';
 import type { FastifyInstance } from 'fastify';
-import { resumoDoErro } from '../../../privacidade';
+import type { NumeroPermitido } from '../../../numeros-permitidos';
+import { resumoDoErro, semDadosPessoais } from '../../../privacidade';
 
 export interface MensagemDoWebhook {
   /** `key.id` da Evolution: identifica a entrega para não atender duas vezes. */
@@ -64,11 +65,12 @@ export type ResultadoDaMensagem =
   | { ok: false; mensagem: MensagemRecebida; erro: Error };
 
 async function atenderUma(
-  mensagem: MensagemRecebida,
+  { id, mensagem }: MensagemDoWebhook,
   atender: AtenderMensagemWhatsApp,
 ): Promise<ResultadoDaMensagem> {
   try {
-    return { ok: true, mensagem, resultado: await atender.executar(mensagem) };
+    // O `key.id` segue para o caso de uso, que o guarda na ficha e ignora a entrega repetida (#21).
+    return { ok: true, mensagem, resultado: await atender.executar({ ...mensagem, id }) };
   } catch (erro) {
     return { ok: false, mensagem, erro: erro instanceof Error ? erro : new Error(String(erro)) };
   }
@@ -88,10 +90,16 @@ export async function processarWebhook(
   const lido = lerWebhook(corpo);
   if (!lido.valido) return lido;
   const resultados: ResultadoDaMensagem[] = [];
-  for (const { mensagem } of lido.mensagens) {
-    resultados.push(await atenderUma(mensagem, atender));
+  for (const recebida of lido.mensagens) {
+    resultados.push(await atenderUma(recebida, atender));
   }
   return { valido: true, resultados };
+}
+
+/** O que vai para o log: nunca o conteúdo da mensagem (pode ter CPF e dado de família). */
+export function resumoParaLog(resultado: ResultadoDoAtendimento) {
+  const { acao } = resultado;
+  return 'fichaId' in resultado ? { acao, fichaId: resultado.fichaId } : { acao };
 }
 
 /** Compara em tempo constante; sem segredo configurado, ninguém entra. */
@@ -110,7 +118,7 @@ const IDS_LEMBRADOS = 5_000;
  */
 export function rotasDoWhatsApp(
   app: FastifyInstance,
-  deps: { atender: AtenderMensagemWhatsApp; segredo: string },
+  deps: { atender: AtenderMensagemWhatsApp; segredo: string; permitido: NumeroPermitido },
 ) {
   const vistos = new Set<string>();
   let fila: Promise<void> = Promise.resolve();
@@ -139,25 +147,29 @@ export function rotasDoWhatsApp(
         req.log.warn({ problemas: lido.problemas }, 'webhook do WhatsApp fora do contrato');
         return resposta.status(200).send();
       }
-      for (const { id, mensagem } of lido.mensagens) {
-        if (!inedito(id)) continue;
+      for (const recebida of lido.mensagens) {
+        // Fora da lista (#66): nada é guardado nem respondido.
+        if (!deps.permitido(recebida.mensagem.telefone)) {
+          req.log.info('mensagem de número fora da lista descartada');
+          continue;
+        }
+        if (!inedito(recebida.id)) continue;
         fila = fila.then(async () => {
           // Logs sem dado pessoal: nada da fala do produtor nem `detail` do pg (traz o telefone).
-          const r = await atenderUma(mensagem, deps.atender);
-          if (r.ok) {
-            const { resultado } = r;
-            req.log.info(
-              {
-                acao: resultado.acao,
-                ...('fichaId' in resultado ? { fichaId: resultado.fichaId } : {}),
-              },
-              'mensagem do WhatsApp atendida',
-            );
-          } else {
+          const r = await atenderUma(recebida, deps.atender);
+          if (!r.ok) {
             req.log.warn(
               { erro: resumoDoErro(r.erro) },
               'mensagem do WhatsApp perdida (sem nova tentativa)',
             );
+          } else if (r.resultado.acao === 'recebida-sem-resposta') {
+            // Mensagem salva na ficha; só a resposta do bot não saiu.
+            req.log.warn(
+              { ...resumoParaLog(r.resultado), motivo: semDadosPessoais(r.resultado.motivo) },
+              'resposta do bot ao WhatsApp falhou',
+            );
+          } else {
+            req.log.info(resumoParaLog(r.resultado), 'mensagem do WhatsApp atendida');
           }
         });
       }
