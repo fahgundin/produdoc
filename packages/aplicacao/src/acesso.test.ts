@@ -51,4 +51,65 @@ describe('AcessoAFichas', () => {
     });
     expect(trilha.registros).toEqual([]);
   });
+
+  describe('guarda', () => {
+    const preparar = async () => {
+      const c = cenario();
+      const f = novaFicha({ id: 'f', telefone: '65999990001' });
+      f.atribuir({ instituicaoId: 'coop-1' }, 'sistema', new Date());
+      await c.repositorio.salvar(f);
+      return c;
+    };
+
+    it('guarda que lança: a ficha não é aberta e nada entra na trilha', async () => {
+      const { trilha, acesso } = await preparar();
+      await expect(
+        acesso.abrir(coop, 'f', 'alterou', () => {
+          throw new Error('recusada');
+        }),
+      ).rejects.toThrow('recusada');
+      expect(trilha.registros).toEqual([]);
+    });
+
+    it('guarda assíncrona que rejeita também é aguardada antes da trilha', async () => {
+      const { trilha, acesso } = await preparar();
+      await expect(
+        acesso.abrir(coop, 'f', 'alterou', async () => {
+          throw new Error('recusada depois');
+        }),
+      ).rejects.toThrow('recusada depois');
+      expect(trilha.registros).toEqual([]);
+    });
+
+    it('ficha invisível responde 404 sem chamar a guarda', async () => {
+      const { acesso } = await preparar();
+      let chamada = false;
+      await expect(
+        acesso.abrir(empaer, 'f', 'alterou', () => {
+          chamada = true;
+        }),
+      ).rejects.toMatchObject({ codigo: 'FICHA_NAO_ENCONTRADA' });
+      expect(chamada).toBe(false);
+    });
+
+    it('guarda que passa: abre e registra', async () => {
+      const { trilha, acesso } = await preparar();
+      await acesso.abrir(coop, 'f', 'alterou', () => undefined);
+      expect(trilha.registros.map((r) => r.acao)).toEqual(['alterou']);
+    });
+  });
+
+  it('visivel não registra; registrar grava depois', async () => {
+    const { repositorio, trilha, acesso } = cenario();
+    const f = novaFicha({ id: 'f', telefone: '65999990001' });
+    f.atribuir({ instituicaoId: 'coop-1' }, 'sistema', new Date());
+    await repositorio.salvar(f);
+    const ficha = await acesso.visivel(coop, 'f');
+    expect(trilha.registros).toEqual([]);
+    await acesso.registrar(coop, ficha.id, 'alterou');
+    expect(trilha.registros.map((r) => r.acao)).toEqual(['alterou']);
+    await expect(acesso.visivel(empaer, 'f')).rejects.toMatchObject({
+      codigo: 'FICHA_NAO_ENCONTRADA',
+    });
+  });
 });

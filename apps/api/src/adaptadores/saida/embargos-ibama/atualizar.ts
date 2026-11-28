@@ -3,8 +3,6 @@ import { stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import type { ReadableStream as FluxoWeb } from 'node:stream/web';
 import { dataDaBaseValida, dataNoFuturo, gravarBase } from './base';
-
-export { dataDaBaseValida };
 import { registrosCsv } from './csv';
 import { dataLegivel, indexarTermos } from './indexar';
 
@@ -58,9 +56,7 @@ export async function atualizarBaseDeEmbargos(
     }
     const modificado = resposta.headers.get('last-modified');
     dataDaBase ??=
-      modificado && !Number.isNaN(Date.parse(modificado))
-        ? dia(new Date(modificado))
-        : dia(new Date());
+      modificado && !Number.isNaN(Date.parse(modificado)) ? dia(new Date(modificado)) : dia(agora);
     fonte = Readable.fromWeb(resposta.body as FluxoWeb<Uint8Array>);
   }
 
@@ -88,7 +84,7 @@ export async function atualizarBaseDeEmbargos(
   await gravarBase(opcoes.destino, {
     versao: 1,
     dataDaBase,
-    geradaEm: new Date().toISOString(),
+    geradaEm: agora.toISOString(),
     termos,
   });
   return { dataDaBase, termos: termos.length };

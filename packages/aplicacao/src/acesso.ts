@@ -41,20 +41,31 @@ export class AcessoAFichas {
     ator: Ator,
     fichaId: string,
     acao: AcaoAuditada,
-    guarda?: (ficha: FichaFamilia) => void,
+    guarda?: (ficha: FichaFamilia) => void | Promise<void>,
   ): Promise<FichaFamilia> {
+    const ficha = await this.visivel(ator, fichaId);
+    await guarda?.(ficha);
+    await this.registrar(ator, fichaId, acao);
+    return ficha;
+  }
+
+  /** Busca a ficha conferindo só a visibilidade (404 se invisível), sem registrar na trilha. */
+  async visivel(ator: Ator, fichaId: string): Promise<FichaFamilia> {
     const ficha = await this.repositorio.buscarPorId(fichaId);
     if (!ficha || !podeVerFicha(ator, ficha)) {
       throw new ErroDeAplicacao('FICHA_NAO_ENCONTRADA', 'Ficha não encontrada');
     }
-    guarda?.(ficha);
+    return ficha;
+  }
+
+  /** Registra um acesso na trilha (para quem já usou `visivel` e só registra quando a ação acontece). */
+  async registrar(ator: Ator, fichaId: string, acao: AcaoAuditada): Promise<void> {
     await this.trilha.registrar({
       fichaId,
       usuarioId: ator.usuarioId,
       acao,
       em: this.relogio.agora(),
     });
-    return ficha;
   }
 
   /**

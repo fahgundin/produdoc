@@ -328,14 +328,74 @@ describe('ConsultaDeEmbargosEmArquivo e atualização da base', () => {
           '11144477735;2;E;2026-11-26;N;;;MT;Poconé;2026-11-20 00:00:00',
         ].join('\n'),
       );
-      const r = await atualizarBaseDeEmbargos({
-        origem: { arquivo },
-        destino,
-      });
-      // Sem data no primeiro registro, vale a reserva (modificação do arquivo), e a base grava essa mesma data.
+      const mtime = new Date('2026-11-26T12:00:00Z');
+      await utimes(arquivo, mtime, mtime);
+      const r = await atualizarBaseDeEmbargos({ origem: { arquivo }, destino, agora });
+      // Sem data no primeiro registro, vale a reserva (modificação do arquivo) para o limite e para a base.
+      expect(r.dataDaBase).toBe('2026-11-26');
       const base = await lerBase(destino);
-      expect(base.dataDaBase).toBe(r.dataDaBase);
-      expect(r.dataDaBase).not.toBe('2026-11-20');
+      expect(base.dataDaBase).toBe('2026-11-26');
+      // Com o limite 2026-11-26, as duas datas de embargo ficam; com a data tardia (11-20) cairiam.
+      expect(base.termos.map((t) => t.data)).toEqual(['2026-11-25', '2026-11-26']);
+    });
+
+    it('sem Last-Modified, a reserva do download é o relógio injetado, não o real', async () => {
+      const fetchFalso = (async () =>
+        new Response(await readFile(AMOSTRA), { status: 200 })) as unknown as typeof fetch;
+      const r = await atualizarBaseDeEmbargos({
+        origem: { url: 'https://exemplo.invalid/x', fetch: fetchFalso },
+        destino,
+        agora: () => new Date('2026-11-20T12:00:00Z'),
+      });
+      expect(r.dataDaBase).toBe('2026-11-20');
+      expect((await lerBase(destino)).geradaEm).toBe('2026-11-20T12:00:00.000Z');
+    });
+  });
+
+  describe('base de data futura no arquivo', () => {
+    it('não substitui uma base boa em memória: recusada como "data-futura"', async () => {
+      await gerar(); // 2026-11-27
+      const agora = () => new Date('2026-11-28T12:00:00Z');
+      const consulta = new ConsultaDeEmbargosEmArquivo(destino, { agora, idadeMaximaDias: 30 });
+      expect((await consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).termos).toHaveLength(2);
+      await writeFile(
+        destino,
+        JSON.stringify({ versao: 1, dataDaBase: '2099-01-01', geradaEm: '', termos: [] }),
+      );
+      const depois = new Date(Date.now() + 20000);
+      await utimes(destino, depois, depois);
+      expect(await consulta.recarregarSeMudou()).toBe('data-futura');
+      const r = await consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS);
+      expect(r.dataDaBase).toBe('2026-11-27');
+      expect(r.termos).toHaveLength(2);
+    });
+
+    it('sem base anterior, a data futura deixa a base indisponível com mensagem própria', async () => {
+      await writeFile(
+        destino,
+        JSON.stringify({ versao: 1, dataDaBase: '2099-01-01', geradaEm: '', termos: [] }),
+      );
+      const consulta = new ConsultaDeEmbargosEmArquivo(destino, {
+        agora: () => new Date('2026-11-28T12:00:00Z'),
+      });
+      expect(await consulta.recarregarSeMudou()).toBe('data-futura');
+      await expect(consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).rejects.toMatchObject({
+        codigo: 'BASE_DE_EMBARGOS_INDISPONIVEL',
+        message: expect.stringContaining('futuro'),
+      });
+    });
+  });
+
+  it('sem idadeMaximaDias informada, vale o limite padrão: base de 0000-01-01 não dá "sem embargo"', async () => {
+    await writeFile(
+      destino,
+      JSON.stringify({ versao: 1, dataDaBase: '0000-01-01', geradaEm: '', termos: [] }),
+    );
+    const consulta = new ConsultaDeEmbargosEmArquivo(destino, {
+      agora: () => new Date('2026-11-28T12:00:00Z'),
+    });
+    await expect(consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).rejects.toMatchObject({
+      codigo: 'BASE_DE_EMBARGOS_DESATUALIZADA',
     });
   });
 

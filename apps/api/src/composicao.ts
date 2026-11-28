@@ -51,7 +51,10 @@ import {
   MensageiroDeDesenvolvimento,
   TranscritorDeDesenvolvimento,
 } from './adaptadores/saida/desenvolvimento/simulacoes';
-import { ConsultaDeEmbargosEmArquivo } from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
+import {
+  ConsultaDeEmbargosEmArquivo,
+  IDADE_MAXIMA_PADRAO_DIAS,
+} from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
 import { PoliticaDeEmbargoDeDemonstracao } from './adaptadores/saida/politica-de-embargo';
 import { SemConsentimentoRegistrado } from './adaptadores/saida/sem-consentimento-registrado';
 import { MensageiroConsole } from './adaptadores/saida/mensageiro-console';
@@ -176,7 +179,6 @@ export interface ConfigDosEmbargos {
   avisos: string[];
 }
 
-export const IDADE_MAXIMA_PADRAO_DIAS = 30;
 export const RECARGA_PADRAO_MINUTOS = 60;
 
 /** Lê as variáveis dos embargos. Inteiro menor que 1, vazio ou não numérico é recusado e vira o padrão. */

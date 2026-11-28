@@ -731,13 +731,19 @@ describe('POST /fichas/:id/checagens/embargo', () => {
             agora: () => new Date('2026-11-28T12:00:00Z'),
           }),
         });
+        const antes = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
         const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
         expect(r.statusCode).toBe(503);
         expect(ErroSchema.parse(r.json()).codigo).toBe('BASE_DE_EMBARGOS_INDISPONIVEL');
-        const ficha = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
-        expect(ficha.documentos.find((d) => d.tipo === 'consulta-embargo')?.situacao).not.toBe(
-          'conferido',
+        const depois = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+        expect(depois.documentos.find((d) => d.tipo === 'consulta-embargo')).toEqual(
+          antes.documentos.find((d) => d.tipo === 'consulta-embargo'),
         );
+        // O 503 não alterou nada: a trilha não ganha "alterou".
+        const trilha = AcessosDaFichaSchema.parse(
+          (await pedir({ url: '/fichas/demo-1/acessos' }, 'gestora')).json(),
+        );
+        expect(trilha.itens.filter((a) => a.acao === 'alterou')).toEqual([]);
       } finally {
         await rm(pasta, { recursive: true, force: true });
       }

@@ -13,10 +13,14 @@ interface BaseCarregada {
 }
 
 /** Resultado de uma tentativa de carga: o motivo, para quem chama poder logar (sem CPF). */
-export type MotivoDaCarga = 'ausente' | 'ilegivel' | 'corrompida' | 'inalterada' | 'recarregada';
+export type MotivoDaCarga =
+  'ausente' | 'ilegivel' | 'corrompida' | 'data-futura' | 'inalterada' | 'recarregada';
+
+/** Limite padrão da idade da base: sem limite explícito, nunca vale base de qualquer idade. */
+export const IDADE_MAXIMA_PADRAO_DIAS = 30;
 
 export interface OpcoesDaConsultaDeEmbargos {
-  /** Base mais velha que isso (pela `dataDaBase`) responde `BASE_DE_EMBARGOS_DESATUALIZADA`. Sem limite se omitido. */
+  /** Base mais velha que isso (pela `dataDaBase`) responde `BASE_DE_EMBARGOS_DESATUALIZADA`. Padrão: 30. */
   idadeMaximaDias?: number;
   /** Relógio injetável (testes). Padrão: agora. */
   agora?: () => Date;
@@ -50,6 +54,10 @@ export class ConsultaDeEmbargosEmArquivo implements ConsultaDeEmbargos {
     return this.emAndamento;
   }
 
+  private agora(): Date {
+    return this.opcoes.agora?.() ?? new Date();
+  }
+
   private async carregar(): Promise<MotivoDaCarga> {
     let mtimeMs: number;
     try {
@@ -61,6 +69,8 @@ export class ConsultaDeEmbargosEmArquivo implements ConsultaDeEmbargos {
     if (this.base && this.base.modificadoEm === mtimeMs) return 'inalterada';
     try {
       const lida = await lerBase(this.caminho);
+      // Data futura num arquivo novo: recusa e mantém a base anterior (como o arquivo corrompido).
+      if (dataNoFuturo(lida.dataDaBase, this.agora())) return 'data-futura';
       const porDocumento = new Map<string, TermoIndexado[]>();
       for (const t of lida.termos) {
         const lista = porDocumento.get(t.documento);
@@ -78,6 +88,8 @@ export class ConsultaDeEmbargosEmArquivo implements ConsultaDeEmbargos {
   /** Mensagem de por que a base não está disponível (sem CPF). */
   private semBase(): ErroDeAplicacao {
     const mensagens: Partial<Record<MotivoDaCarga, string>> = {
+      'data-futura':
+        'A data da base de embargos do Ibama está no futuro. Gere-a de novo com "pnpm --filter @produdoc/api embargos:atualizar".',
       corrompida:
         'A base de embargos do Ibama está corrompida. Gere-a de novo com "pnpm --filter @produdoc/api embargos:atualizar".',
       ilegivel:
@@ -93,17 +105,17 @@ export class ConsultaDeEmbargosEmArquivo implements ConsultaDeEmbargos {
   async consultarPorCpf(cpf: string): Promise<ResultadoDaConsultaDeEmbargos> {
     if (!this.base) await this.recarregarSeMudou();
     if (!this.base) throw this.semBase();
-    const agora = this.opcoes.agora?.() ?? new Date();
+    const agora = this.agora();
     const idade = idadeDaBaseEmDias(this.base.dataDaBase, agora);
-    // Data inválida (NaN) ou no futuro nunca é "base recente": sem confiança na data, não há resposta.
-    if (Number.isNaN(idade) || dataNoFuturo(this.base.dataDaBase, agora)) {
+    // `lerBase` já recusa data inválida; aqui cobre o relógio que anda e a base futura em memória.
+    if (dataNoFuturo(this.base.dataDaBase, agora)) {
       throw new ErroDeAplicacao(
         'BASE_DE_EMBARGOS_INDISPONIVEL',
         'A data da base de embargos do Ibama é inválida ou está no futuro. Gere-a de novo com "pnpm --filter @produdoc/api embargos:atualizar".',
       );
     }
-    const limite = this.opcoes.idadeMaximaDias;
-    if (limite !== undefined && idade > limite) {
+    const limite = this.opcoes.idadeMaximaDias ?? IDADE_MAXIMA_PADRAO_DIAS;
+    if (idade > limite) {
       throw new ErroDeAplicacao(
         'BASE_DE_EMBARGOS_DESATUALIZADA',
         `A base de embargos do Ibama é de ${this.base.dataDaBase} (${idade} dias; o limite é ${limite}). Atualize com "pnpm --filter @produdoc/api embargos:atualizar".`,

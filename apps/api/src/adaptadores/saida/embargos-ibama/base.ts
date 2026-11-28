@@ -23,7 +23,11 @@ export interface BaseDeEmbargos {
   termos: TermoIndexado[];
 }
 
-/** Folga de um dia para a data da base estar "no futuro" (fusos: o Ibama publica em horário de Brasília). */
+/**
+ * Folga para a data da base estar "no futuro". A comparação é toda em UTC: "hoje" é a data UTC de `agora`,
+ * e vale a data de até 1 dia à frente dela. Isso tolera quem já está no dia seguinte (fusos à frente de
+ * UTC) e não é uma folga para o horário de Brasília, que fica atrás de UTC.
+ */
 export const FOLGA_DE_DATA_FUTURA_DIAS = 1;
 const DIA_EM_MS = 86_400_000;
 
