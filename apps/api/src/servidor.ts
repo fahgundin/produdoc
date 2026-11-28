@@ -1,5 +1,6 @@
 import { conectarPostgres } from './adaptadores/saida/postgres';
-import { montarApp, type Dependencias } from './composicao';
+import { ConsultaDeEmbargosEmArquivo } from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
+import { caminhoDaBaseDeEmbargos, montarApp, type Dependencias } from './composicao';
 import { carregarDadosFicticios, carregarLoginsDeDemonstracao } from './dados-ficticios';
 
 /** Com DATABASE_URL, persiste no PostgreSQL (migrations aplicadas ao subir); sem ela, em memória. */
@@ -10,7 +11,22 @@ const persistencia: Partial<Dependencias> = postgres
   ? { repositorio: postgres.repositorio, usuarios: postgres.usuarios, trilha: postgres.trilha }
   : {};
 
-const { app, dependencias } = montarApp(persistencia);
+// Base de embargos do Ibama: carregada na subida e recarregada quando o arquivo muda (carga periódica,
+// nunca uma consulta externa por requisição).
+const embargos = new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos());
+const { app, dependencias } = montarApp({ ...persistencia, consultaDeEmbargos: embargos });
+if (await embargos.recarregarSeMudou()) {
+  app.log.info('Base de embargos do Ibama carregada.');
+} else {
+  app.log.warn(
+    'Base de embargos do Ibama ausente: rode "pnpm --filter @produdoc/api embargos:atualizar".',
+  );
+}
+const recarga = setInterval(
+  () => void embargos.recarregarSeMudou(),
+  Number(process.env.EMBARGOS_RECARGA_MINUTOS ?? 60) * 60_000,
+);
+recarga.unref();
 if (postgres) {
   app.addHook('onClose', postgres.fechar);
   app.log.info({ migracoesAplicadas: postgres.migracoesAplicadas }, 'PostgreSQL conectado');

@@ -11,6 +11,7 @@ describe('contratos', () => {
       '/fichas/{id}',
       '/fichas/{id}/acessos',
       '/fichas/{id}/atribuicao',
+      '/fichas/{id}/checagens/embargo',
       '/fichas/{id}/dados/{campo}',
       '/fichas/{id}/dados/{campo}/confirmacao',
       '/fichas/{id}/documentos/{tipo}',

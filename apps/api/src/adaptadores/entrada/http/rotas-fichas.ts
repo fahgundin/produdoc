@@ -1,6 +1,7 @@
 import type {
   AtribuirFicha,
   AtualizarDocumento,
+  ChecarEmbargoDaFicha,
   ConfirmarDadoCadastral,
   ConsultarFicha,
   CriarFicha,
@@ -19,6 +20,7 @@ import {
   registrarDadoEntradaDoCampo,
   TipoDeDocumentoSchema,
   type AcessosDaFichaDto,
+  type ChecagemDeEmbargoDto,
   type ListaDeFichasDto,
 } from '@produdoc/contratos';
 import type { FastifyInstance } from 'fastify';
@@ -36,6 +38,7 @@ export interface CasosDeUsoDoPainel {
   mudarEtapa: MudarEtapa;
   atribuirFicha: AtribuirFicha;
   listarAcessos: ListarAcessosDaFicha;
+  checarEmbargo: ChecarEmbargoDaFicha;
 }
 
 /** Remove chaves com `undefined` (exactOptionalPropertyTypes). */
@@ -131,5 +134,17 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
     return {
       itens: acessos.map((a) => ({ usuarioId: a.usuarioId, acao: a.acao, em: a.em.toISOString() })),
     } satisfies AcessosDaFichaDto;
+  });
+
+  // Checagem sob demanda do intermediário (a automática depende do consentimento, #9).
+  app.post('/fichas/:id/checagens/embargo', async (req) => {
+    const { id } = ParamsDaFicha.parse(req.params);
+    const r = await casos.checarEmbargo.executar({ ator: atorDe(req), fichaId: id });
+    return {
+      situacao: r.situacao,
+      dataDaBase: r.dataDaBase,
+      termos: r.termos,
+      ficha: paraDetalhe(r.ficha),
+    } satisfies ChecagemDeEmbargoDto;
   });
 }

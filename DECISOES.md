@@ -9,3 +9,4 @@ Append-only. Formato: `- AAAA-MM-DD — decisão — quem decidiu`. Decisões de
 - 2026-11-28 — Login do intermediário volta ao MVP (#16), com visibilidade por instituição, trilha de acesso e logins de demonstração fictícios documentados no README (ADR 0005) — fahgundin
 - 2026-11-28 — Persistência em PostgreSQL com `pg` e SQL à mão; ficha guardada como documento JSONB; mesma bateria de testes para memória e PostgreSQL, obrigatória no CI (ADR 0006) — fahgundin
 - 2026-11-28 — WhatsApp pela Evolution API v2.3.8 (não oficial) no lugar da Cloud API; chip exclusivo e dados fictícios na demonstração — Cuasare
+- 2026-11-28 — Checagem de embargo do Ibama sobre base aberta carregada por comando e guardada em arquivo indexado (sem nome de pessoa), não no PostgreSQL; até o consentimento (#9) só roda acionada pelo intermediário, sem checagem automática ou em lote — fahgundin

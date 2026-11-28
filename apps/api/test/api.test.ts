@@ -1,5 +1,6 @@
 import {
   CifradorDeSenhaFalso,
+  ConsultaDeEmbargosFixa,
   GeradorDeIdSequencial,
   MensageiroEspiao,
   RelogioFixo,
@@ -15,6 +16,7 @@ import {
   ErroSchema,
   FichaDetalheSchema,
   AcessosDaFichaSchema,
+  ChecagemDeEmbargoSchema,
   ListaDeFichasSchema,
   PapelSchema,
   SessaoSchema,
@@ -39,7 +41,7 @@ import {
   TIPOS_DE_POSSE,
 } from '@produdoc/dominio';
 import { describe, expect, it } from 'vitest';
-import { montarApp } from '../src/composicao';
+import { montarApp, type Dependencias } from '../src/composicao';
 import {
   carregarDadosFicticios,
   carregarLoginsDeDemonstracao,
@@ -58,7 +60,7 @@ const EMAILS = {
 } as const;
 type Quem = keyof typeof EMAILS;
 
-const montar = async () => {
+const montar = async (sobrescritas: Partial<Dependencias> = {}) => {
   const repositorio = new RepositorioDeFichasEmMemoria();
   const usuarios = new RepositorioDeUsuariosEmMemoria();
   const trilha = new TrilhaDeAuditoriaEmMemoria();
@@ -77,6 +79,7 @@ const montar = async () => {
     relogio: new RelogioFixo(),
     tokenDeVerificacaoWhatsApp: 'segredo',
     log: false,
+    ...sobrescritas,
   });
 
   const tokens = new Map<Quem, string>();
@@ -526,5 +529,74 @@ describe('webhook do WhatsApp', () => {
       payload: { foo: 1 },
     });
     expect(lixo.statusCode).toBe(200);
+  });
+});
+
+describe('POST /fichas/:id/checagens/embargo', () => {
+  const comEmbargo = new ConsultaDeEmbargosFixa({
+    '52998224725': [{ numero: '569404-E', data: '2025-01-10', uf: 'MT', municipio: 'Poconé' }],
+  });
+
+  it('com embargo: irregular, número do termo e data da base no contrato, e CPF mascarado', async () => {
+    const { pedir } = await montar({ consultaDeEmbargos: comEmbargo });
+    const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
+    expect(r.statusCode).toBe(200);
+    const corpo = ChecagemDeEmbargoSchema.parse(r.json());
+    expect(corpo.situacao).toBe('irregular');
+    expect(corpo.dataDaBase).toBe('2026-11-27');
+    expect(corpo.termos[0]?.numero).toBe('569404-E');
+    const doc = corpo.ficha.documentos.find((d) => d.tipo === 'consulta-embargo');
+    expect(doc?.situacao).toBe('irregular');
+    expect(doc?.observacao).toContain('569404-E');
+    expect(r.body).not.toContain('52998224725');
+  });
+
+  it('sem embargo: conferido', async () => {
+    const { pedir } = await montar({ consultaDeEmbargos: new ConsultaDeEmbargosFixa() });
+    const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
+    expect(ChecagemDeEmbargoSchema.parse(r.json()).situacao).toBe('conferido');
+  });
+
+  it('ficha sem CPF → 422 CPF_NAO_INFORMADO', async () => {
+    const { pedir } = await montar({ consultaDeEmbargos: comEmbargo });
+    const criada = await pedir({
+      method: 'POST',
+      url: '/fichas',
+      payload: {
+        nomeResponsavel: 'Sem Cpf',
+        telefone: '65999990077',
+        municipio: 'Cáceres',
+        uf: 'MT',
+      },
+    });
+    const { id } = FichaDetalheSchema.parse(criada.json());
+    const r = await pedir({ method: 'POST', url: `/fichas/${id}/checagens/embargo` });
+    expect(r.statusCode).toBe(422);
+    expect(ErroSchema.parse(r.json()).codigo).toBe('CPF_NAO_INFORMADO');
+  });
+
+  it('ficha de outra instituição → 404', async () => {
+    const { pedir } = await montar({ consultaDeEmbargos: comEmbargo });
+    const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' }, 'empaer');
+    expect(r.statusCode).toBe(404);
+  });
+
+  it('exige sessão → 401', async () => {
+    const { app } = await montar({ consultaDeEmbargos: comEmbargo });
+    const r = await app.inject({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
+    expect(r.statusCode).toBe(401);
+  });
+
+  it('base não carregada (padrão) → 503 BASE_DE_EMBARGOS_INDISPONIVEL', async () => {
+    const { pedir } = await montar();
+    const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
+    expect(r.statusCode).toBe(503);
+    expect(ErroSchema.parse(r.json()).codigo).toBe('BASE_DE_EMBARGOS_INDISPONIVEL');
+  });
+
+  it('sem consentimento registrado (#9 pendente) a checagem sem operador fica bloqueada', async () => {
+    const { SemConsentimentoRegistrado } =
+      await import('../src/adaptadores/saida/sem-consentimento-registrado');
+    expect(await new SemConsentimentoRegistrado().registrado()).toBe(false);
   });
 });

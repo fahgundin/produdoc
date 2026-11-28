@@ -1,0 +1,194 @@
+import { createReadStream } from 'node:fs';
+import { mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { atualizarBaseDeEmbargos } from '../src/adaptadores/saida/embargos-ibama/atualizar';
+import { lerBase } from '../src/adaptadores/saida/embargos-ibama/base';
+import { ConsultaDeEmbargosEmArquivo } from '../src/adaptadores/saida/embargos-ibama/consulta-em-arquivo';
+import { registrosCsv } from '../src/adaptadores/saida/embargos-ibama/csv';
+import { indexarTermos } from '../src/adaptadores/saida/embargos-ibama/indexar';
+
+const AMOSTRA = join(import.meta.dirname, '../dados/termo_de_embargo_amostra.csv');
+// CPFs e CNPJ de teste da amostra fictícia.
+const CPF_COM_DOIS_TERMOS = '11144477735';
+const CPF_CANCELADO = '12345678909';
+const CPF_DESEMBARGADO = '39053344705';
+const CPF_FORMATADO_NA_BASE = '52998224725';
+const CNPJ = '11222333000181';
+
+async function* pedacos(texto: string, tamanho: number) {
+  for (let i = 0; i < texto.length; i += tamanho) yield texto.slice(i, i + tamanho);
+}
+
+describe('registrosCsv', () => {
+  it('lê campos com aspas, delimitador e quebra de linha dentro do campo, em pedaços pequenos', async () => {
+    const texto = '﻿"A";"B"\r\n"1";"x;y\nz"\r\n"2";"""q"""\r\n';
+    const lidos = [];
+    for await (const r of registrosCsv(pedacos(texto, 3))) lidos.push(r);
+    expect(lidos).toEqual([
+      { A: '1', B: 'x;y\nz' },
+      { A: '2', B: '"q"' },
+    ]);
+  });
+
+  it('aceita campos sem aspas e última linha sem quebra', async () => {
+    const lidos = [];
+    for await (const r of registrosCsv(pedacos('A;B\n1;2\n3;4', 100))) lidos.push(r);
+    expect(lidos).toEqual([
+      { A: '1', B: '2' },
+      { A: '3', B: '4' },
+    ]);
+  });
+});
+
+describe('indexarTermos (amostra fictícia no formato do Ibama)', () => {
+  const indexar = () =>
+    indexarTermos(registrosCsv(createReadStream(AMOSTRA, { encoding: 'utf-8' })), '2026-11-27');
+
+  it('guarda só embargos ativos com documento, e nada de nome', async () => {
+    const termos = await indexar();
+    expect(termos.map((t) => t.documento).sort()).toEqual(
+      [CPF_COM_DOIS_TERMOS, CPF_COM_DOIS_TERMOS, CNPJ, CPF_FORMATADO_NA_BASE].sort(),
+    );
+    expect(JSON.stringify(termos)).not.toMatch(/FICTICIA|EMPRESA|Sitio|Quebra/);
+  });
+
+  it('monta o número com a série e traz data, UF e município', async () => {
+    const termos = await indexar();
+    expect(termos.filter((t) => t.documento === CPF_COM_DOIS_TERMOS)).toEqual([
+      {
+        documento: CPF_COM_DOIS_TERMOS,
+        numero: '569404-E',
+        data: '2025-01-10',
+        uf: 'MT',
+        municipio: 'Poconé',
+      },
+      {
+        documento: CPF_COM_DOIS_TERMOS,
+        numero: '9P6RV2KM',
+        data: '2026-11-26',
+        uf: 'MT',
+        municipio: 'Poconé',
+      },
+    ]);
+  });
+
+  it('descarta data posterior à data da base (erro conhecido de digitação na base)', async () => {
+    const termos = await indexar();
+    const t = termos.find((x) => x.documento === CPF_FORMATADO_NA_BASE);
+    expect(t).toBeDefined();
+    expect(t).not.toHaveProperty('data');
+  });
+});
+
+describe('ConsultaDeEmbargosEmArquivo e atualização da base', () => {
+  let pasta: string;
+  let destino: string;
+  beforeEach(async () => {
+    pasta = await mkdtemp(join(tmpdir(), 'produdoc-embargos-'));
+    destino = join(pasta, 'base.json');
+  });
+  afterEach(async () => {
+    await rm(pasta, { recursive: true, force: true });
+  });
+
+  const gerar = () =>
+    atualizarBaseDeEmbargos({ origem: { arquivo: AMOSTRA }, destino, dataDaBase: '2026-11-27' });
+
+  it('sem arquivo de base: indisponível (nunca "sem embargo")', async () => {
+    const consulta = new ConsultaDeEmbargosEmArquivo(destino);
+    await expect(consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).rejects.toMatchObject({
+      codigo: 'BASE_DE_EMBARGOS_INDISPONIVEL',
+    });
+  });
+
+  it('consulta por CPF: devolve termos ativos e a data da base', async () => {
+    await gerar();
+    const consulta = new ConsultaDeEmbargosEmArquivo(destino);
+    const r = await consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS);
+    expect(r.dataDaBase).toBe('2026-11-27');
+    expect(r.termos.map((t) => t.numero)).toEqual(['569404-E', '9P6RV2KM']);
+    expect(r.termos[0]).toEqual({
+      numero: '569404-E',
+      data: '2025-01-10',
+      uf: 'MT',
+      municipio: 'Poconé',
+    });
+  });
+
+  it('CPF sem termo ativo (cancelado, desembargado ou ausente) volta vazio', async () => {
+    await gerar();
+    const consulta = new ConsultaDeEmbargosEmArquivo(destino);
+    for (const cpf of [CPF_CANCELADO, CPF_DESEMBARGADO, '00000000191']) {
+      expect((await consulta.consultarPorCpf(cpf)).termos).toEqual([]);
+    }
+  });
+
+  it('acha CPF que a base publica com pontuação', async () => {
+    await gerar();
+    const r = await new ConsultaDeEmbargosEmArquivo(destino).consultarPorCpf(CPF_FORMATADO_NA_BASE);
+    expect(r.termos.map((t) => t.numero)).toEqual(['500-E']);
+  });
+
+  it('o arquivo de base não contém nome de pessoa', async () => {
+    await gerar();
+    expect(await readFile(destino, 'utf-8')).not.toMatch(/FICTICIA|EMPRESA/);
+  });
+
+  it('recarrega quando o arquivo muda e mantém a base antiga se o novo estiver corrompido', async () => {
+    await gerar();
+    const consulta = new ConsultaDeEmbargosEmArquivo(destino);
+    expect((await consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).dataDaBase).toBe('2026-11-27');
+
+    await atualizarBaseDeEmbargos({
+      origem: { arquivo: AMOSTRA },
+      destino,
+      dataDaBase: '2026-12-01',
+    });
+    const futuro = new Date(Date.now() + 5000);
+    await utimes(destino, futuro, futuro);
+    expect(await consulta.recarregarSeMudou()).toBe(true);
+    expect((await consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).dataDaBase).toBe('2026-12-01');
+    expect(await consulta.recarregarSeMudou()).toBe(false);
+
+    await writeFile(destino, '{ quebrado');
+    const depois = new Date(Date.now() + 10000);
+    await utimes(destino, depois, depois);
+    await expect(consulta.recarregarSeMudou()).resolves.toBe(false);
+    expect((await consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).dataDaBase).toBe('2026-12-01');
+  });
+
+  it('baixa pela URL com fetch injetado, usa Last-Modified como data da base e grava de forma atômica', async () => {
+    const csv = await readFile(AMOSTRA);
+    const chamadas: string[] = [];
+    const fetchFalso = (async (url: string) => {
+      chamadas.push(url);
+      return new Response(csv, {
+        status: 200,
+        headers: { 'last-modified': 'Fri, 27 Nov 2026 03:52:54 GMT' },
+      });
+    }) as unknown as typeof fetch;
+    const r = await atualizarBaseDeEmbargos({
+      origem: { url: 'https://exemplo.invalid/termo.csv', fetch: fetchFalso },
+      destino,
+    });
+    expect(chamadas).toEqual(['https://exemplo.invalid/termo.csv']);
+    expect(r).toEqual({ dataDaBase: '2026-11-27', termos: 4 });
+    expect((await lerBase(destino)).dataDaBase).toBe('2026-11-27');
+    expect((await stat(destino)).isFile()).toBe(true);
+  });
+
+  it('download com erro HTTP não toca na base existente', async () => {
+    await gerar();
+    const antes = await readFile(destino, 'utf-8');
+    const fetchFalso = (async () => new Response('x', { status: 503 })) as unknown as typeof fetch;
+    await expect(
+      atualizarBaseDeEmbargos({
+        origem: { url: 'https://exemplo.invalid/x', fetch: fetchFalso },
+        destino,
+      }),
+    ).rejects.toThrow(/503/);
+    expect(await readFile(destino, 'utf-8')).toBe(antes);
+  });
+});

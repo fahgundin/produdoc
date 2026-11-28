@@ -39,10 +39,8 @@ const montar = async (opcoes: { consentidas?: string[]; indisponivel?: boolean }
   return { repositorio, trilha, consulta, caso };
 };
 
-const doc = async (
-  repositorio: Awaited<ReturnType<typeof montar>>['repositorio'],
-  id: string,
-) => (await repositorio.buscarPorId(id))?.documentos.find((d) => d.tipo === 'consulta-embargo');
+const doc = async (repositorio: Awaited<ReturnType<typeof montar>>['repositorio'], id: string) =>
+  (await repositorio.buscarPorId(id))?.documentos.find((d) => d.tipo === 'consulta-embargo');
 
 describe('ChecarEmbargoDaFicha (acionada pelo intermediário)', () => {
   it('sem embargo: documento conferido, com a data da base no resultado e na observação', async () => {
