@@ -40,5 +40,21 @@ export async function carregarDadosFicticios(repo: RepositorioDeFichas, agora = 
   ana.atualizarDocumento('cpf', 'conferido', agora);
   ana.atualizarDocumento('car', 'irregular', agora, 'CAR com notificação pendente de resposta');
 
+  // Dados cadastrais fictícios: parte veio por áudio (rascunho), parte conferida pelo intermediário.
+  maria.registrarDado('tipoDePosse', 'propria', 'intermediario', agora);
+  maria.registrarDado('areaHectares', 18, 'audio', agora);
+  maria.registrarDado('atividades', ['pecuaria-de-leite', 'horticultura'], 'audio', agora);
+  maria.registrarDado(
+    'membros',
+    [
+      { nome: 'Maria das Dores Exemplo', parentesco: 'responsavel', cpf: '52998224725', idade: 63 },
+      { nome: 'João Exemplo', parentesco: 'conjuge', idade: 66 },
+    ],
+    'audio',
+    agora,
+  );
+  ana.registrarDado('comunidade', 'Assentamento Exemplo', 'audio', agora);
+  ana.registrarDado('tipoDePosse', 'assentamento', 'audio', agora);
+
   for (const f of fichas) await repo.salvar(f);
 }

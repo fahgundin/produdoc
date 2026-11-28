@@ -1,6 +1,20 @@
-import type { Documento, FichaFamilia } from '@produdoc/dominio';
-import { CAMADA_DO_DOCUMENTO } from '@produdoc/dominio';
-import type { DocumentoDto, FichaDetalheDto, FichaResumoDto } from '@produdoc/contratos';
+import type {
+  CampoCadastral,
+  DadosCadastrais,
+  Documento,
+  FichaFamilia,
+  MembroDaFamilia,
+  NomeDoCampo,
+  ValoresCadastrais,
+} from '@produdoc/dominio';
+import { CAMADA_DO_DOCUMENTO, NOMES_DOS_CAMPOS } from '@produdoc/dominio';
+import type {
+  DadosCadastraisDto,
+  DocumentoDto,
+  FichaDetalheDto,
+  FichaResumoDto,
+  MembroDto,
+} from '@produdoc/contratos';
 
 /** Domínio → contrato. Único lugar onde a forma pública é montada. CPF nunca sai sem máscara. */
 const documento = (d: Documento): DocumentoDto => ({
@@ -10,6 +24,41 @@ const documento = (d: Documento): DocumentoDto => ({
   ...(d.observacao ? { observacao: d.observacao } : {}),
   atualizadoEm: d.atualizadoEm.toISOString(),
 });
+
+const membro = ({ cpf, ...resto }: MembroDaFamilia): MembroDto => ({
+  ...resto,
+  cpfMascarado: cpf?.mascarado() ?? null,
+});
+
+/** Converte o valor de um campo; membros perdem o CPF aberto. */
+const valor = <C extends NomeDoCampo>(nome: C, v: ValoresCadastrais[C]) =>
+  nome === 'membros' ? (v as MembroDaFamilia[]).map(membro) : v;
+
+const data = (d: Date | undefined) => (d ? { confirmadoEm: d.toISOString() } : {});
+
+const campo = <C extends NomeDoCampo>(nome: C, c: CampoCadastral<ValoresCadastrais[C]>) => ({
+  valor: valor(nome, c.valor),
+  origem: c.origem,
+  confirmacao: c.confirmacao,
+  registradoEm: c.registradoEm.toISOString(),
+  ...data(c.confirmadoEm),
+  historico: c.historico.map((h) => ({
+    valor: valor(nome, h.valor),
+    origem: h.origem,
+    confirmacao: h.confirmacao,
+    registradoEm: h.registradoEm.toISOString(),
+    ...data(h.confirmadoEm),
+    substituidoEm: h.substituidoEm.toISOString(),
+  })),
+});
+
+export const paraDadosCadastrais = (dados: DadosCadastrais): DadosCadastraisDto =>
+  Object.fromEntries(
+    NOMES_DOS_CAMPOS.flatMap((nome) => {
+      const c = dados.campo(nome);
+      return c ? [[nome, campo(nome, c)]] : [];
+    }),
+  ) as DadosCadastraisDto;
 
 export const paraResumo = (f: FichaFamilia): FichaResumoDto => {
   const passo = f.proximoPasso();
@@ -30,5 +79,6 @@ export const paraDetalhe = (f: FichaFamilia): FichaDetalheDto => ({
   telefone: f.telefone.valor,
   cpfMascarado: f.cpf?.mascarado() ?? null,
   documentos: f.documentos.map(documento),
+  dadosCadastrais: paraDadosCadastrais(f.dados),
   criadaEm: f.criadaEm.toISOString(),
 });

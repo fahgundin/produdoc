@@ -1,9 +1,11 @@
 import {
   AtenderMensagemWhatsApp,
   AtualizarDocumento,
+  ConfirmarDadoCadastral,
   ConsultarFicha,
   CriarFicha,
   ListarFichas,
+  RegistrarDadoCadastral,
   type GeradorDeId,
   type Mensageiro,
   type Relogio,
@@ -57,6 +59,8 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     consultarFicha: new ConsultarFicha(d.repositorio),
     listarFichas: new ListarFichas(d.repositorio),
     atualizarDocumento: new AtualizarDocumento(d.repositorio, d.mensageiro, d.relogio),
+    registrarDado: new RegistrarDadoCadastral(d.repositorio, d.relogio),
+    confirmarDado: new ConfirmarDadoCadastral(d.repositorio, d.relogio),
   });
   rotasDoWhatsApp(app, {
     atender: new AtenderMensagemWhatsApp(
