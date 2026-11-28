@@ -9,6 +9,7 @@ import {
   montarApp,
   type Dependencias,
 } from './composicao';
+import { resumoDoErro } from './privacidade';
 import { carregarDadosFicticios, carregarLoginsDeDemonstracao } from './dados-ficticios';
 
 /** Com DATABASE_URL, persiste no PostgreSQL (migrations aplicadas ao subir); sem ela, em memória. */
@@ -20,6 +21,8 @@ const persistencia: Partial<Dependencias> = postgres
       repositorio: postgres.repositorio,
       usuarios: postgres.usuarios,
       trilha: postgres.trilha,
+      caixaDeEntrada: postgres.caixaDeEntrada,
+      caixaDeSaida: postgres.caixaDeSaida,
       diagnosticoDaPersistencia: {
         porta: 'persistência (fichas, usuários, trilha)',
         adaptador: 'PostgreSQL',
@@ -39,7 +42,7 @@ const configEmbargos = configDosEmbargos(process.env);
 const embargos = new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos(), {
   idadeMaximaDias: configEmbargos.idadeMaximaDias,
 });
-const { app, appDebug, dependencias } = montarApp({
+const { app, appDebug, dependencias, varrerCaixas } = montarApp({
   ...persistencia,
   debug,
   consultaDeEmbargos: embargos,
@@ -70,6 +73,22 @@ const recarga = setInterval(
   configEmbargos.recargaMinutos * 60_000,
 );
 recarga.unref();
+// Worker das caixas do WhatsApp (#47): novas tentativas e recuperação do que um reinício deixou preso.
+// Sem sobreposição: uma varredura só começa quando a anterior terminou.
+let varrendo = false;
+const varredura = setInterval(() => {
+  if (varrendo) return;
+  varrendo = true;
+  varrerCaixas()
+    .catch((erro: unknown) =>
+      app.log.error({ erro: resumoDoErro(erro) }, 'varredura das caixas falhou'),
+    )
+    .finally(() => {
+      varrendo = false;
+    });
+}, dependencias.tentativas.varreduraMs);
+varredura.unref();
+app.addHook('onClose', async () => clearInterval(varredura));
 if (postgres) {
   app.addHook('onClose', postgres.fechar);
   app.log.info({ migracoesAplicadas: postgres.migracoesAplicadas }, 'PostgreSQL conectado');

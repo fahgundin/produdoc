@@ -23,3 +23,4 @@ export {
   TrilhaDeAuditoriaEmMemoria,
 } from '@produdoc/aplicacao/testes';
 export { RegistroDeTranscricoesEmMemoria } from '@produdoc/aplicacao/testes';
+export { CaixaDeEntradaEmMemoria, CaixaDeSaidaEmMemoria } from '@produdoc/aplicacao/testes';

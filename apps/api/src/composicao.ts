@@ -7,6 +7,12 @@ import {
   AtribuirFicha,
   AtualizarDocumento,
   ChecarEmbargoDaFicha,
+  EnviarRespostas,
+  POLITICA_PADRAO_DE_TENTATIVAS,
+  ProcessarEntrada,
+  type CaixaDeEntrada,
+  type CaixaDeSaida,
+  type PoliticaDeTentativas,
   ConfirmarDadoCadastral,
   ConsultarFicha,
   CriarFicha,
@@ -44,13 +50,15 @@ import {
 import Fastify, { type FastifyBaseLogger } from 'fastify';
 import { rotasDeDebug } from './adaptadores/entrada/http/rotas-debug';
 import { rotasDeFichas } from './adaptadores/entrada/http/rotas-fichas';
-import { rotasDoWhatsApp } from './adaptadores/entrada/http/rotas-whatsapp';
+import { registrarResultado, rotasDoWhatsApp } from './adaptadores/entrada/http/rotas-whatsapp';
 import { exigirSessao, rotasDeSessao } from './adaptadores/entrada/http/sessao';
 import { tratarErro } from './adaptadores/entrada/http/tratador-de-erros';
 import { ArmazemDeMidiaEvolution } from './adaptadores/saida/armazem-de-midia-evolution';
 import { DescarteDeAudioLocal } from './adaptadores/saida/audios-locais';
 import { CifradorScrypt } from './adaptadores/saida/cifrador-scrypt';
 import {
+  CaixaDeEntradaEmMemoria,
+  CaixaDeSaidaEmMemoria,
   GeradorDeUuid,
   RegistroDeTranscricoesEmMemoria,
   RelogioDoSistema,
@@ -210,6 +218,11 @@ export interface Dependencias {
   /** Extrator de terceiros (Claude): só para a ficha que a política permitir. Ausente = desligado. */
   extratorExterno: ExtratorDeDados | undefined;
   politicaDeExtracaoExterna: PoliticaDeExtracaoExterna;
+  /** Mensagens recebidas, gravadas antes do 200 do webhook (#47). Em memória sem `DATABASE_URL`. */
+  caixaDeEntrada: CaixaDeEntrada;
+  /** Respostas ao agricultor, gravadas antes do envio (#47). */
+  caixaDeSaida: CaixaDeSaida;
+  tentativas: ConfigDasTentativas;
   relogio: Relogio;
   ids: GeradorDeId;
   /** Segredo que a Evolution manda no cabeçalho `x-webhook-secret`; vazio recusa tudo. */
@@ -220,6 +233,40 @@ export interface Dependencias {
   debug: ConfigDoDebug;
   /** Como a persistência aparece no diagnóstico do debug (o servidor informa quando usa PostgreSQL). */
   diagnosticoDaPersistencia: AdaptadorDiagnosticavel;
+}
+
+export interface ConfigDasTentativas {
+  politica: PoliticaDeTentativas;
+  /** `ENTRADA_VARREDURA_SEGUNDOS`: de quanto em quanto tempo o worker olha as caixas (padrão 30). */
+  varreduraMs: number;
+  avisos: string[];
+}
+
+/**
+ * Lê as variáveis das novas tentativas do WhatsApp (#47). Inteiro menor que 1, vazio ou não numérico é
+ * recusado e vira o padrão.
+ */
+export function configDasTentativas(env: Record<string, string | undefined>): ConfigDasTentativas {
+  const avisos: string[] = [];
+  const inteiro = (nome: string, padrao: number) => {
+    const bruto = env[nome];
+    if (bruto === undefined || bruto === '') return padrao;
+    const n = Number(bruto);
+    if (Number.isInteger(n) && n >= 1) return n;
+    avisos.push(`${nome}="${bruto}" é inválido (inteiro maior ou igual a 1): usando ${padrao}.`);
+    return padrao;
+  };
+  const p = POLITICA_PADRAO_DE_TENTATIVAS;
+  return {
+    politica: {
+      maxTentativas: inteiro('ENTRADA_MAX_TENTATIVAS', p.maxTentativas),
+      intervaloBaseMs: inteiro('ENTRADA_INTERVALO_SEGUNDOS', p.intervaloBaseMs / 1000) * 1000,
+      intervaloMaximoMs: p.intervaloMaximoMs,
+      travaMs: inteiro('ENTRADA_TRAVA_SEGUNDOS', p.travaMs / 1000) * 1000,
+    },
+    varreduraMs: inteiro('ENTRADA_VARREDURA_SEGUNDOS', 30) * 1000,
+    avisos,
+  };
 }
 
 export interface ConfigDosEmbargos {
@@ -351,6 +398,9 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
         ),
       ),
     politicaDeValidacao: new PoliticaDeValidacaoDeDemonstracao(),
+    caixaDeEntrada: new CaixaDeEntradaEmMemoria(),
+    caixaDeSaida: new CaixaDeSaidaEmMemoria(),
+    tentativas: configDasTentativas(process.env),
     repositorio: new RepositorioDeFichasEmMemoria(),
     usuarios: new RepositorioDeUsuariosEmMemoria(),
     trilha: new TrilhaDeAuditoriaEmMemoria(),
@@ -393,11 +443,19 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
   const app = Fastify({ logger: d.log });
   registro.log = app.log;
   for (const aviso of d.embargos.avisos) app.log.warn(aviso);
+  for (const aviso of d.tentativas.avisos) app.log.warn(aviso);
   app.setErrorHandler(tratarErro);
   app.get('/saude', async () => ({ ok: true }));
 
   // Sem sessão: login e webhook do WhatsApp (este exige o segredo da Evolution).
   rotasDeSessao(app, { entrar: new Entrar(d.usuarios, d.cifrador, d.sessoes) });
+  const respostas = new EnviarRespostas(
+    d.caixaDeSaida,
+    d.mensageiro,
+    d.repositorio,
+    d.relogio,
+    d.tentativas.politica,
+  );
   const atender = new AtenderMensagemWhatsApp(
     d.repositorio,
     d.mensageiro,
@@ -417,9 +475,16 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     new ValidarCadastro(d.repositorio, d.validador, d.politicaDeValidacao, d.relogio),
     // No debug o áudio é simulado: nada é baixado da Evolution.
     d.debug.habilitado ? SEM_DOWNLOAD : d.midia,
+    respostas,
+  );
+  const entradas = new ProcessarEntrada(
+    d.caixaDeEntrada,
+    atender,
+    d.relogio,
+    d.tentativas.politica,
   );
   const webhook = rotasDoWhatsApp(app, {
-    atender,
+    processar: entradas,
     segredo: d.segredoDoWebhookWhatsApp,
     permitido: d.numeroPermitido,
   });
@@ -481,6 +546,16 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     dependencias: d,
     debug: ferramentasDeDebug?.estado,
     webhookOcioso: webhook.ocioso,
+    /**
+     * Uma varredura das caixas (#47): recupera o que um reinício deixou preso e tenta de novo o que
+     * falhou e já venceu a espera. O servidor a chama de tempos em tempos; os testes, com relógio fixo.
+     */
+    varrerCaixas: async () => {
+      const atendidas = await entradas.processarPendentes();
+      for (const r of atendidas) registrarResultado(app.log, r);
+      const enviadas = await respostas.tentarPendentes();
+      return { atendidas: atendidas.length, ...enviadas };
+    },
   };
 }
 

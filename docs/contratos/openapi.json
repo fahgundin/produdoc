@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "2.6.0",
+    "version": "2.7.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -3410,6 +3410,9 @@
           },
           "401": {
             "description": "Segredo ausente ou errado"
+          },
+          "500": {
+            "description": "Não foi possível gravar a mensagem na caixa de entrada; a Evolution reenvia (ADR 0013)"
           }
         }
       }

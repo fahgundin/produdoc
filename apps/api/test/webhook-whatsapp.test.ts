@@ -1,4 +1,5 @@
 import {
+  CaixaDeEntradaEmMemoria,
   ExtratorFixo,
   GeradorDeIdSequencial,
   MensageiroEspiao,
@@ -244,5 +245,93 @@ describe('relato do agricultor pelo webhook (#11)', () => {
     const depois = await repositorio.buscarPorTelefone('5565999990077');
     expect(depois?.dados.campo('tipoDePosse')?.valor).toBe('propria');
     expect(mensageiro.enviadas).toHaveLength(3);
+  });
+});
+
+describe('webhook: caixas de entrada e de saída (#47)', () => {
+  const nova = (id: string) => upsert({ id });
+
+  it('não conseguiu gravar a mensagem: responde 500 (a Evolution reenvia) e não atende', async () => {
+    class CaixaQuebrada extends CaixaDeEntradaEmMemoria {
+      override async registrar(): Promise<'nova' | 'repetida'> {
+        throw new Error('banco fora');
+      }
+    }
+    const { entregar, mensageiro, repositorio } = montar({ caixaDeEntrada: new CaixaQuebrada() });
+    expect((await entregar(nova('Q1'))).statusCode).toBe(500);
+    expect(mensageiro.enviadas).toHaveLength(0);
+    expect(await repositorio.listar({})).toHaveLength(0);
+  });
+
+  it('a Evolution reenvia a mesma mensagem, até ao mesmo tempo: uma ficha e uma resposta', async () => {
+    const { entregar, mensageiro, repositorio } = montar();
+    await Promise.all([entregar(nova('R1')), entregar(nova('R1')), entregar(nova('R1'))]);
+    await entregar(nova('R1'));
+    expect(await repositorio.listar({})).toHaveLength(1);
+    expect(mensageiro.enviadas).toHaveLength(1);
+  });
+
+  it('falha no atendimento: a mensagem fica na caixa e a varredura a atende depois da espera', async () => {
+    const relogio = new RelogioFixo();
+    const repositorio = new RepositorioDeFichasEmMemoria();
+    const salvar = repositorio.salvar.bind(repositorio);
+    let quebrar = true;
+    repositorio.salvar = async (f) => {
+      if (quebrar) throw new Error('banco fora 5565999990077');
+      await salvar(f);
+    };
+    const { entregar, mensageiro, varrerCaixas, dependencias } = montar({
+      relogio,
+      repositorio,
+      caixaDeEntrada: new CaixaDeEntradaEmMemoria(),
+    });
+    expect((await entregar(nova('F1'))).statusCode).toBe(200);
+    expect(mensageiro.enviadas).toHaveLength(0);
+    const entradas = dependencias.caixaDeEntrada as CaixaDeEntradaEmMemoria;
+    expect(entradas.ver('produdoc:F1')).toMatchObject({ estado: 'falhou', erro: 'Error' });
+    // Nada de telefone ou conteúdo no registro de erro.
+    expect(JSON.stringify(entradas.ver('produdoc:F1')?.erro)).not.toContain('5565');
+
+    quebrar = false;
+    expect(await varrerCaixas()).toMatchObject({ atendidas: 0 });
+    relogio.instante = new Date(relogio.instante.getTime() + 60_000);
+    expect(await varrerCaixas()).toMatchObject({ atendidas: 1 });
+    expect(mensageiro.enviadas).toHaveLength(1);
+    expect(entradas.ver('produdoc:F1')).toMatchObject({ estado: 'concluida' });
+    expect(entradas.ver('produdoc:F1')?.mensagem).toBeUndefined();
+  });
+
+  it('falha no envio: a ficha já mudou e a varredura só reenvia a resposta', async () => {
+    const relogio = new RelogioFixo();
+    const enviadas: string[] = [];
+    let falhar = false;
+    const mensageiro = {
+      async enviarTexto(_t: string, texto: string) {
+        if (falhar) throw new Error('rede');
+        enviadas.push(texto);
+      },
+    };
+    const { entregar, varrerCaixas, repositorio } = montar({ relogio, mensageiro });
+    // O número novo aceita o consentimento (#9) com o envio funcionando.
+    await entregar(nova('S0'));
+    await entregar(upsert({ id: 'S0b' }, { conversation: 'sim' }));
+    const antes = enviadas.length;
+    const contar = async (tipo: string) => {
+      const [f] = await repositorio.listar({});
+      return f?.eventos.filter((e) => e.tipo === tipo).length ?? 0;
+    };
+    const recebidas = await contar('mensagem-recebida');
+
+    falhar = true;
+    await entregar(upsert({ id: 'S1' }, { conversation: 'tenho 10 hectares' }));
+    expect(await contar('mensagem-recebida')).toBe(recebidas + 1);
+    expect(enviadas).toHaveLength(antes);
+
+    falhar = false;
+    relogio.instante = new Date(relogio.instante.getTime() + 60_000);
+    expect(await varrerCaixas()).toMatchObject({ enviadas: 1 });
+    expect(enviadas).toHaveLength(antes + 1);
+    expect(await contar('mensagem-recebida')).toBe(recebidas + 1);
+    expect(await contar('mensagem-enviada')).toBeGreaterThanOrEqual(1);
   });
 });
