@@ -8,6 +8,29 @@ const dataLegivel = (texto: string): string | undefined => {
   return m?.[1];
 };
 
+/** Colunas que a indexação lê. Sem qualquer uma delas a carga é recusada, em vez de errar em silêncio. */
+export const COLUNAS_OBRIGATORIAS = [
+  'CPF_CNPJ_EMBARGADO',
+  'NUM_TAD',
+  'SER_TAD',
+  'DAT_EMBARGO',
+  'SIT_CANCELADO',
+  'DES_STATUS_FORMULARIO',
+  'SIT_DESEMBARGO',
+  'UF',
+  'MUNICIPIO',
+] as const;
+
+function exigirColunas(registro: Record<string, string>) {
+  const faltam = COLUNAS_OBRIGATORIAS.filter((c) => !(c in registro));
+  if (faltam.length > 0) {
+    throw new Error(
+      `CSV do Ibama com formato inesperado: faltam as colunas ${faltam.join(', ')}. ` +
+        'Carga recusada (sem elas, termos desembargados ou cancelados contariam como ativos).',
+    );
+  }
+}
+
 /**
  * Do CSV de termos de embargo do Ibama, fica só o que é preciso para a consulta.
  * Embargo ativo = não cancelado (`SIT_CANCELADO`), status válido e sem desembargo (`SIT_DESEMBARGO`).
@@ -19,7 +42,12 @@ export async function indexarTermos(
   dataDaBase: string,
 ): Promise<TermoIndexado[]> {
   const termos: TermoIndexado[] = [];
+  let cabecalhoConferido = false;
   for await (const r of registros) {
+    if (!cabecalhoConferido) {
+      exigirColunas(r);
+      cabecalhoConferido = true;
+    }
     if (r.SIT_CANCELADO === 'S' || STATUS_INVALIDOS.has(r.DES_STATUS_FORMULARIO ?? '')) continue;
     if (r.SIT_DESEMBARGO === 'S') continue;
     const documento = (r.CPF_CNPJ_EMBARGADO ?? '').replace(/\D/g, '');

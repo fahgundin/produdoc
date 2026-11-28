@@ -86,5 +86,7 @@ termos ativos, e os demais casos (cancelado, desembargado, CNPJ, sem documento, 
   desembargo. A decisão final é do intermediário, que deve conferir o termo.
 - **Qualidade da fonte:** há termos sem CPF/CNPJ (não entram) e datas impossíveis (ex. ano 2925); a data é
   omitida quando é posterior à da base, mas o termo continua valendo.
-- A mudança de formato do CSV (nomes de colunas) quebra a carga; o teste com a amostra detecta, o download
-  real só é conferido manualmente.
+- **Mudança de formato do CSV:** a carga confere o cabeçalho (`CPF_CNPJ_EMBARGADO`, `NUM_TAD`, `SER_TAD`,
+  `DAT_EMBARGO`, `SIT_CANCELADO`, `DES_STATUS_FORMULARIO`, `SIT_DESEMBARGO`, `UF`, `MUNICIPIO`). Faltando
+  qualquer uma, a carga falha com erro claro e a base atual continua valendo, em vez de tratar tudo como
+  ativo. O teste usa um CSV de cabeçalho alterado; a amostra do repositório não detectaria a mudança da fonte.

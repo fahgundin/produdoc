@@ -82,6 +82,33 @@ describe('indexarTermos (amostra fictícia no formato do Ibama)', () => {
   });
 });
 
+describe('indexarTermos: cabeçalho do CSV', () => {
+  const csv = async (troca?: (cabecalho: string) => string) => {
+    const texto = await readFile(AMOSTRA, 'utf-8');
+    const [cabecalho, ...resto] = texto.split('\n');
+    return [troca ? troca(cabecalho ?? '') : cabecalho, ...resto].join('\n');
+  };
+  const indexar = async (texto: string) =>
+    indexarTermos(registrosCsv(pedacos(texto, 4096)), '2026-11-27');
+
+  it.each(['SIT_DESEMBARGO', 'SIT_CANCELADO', 'DES_STATUS_FORMULARIO', 'CPF_CNPJ_EMBARGADO'])(
+    'recusa a carga se a coluna %s sumir ou for renomeada (nunca tudo ativo)',
+    async (coluna) => {
+      const texto = await csv((c) => c.replace(`"${coluna}"`, `"${coluna}_NOVA"`));
+      await expect(indexar(texto)).rejects.toThrow(new RegExp(`${coluna}`));
+    },
+  );
+
+  it('o erro lista todas as colunas que faltam', async () => {
+    const texto = await csv((c) => c.replace('"UF"', '"X"').replace('"MUNICIPIO"', '"Y"'));
+    await expect(indexar(texto)).rejects.toThrow(/UF.*MUNICIPIO|MUNICIPIO.*UF/);
+  });
+
+  it('cabeçalho íntegro continua carregando', async () => {
+    expect((await indexar(await csv())).length).toBe(4);
+  });
+});
+
 describe('ConsultaDeEmbargosEmArquivo e atualização da base', () => {
   let pasta: string;
   let destino: string;
