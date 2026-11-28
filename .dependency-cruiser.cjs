@@ -48,6 +48,37 @@ module.exports = {
       },
     },
     {
+      name: 'debug-so-fala-por-contrato',
+      comment: 'O painel de debug (só desenvolvimento) conversa com a API só pelos contratos.',
+      severity: 'error',
+      from: { path: '^apps/debug' },
+      to: {
+        path: [
+          '^packages/(dominio|aplicacao)',
+          '^apps/(api|painel)',
+          '^@produdoc/(dominio|aplicacao|api|painel)',
+        ],
+      },
+    },
+    {
+      name: 'desenvolvimento-nao-vaza',
+      comment: 'Código de debug (#32) só é usado pela raiz de composição e pelas rotas de debug.',
+      severity: 'error',
+      from: {
+        path: '^apps/api/src',
+        pathNot: [
+          '^apps/api/src/composicao\\.ts$',
+          '^apps/api/src/servidor\\.ts$',
+          '^apps/api/src/desenvolvimento',
+          '^apps/api/src/adaptadores/saida/desenvolvimento',
+          '^apps/api/src/adaptadores/entrada/http/rotas-debug\\.ts$',
+        ],
+      },
+      to: {
+        path: ['^apps/api/src/desenvolvimento', '^apps/api/src/adaptadores/saida/desenvolvimento'],
+      },
+    },
+    {
       name: 'entrada-nao-conhece-saida',
       comment:
         'Adaptadores de entrada não usam adaptadores de saída; quem liga os dois é composicao.ts.',
