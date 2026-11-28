@@ -9,12 +9,19 @@ import type { RegistroDeTranscricoes } from '../portas/registro-de-transcricoes'
 import type { Relogio } from '../portas/relogio';
 import type { RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 import type { Transcricao, Transcritor } from '../portas/transcritor';
-import type { RegistrarRelatoDoAgricultor } from './registrar-relato-do-agricultor';
+import type {
+  RegistrarRelatoDoAgricultor,
+  ResultadoDoRelato,
+} from './registrar-relato-do-agricultor';
 import {
   ARQUIVO_GRANDE_DEMAIS,
   ARQUIVO_NAO_RECEBIDO,
   CONVITE_AO_OUTRO_LADO,
   CPF_ANOTADO,
+  DADOS_CONFIRMADOS,
+  PEDIDO_DE_CORRECAO,
+  textoDaDevolutiva,
+  textoDaMinhaFicha,
   CPF_NAO_CONFERE,
   FORMATO_NAO_ACEITO,
   PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO,
@@ -73,6 +80,9 @@ const RECUSA = /^\s*n[aã]o([\s,.!]+(n[aã]o( aceito)?|aceito))*[\s.!]*$/i;
 const SEGUNDOS_MAXIMOS_ANTES_DO_ACEITE = 10;
 /** Abaixo disso, o que se ouviu antes do aceite é ignorado e a pergunta se repete. */
 const CONFIANCA_MINIMA_PARA_CONSENTIMENTO = 0.5;
+const MINHA_FICHA = /\bminha ficha\b/i;
+/** NÃO à devolutiva, com ou sem a correção na sequência. "Não sei" não é um não. */
+const NEGACAO = /^\s*(n[aã]o(?!\s+sei)(?![\p{L}])|(est[aá]\s+)?errado)[\s,.!:;-]*/iu;
 const PEDIDO_DE_EXCLUSAO = /(apag|exclu)\S*.*\bdados\b/i;
 const CHAMAR_PESSOA = 'Certo. Vou chamar uma pessoa para falar com você por aqui.';
 const PEDIU_AJUDA_SEM_ACEITE = '[pediu ajuda antes do consentimento]';
@@ -117,8 +127,10 @@ const AUDIO_NAO_ENTENDIDO = '[áudio não entendido]';
  * - Pedido de ajuda: encaminha para uma pessoa (o bot resolve o simples e passa o resto adiante).
  * - CPF escrito ou falado, quando é o que se pede (ou a pessoa diz "CPF"): entra na ficha para
  *   conferência; o número não fica na conversa nem na transcrição e não vai ao extrator.
- * - Demais casos: o que o agricultor contou vira rascunho nos dados cadastrais (RegistrarRelato...) e
- *   a resposta é o próximo passo, um por vez. A devolutiva do que foi entendido é de outra issue.
+ * - "Minha ficha": devolve o resumo da ficha e o próximo passo.
+ * - Demais casos: o que o agricultor contou vira rascunho nos dados cadastrais (RegistrarRelato...).
+ *   Se algo foi anotado, a resposta é a devolutiva (SIM confirma, NÃO reabre); senão, o próximo
+ *   passo, um por vez.
  */
 export class AtenderMensagemWhatsApp {
   constructor(
@@ -159,7 +171,11 @@ export class AtenderMensagemWhatsApp {
       // intenção de resposta na caixa, o agricultor ficou sem retorno. Manda o próximo passo (a
       // mensagem já está na ficha e nada é registrado de novo).
       if (this.respostas && !(await this.respostas.existe(`${mensagem.id}:resposta:1`))) {
-        const falha = await responder(primeira, textoDoProximoPasso(primeira));
+        const pendentes = primeira.devolutivaPendente;
+        const falha = await responder(
+          primeira,
+          pendentes.length ? textoDaDevolutiva(primeira, pendentes) : textoDoProximoPasso(primeira),
+        );
         return falha
           ? { acao: 'recebida-sem-resposta', fichaId: primeira.id, motivo: falha }
           : { acao: 'proximo-passo-enviado', fichaId: primeira.id };
@@ -275,20 +291,61 @@ export class AtenderMensagemWhatsApp {
     }
     await this.guardar(existente.id, mensagem, transcricao);
     // Pedido de ajuda vai para uma pessoa; nos demais casos o relato vira rascunho antes da resposta.
-    if (!encaminhada) {
-      await this.registrarRelato(
-        existente.id,
-        texto,
-        mensagem.tipo,
-        mensagem.tipo === 'audio' ? mensagem.referenciaDoAudio : undefined,
-      );
-    }
+    const resposta = encaminhada
+      ? CHAMAR_PESSOA
+      : await this.responderAoRelato(
+          existente.id,
+          texto,
+          mensagem.tipo,
+          mensagem.tipo === 'audio' ? mensagem.referenciaDoAudio : undefined,
+        );
     const atual = (await this.repositorio.buscarPorId(existente.id)) ?? existente;
-    const falha = await responder(atual, encaminhada ? CHAMAR_PESSOA : textoDoProximoPasso(atual));
+    const falha = await responder(atual, resposta);
     if (falha) return { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha };
     return encaminhada
       ? { acao: 'encaminhado-para-humano', fichaId: existente.id, texto }
       : { acao: 'proximo-passo-enviado', fichaId: existente.id };
+  }
+
+  /** Trata a resposta à devolutiva e o relato; devolve o texto a mandar ao agricultor. */
+  private async responderAoRelato(
+    fichaId: string,
+    texto: string,
+    tipo: 'audio' | 'texto',
+    referenciaDoAudio?: string,
+  ): Promise<string> {
+    const ler = async () => (await this.repositorio.buscarPorId(fichaId))!;
+    const ficha = await ler();
+    if (MINHA_FICHA.test(texto)) return textoDaMinhaFicha(ficha);
+
+    let relato = texto;
+    let contestou = false;
+    if (ficha.devolutivaPendente.length) {
+      if (ACEITE.test(texto)) {
+        ficha.responderDevolutiva(true, this.relogio.agora());
+        await this.repositorio.salvar(ficha);
+        await this.validarSemDerrubar(fichaId);
+        return `${DADOS_CONFIRMADOS} ${textoDoProximoPasso(await ler())}`;
+      }
+      contestou = NEGACAO.test(texto);
+      if (contestou) {
+        ficha.responderDevolutiva(false, this.relogio.agora());
+        relato = texto.replace(NEGACAO, '');
+      } else {
+        ficha.encerrarDevolutiva(this.relogio.agora());
+      }
+      await this.repositorio.salvar(ficha);
+    }
+
+    const registrados = (await this.registrarRelato(fichaId, relato, tipo, referenciaDoAudio))
+      .registrados;
+    const atual = await ler();
+    if (registrados.length && !atual.precisaConfirmarIdentificacao) {
+      atual.pedirConfirmacaoDosDados(registrados, this.relogio.agora());
+      await this.repositorio.salvar(atual);
+      return textoDaDevolutiva(atual, registrados);
+    }
+    return contestou ? PEDIDO_DE_CORRECAO : textoDoProximoPasso(atual);
   }
 
   /** Na linha do tempo fica só o CPF mascarado; a fala e a transcrição não são guardadas. */
@@ -299,6 +356,7 @@ export class AtenderMensagemWhatsApp {
     responder: Responder,
   ): Promise<ResultadoDoAtendimento> {
     const cpf = 'cpf' in achado ? achado.cpf : undefined;
+    if (ficha.devolutivaPendente.length) ficha.encerrarDevolutiva(this.relogio.agora());
     const anotado = !!cpf && ficha.informarCpf(cpf, this.relogio.agora());
     const encaminhada = !!cpf && !anotado;
     const marca = cpf ? `[CPF informado: ${cpf.mascarado()}]` : '[número de CPF não reconhecido]';
@@ -379,6 +437,10 @@ export class AtenderMensagemWhatsApp {
     idDaMensagem: string,
     responder: Responder,
   ): Promise<ResultadoDoAtendimento> {
+    if (ficha.devolutivaPendente.length) {
+      ficha.encerrarDevolutiva(this.relogio.agora());
+      await this.repositorio.salvar(ficha);
+    }
     const recusar = async (aviso: string): Promise<ResultadoDoAtendimento> => {
       await responder(ficha, aviso);
       return { acao: 'arquivo-recusado', fichaId: ficha.id };
@@ -547,13 +609,18 @@ export class AtenderMensagemWhatsApp {
     texto: string,
     tipo: 'audio' | 'texto',
     referenciaDoAudio?: string,
-  ) {
-    await this.relato.executar({
+  ): Promise<ResultadoDoRelato> {
+    const resultado = await this.relato.executar({
       fichaId,
       texto,
       origem: tipo,
       ...(referenciaDoAudio ? { referenciaDoAudio } : {}),
     });
+    await this.validarSemDerrubar(fichaId);
+    return resultado;
+  }
+
+  private async validarSemDerrubar(fichaId: string): Promise<void> {
     // A validação nunca derruba o atendimento: sem ela a ficha só fica em coleta até a próxima mensagem.
     try {
       await this.validar?.executar(fichaId);
