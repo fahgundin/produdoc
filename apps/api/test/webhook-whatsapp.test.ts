@@ -55,6 +55,13 @@ const upsert = (
 });
 
 describe('webhook da Evolution API', () => {
+  it('descarta número fora da lista: não cria ficha nem responde', async () => {
+    const { entregar, mensageiro, repositorio } = montar({ numeroPermitido: () => false });
+    expect((await entregar(upsert())).statusCode).toBe(200);
+    expect(mensageiro.enviadas).toEqual([]);
+    expect(await repositorio.buscarPorTelefone('5565999990077')).toBeUndefined();
+  });
+
   it('número novo cria ficha e responde ao identificador recebido, sem o nono dígito', async () => {
     const { entregar, mensageiro, repositorio } = montar();
     expect((await entregar(upsert())).statusCode).toBe(200);

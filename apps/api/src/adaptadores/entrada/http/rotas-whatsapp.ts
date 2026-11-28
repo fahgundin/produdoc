@@ -6,6 +6,7 @@ import type {
 } from '@produdoc/aplicacao';
 import { WebhookWhatsAppSchema, type WebhookWhatsAppDto } from '@produdoc/contratos';
 import type { FastifyInstance } from 'fastify';
+import type { NumeroPermitido } from '../../../numeros-permitidos';
 import { resumoDoErro, semDadosPessoais } from '../../../privacidade';
 
 export interface MensagemDoWebhook {
@@ -111,7 +112,7 @@ const IDS_LEMBRADOS = 5_000;
  */
 export function rotasDoWhatsApp(
   app: FastifyInstance,
-  deps: { atender: AtenderMensagemWhatsApp; segredo: string },
+  deps: { atender: AtenderMensagemWhatsApp; segredo: string; permitido: NumeroPermitido },
 ) {
   const vistos = new Set<string>();
   let fila: Promise<void> = Promise.resolve();
@@ -141,6 +142,11 @@ export function rotasDoWhatsApp(
         return resposta.status(200).send();
       }
       for (const recebida of lido.mensagens) {
+        // Fora da lista (#66): nada é guardado nem respondido.
+        if (!deps.permitido(recebida.mensagem.telefone)) {
+          req.log.info('mensagem de número fora da lista descartada');
+          continue;
+        }
         if (!inedito(recebida.id)) continue;
         fila = fila.then(async () => {
           // Logs sem dado pessoal: nada da fala do produtor nem `detail` do pg (traz o telefone).

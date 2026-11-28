@@ -1,9 +1,11 @@
 import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { RelogioFixo } from '@produdoc/aplicacao/testes';
+import { MensageiroEspiao, RelogioFixo } from '@produdoc/aplicacao/testes';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MensageiroConsole } from '../src/adaptadores/saida/mensageiro-console';
 import { MensageiroEvolution } from '../src/adaptadores/saida/mensageiro-evolution';
+import { MensageiroRestrito } from '../src/adaptadores/saida/mensageiro-restrito';
+import { numerosPermitidosDoAmbiente } from '../src/numeros-permitidos';
 import { mensageiroDoAmbiente } from '../src/composicao';
 
 interface Pedido {
@@ -94,11 +96,12 @@ describe('mensageiroDoAmbiente', () => {
     EVOLUTION_API_KEY: 'k',
     EVOLUTION_INSTANCIA: 'produdoc',
     EVOLUTION_WEBHOOK_SECRET: 's',
+    WHATSAPP_NUMEROS_PERMITIDOS: '556599990077',
   };
 
   it('usa o console por padrão e a Evolution quando pedido', () => {
     expect(mensageiroDoAmbiente({}, new RelogioFixo())).toBeInstanceOf(MensageiroConsole);
-    expect(mensageiroDoAmbiente(completo, new RelogioFixo())).toBeInstanceOf(MensageiroEvolution);
+    expect(mensageiroDoAmbiente(completo, new RelogioFixo())).toBeInstanceOf(MensageiroRestrito);
   });
 
   it('recusa subir com modo desconhecido ou configuração incompleta', () => {
@@ -108,5 +111,47 @@ describe('mensageiroDoAmbiente', () => {
     expect(() =>
       mensageiroDoAmbiente({ ...completo, EVOLUTION_WEBHOOK_SECRET: '' }, new RelogioFixo()),
     ).toThrow('EVOLUTION_WEBHOOK_SECRET');
+  });
+});
+
+describe('lista de números permitidos', () => {
+  const evolution = { WHATSAPP_MODO: 'evolution' };
+
+  it('é obrigatória com a Evolution e recusa número inválido, sem repeti-lo no erro', () => {
+    for (const lista of [undefined, '', ' , ']) {
+      expect(() =>
+        numerosPermitidosDoAmbiente({ ...evolution, WHATSAPP_NUMEROS_PERMITIDOS: lista }),
+      ).toThrow('WHATSAPP_NUMEROS_PERMITIDOS');
+    }
+    const invalida = () =>
+      numerosPermitidosDoAmbiente({ WHATSAPP_NUMEROS_PERMITIDOS: '556599990077,12345' });
+    expect(invalida).toThrow('item 2');
+    expect(invalida).not.toThrow('12345');
+  });
+
+  it('sem Evolution e sem lista, não restringe', () => {
+    expect(numerosPermitidosDoAmbiente({})('556599990077')).toBe(true);
+  });
+
+  it('reconhece o número com ou sem o nono dígito e com pontuação', () => {
+    const permitido = numerosPermitidosDoAmbiente({
+      WHATSAPP_NUMEROS_PERMITIDOS: '55 65 9999-0077, 5565999990078',
+    });
+    expect(['556599990077', '5565999990077', '556599990078'].map(permitido)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(['556699990077', '556599990079', 'abc'].map(permitido)).toEqual([false, false, false]);
+  });
+
+  it('o mensageiro restrito só envia a número permitido', async () => {
+    const espiao = new MensageiroEspiao();
+    const envio = new MensageiroRestrito(espiao, (t) => t === '556599990077');
+    await envio.enviarTexto('556599990077', 'oi');
+    const recusado = envio.enviarTexto('556599990079', 'oi');
+    await expect(recusado).rejects.toThrow('fora da lista');
+    await expect(recusado).rejects.not.toThrow('556599990079');
+    expect(espiao.enviadas.map((m) => m.telefone)).toEqual(['556599990077']);
   });
 });
