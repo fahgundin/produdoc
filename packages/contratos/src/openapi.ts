@@ -10,11 +10,12 @@ import {
 } from './fichas';
 import { AtribuirFichaEntradaSchema, MudarEtapaEntradaSchema } from './acompanhamento';
 import { NomeDoCampoSchema, RegistrarDadoEntradaSchema } from './dados-cadastrais';
+import { AcessosDaFichaSchema, EntrarEntradaSchema, SessaoSchema, UsuarioSchema } from './sessao';
 import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '0.3.0';
+export const VERSAO_DO_CONTRATO = '1.0.0';
 
 const erro = (description: string) => ({
   description,
@@ -24,7 +25,25 @@ const erro = (description: string) => ({
 export type DocumentoOpenApi = ReturnType<OpenApiGeneratorV31['generateDocument']>;
 
 export function gerarDocumentoOpenApi(): DocumentoOpenApi {
-  const r = new OpenAPIRegistry();
+  const registro = new OpenAPIRegistry();
+  registro.registerComponent('securitySchemes', 'sessao', { type: 'http', scheme: 'bearer' });
+
+  /** Rotas do painel exigem sessão e podem responder 401. */
+  const r = {
+    registerPath: (rota: Parameters<OpenAPIRegistry['registerPath']>[0]) =>
+      registro.registerPath(
+        rota.tags?.includes('Painel')
+          ? {
+              ...rota,
+              security: [{ sessao: [] }],
+              responses: {
+                ...rota.responses,
+                401: erro('SESSAO_INVALIDA: sem sessão ou sessão vencida'),
+              },
+            }
+          : rota,
+      ),
+  };
   const IdDaFicha = z.object({ id: z.string() });
 
   r.registerPath({
@@ -165,6 +184,49 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
   });
 
   r.registerPath({
+    method: 'post',
+    path: '/sessoes',
+    tags: ['Sessão'],
+    summary: 'Login do intermediário',
+    request: { body: { content: { 'application/json': { schema: EntrarEntradaSchema } } } },
+    responses: {
+      201: {
+        description: 'Sessão criada',
+        content: { 'application/json': { schema: SessaoSchema } },
+      },
+      401: erro(
+        'CREDENCIAIS_INVALIDAS (mesma resposta para e-mail inexistente, senha errada ou usuário inativo)',
+      ),
+    },
+  });
+
+  r.registerPath({
+    method: 'get',
+    path: '/sessoes/atual',
+    tags: ['Painel'],
+    summary: 'Usuário da sessão atual',
+    responses: {
+      200: { description: 'Usuário', content: { 'application/json': { schema: UsuarioSchema } } },
+    },
+  });
+
+  r.registerPath({
+    method: 'get',
+    path: '/fichas/{id}/acessos',
+    tags: ['Painel'],
+    summary: 'Trilha de quem acessou a ficha (só administrador da instituição)',
+    request: { params: IdDaFicha },
+    responses: {
+      200: {
+        description: 'Acessos',
+        content: { 'application/json': { schema: AcessosDaFichaSchema } },
+      },
+      403: erro('ACESSO_NEGADO'),
+      404: erro('Não encontrada'),
+    },
+  });
+
+  r.registerPath({
     method: 'get',
     path: '/webhooks/whatsapp',
     tags: ['WhatsApp'],
@@ -191,7 +253,7 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
     responses: { 200: { description: 'Recebido (sempre 200 para a Meta não reenviar)' } },
   });
 
-  return new OpenApiGeneratorV31(r.definitions).generateDocument({
+  return new OpenApiGeneratorV31(registro.definitions).generateDocument({
     openapi: '3.1.0',
     info: {
       title: 'Produdoc API',

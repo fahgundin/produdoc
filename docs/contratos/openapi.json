@@ -2,10 +2,16 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "0.3.0",
+    "version": "1.0.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
+    "securitySchemes": {
+      "sessao": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
     "schemas": {
       "ListaDeFichas": {
         "type": "object",
@@ -151,6 +157,22 @@
           "em-conferencia",
           "pronto-para-proposta",
           "encerrado"
+        ]
+      },
+      "Erro": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "example": "FICHA_NAO_ENCONTRADA"
+          },
+          "mensagem": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "mensagem"
         ]
       },
       "FichaDetalhe": {
@@ -815,22 +837,6 @@
           }
         ]
       },
-      "Erro": {
-        "type": "object",
-        "properties": {
-          "codigo": {
-            "type": "string",
-            "example": "FICHA_NAO_ENCONTRADA"
-          },
-          "mensagem": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "codigo",
-          "mensagem"
-        ]
-      },
       "CriarFichaEntrada": {
         "type": "object",
         "properties": {
@@ -963,41 +969,133 @@
           "etapa": {
             "$ref": "#/components/schemas/Etapa"
           },
-          "autor": {
-            "type": "string",
-            "minLength": 1
-          },
           "observacao": {
             "type": "string"
           }
         },
         "required": [
-          "etapa",
-          "autor"
+          "etapa"
         ]
       },
       "AtribuirFichaEntrada": {
         "type": "object",
         "properties": {
-          "instituicaoId": {
-            "type": "string",
-            "minLength": 1
-          },
           "intermediarioId": {
             "type": "string",
-            "minLength": 1
-          },
-          "autor": {
-            "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "Sem valor: quem está logado assume a ficha. Para um colega, só o administrador da instituição."
           },
           "observacao": {
             "type": "string"
           }
         },
+        "description": "A ficha vai sempre para a instituição de quem está logado."
+      },
+      "Sessao": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Enviar em `Authorization: Bearer <token>`"
+          },
+          "expiraEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "usuario": {
+            "$ref": "#/components/schemas/Usuario"
+          }
+        },
         "required": [
+          "token",
+          "expiraEm",
+          "usuario"
+        ]
+      },
+      "Usuario": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "instituicaoId": {
+            "type": "string"
+          },
+          "papel": {
+            "$ref": "#/components/schemas/Papel"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "email",
           "instituicaoId",
-          "autor"
+          "papel"
+        ]
+      },
+      "Papel": {
+        "type": "string",
+        "enum": [
+          "intermediario",
+          "administrador-da-instituicao"
+        ]
+      },
+      "EntrarEntrada": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "tecnica@cooperativa-exemplo.org"
+          },
+          "senha": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "email",
+          "senha"
+        ]
+      },
+      "AcessosDaFicha": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "usuarioId": {
+                  "type": "string"
+                },
+                "acao": {
+                  "type": "string",
+                  "enum": [
+                    "visualizou",
+                    "alterou"
+                  ]
+                },
+                "em": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "usuarioId",
+                "acao",
+                "em"
+              ]
+            }
+          }
+        },
+        "required": [
+          "itens"
         ]
       },
       "WebhookWhatsApp": {
@@ -1131,6 +1229,11 @@
           "Painel"
         ],
         "summary": "Fila de fichas do intermediário (irregulares primeiro)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
         "parameters": [
           {
             "schema": {
@@ -1177,6 +1280,16 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
           }
         }
       },
@@ -1185,6 +1298,11 @@
           "Painel"
         ],
         "summary": "Intermediário cria uma ficha sem passar pelo WhatsApp",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1201,6 +1319,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
                 }
               }
             }
@@ -1234,6 +1362,11 @@
           "Painel"
         ],
         "summary": "Ficha completa da família",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
         "parameters": [
           {
             "schema": {
@@ -1251,6 +1384,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
                 }
               }
             }
@@ -1274,6 +1417,11 @@
           "Painel"
         ],
         "summary": "Atualiza a situação de um documento; avisa o agricultor se o próximo passo mudar",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
         "parameters": [
           {
             "schema": {
@@ -1312,6 +1460,16 @@
               }
             }
           },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Não encontrada",
             "content": {
@@ -1341,6 +1499,11 @@
           "Painel"
         ],
         "summary": "Intermediário informa ou corrige um dado cadastral (já nasce conferido por ele)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
         "parameters": [
           {
             "schema": {
@@ -1379,6 +1542,16 @@
               }
             }
           },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Não encontrada",
             "content": {
@@ -1408,6 +1581,11 @@
           "Painel"
         ],
         "summary": "Intermediário confere um dado que veio do agricultor (áudio, texto ou foto)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
         "parameters": [
           {
             "schema": {
@@ -1433,6 +1611,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
                 }
               }
             }
@@ -1466,6 +1654,11 @@
           "Painel"
         ],
         "summary": "Move a ficha no acompanhamento do cadastro",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
         "parameters": [
           {
             "schema": {
@@ -1492,6 +1685,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
                 }
               }
             }
@@ -1525,6 +1728,11 @@
           "Painel"
         ],
         "summary": "Atribui a ficha a uma instituição e, opcionalmente, a um intermediário",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
         "parameters": [
           {
             "schema": {
@@ -1555,6 +1763,16 @@
               }
             }
           },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Não encontrada",
             "content": {
@@ -1567,6 +1785,145 @@
           },
           "422": {
             "description": "Entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessoes": {
+      "post": {
+        "tags": [
+          "Sessão"
+        ],
+        "summary": "Login do intermediário",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntrarEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sessão criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sessao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "CREDENCIAIS_INVALIDAS (mesma resposta para e-mail inexistente, senha errada ou usuário inativo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessoes/atual": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Usuário da sessão atual",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usuário",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usuario"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/acessos": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Trilha de quem acessou a ficha (só administrador da instituição)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acessos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcessosDaFicha"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
             "content": {
               "application/json": {
                 "schema": {
