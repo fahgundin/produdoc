@@ -1684,6 +1684,16 @@
                       }
                     },
                     "additionalProperties": {}
+                  },
+                  "imageMessage": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {}
+                  },
+                  "documentMessage": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {}
                   }
                 },
                 "additionalProperties": {}

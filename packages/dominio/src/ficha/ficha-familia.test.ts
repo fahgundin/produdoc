@@ -143,3 +143,30 @@ describe('FichaFamilia: consentimento', () => {
     expect(f.eventos.at(-1)).toMatchObject({ tipo: 'exclusao-de-dados-pedida' });
   });
 });
+
+describe('FichaFamilia: anexos', () => {
+  const agora = new Date('2026-11-28T12:00:00Z');
+  const nova = () =>
+    FichaFamilia.criar({
+      id: 'a',
+      nomeResponsavel: 'Família Exemplo',
+      telefone: '65999990009',
+      municipio: '',
+      uf: 'MT',
+      origem: 'whatsapp',
+      agora,
+    });
+  const cpf = (f: FichaFamilia) => f.documentos.find((d) => d.tipo === 'cpf');
+
+  it('anexo muda para enviado e sobrevive à conferência; não desfaz o conferido', () => {
+    const f = nova();
+    f.guardarArquivoSemTipo('x.jpg', agora);
+    expect(FichaFamilia.restaurar(f.foto()).arquivoSemTipo).toBe('x.jpg');
+    f.anexarDocumento('cpf', 'x.jpg', agora);
+    expect(f.arquivoSemTipo).toBeUndefined();
+    expect(cpf(f)).toMatchObject({ situacao: 'enviado', anexo: 'x.jpg' });
+    f.atualizarDocumento('cpf', 'conferido', agora);
+    f.anexarDocumento('cpf', 'y.jpg', agora);
+    expect(cpf(f)).toMatchObject({ situacao: 'conferido', anexo: 'y.jpg' });
+  });
+});

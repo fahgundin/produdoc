@@ -1,4 +1,5 @@
-import { ErroDeDominio, FichaFamilia, Telefone } from '@produdoc/dominio';
+import { ErroDeDominio, FichaFamilia, Telefone, type TipoDeDocumento } from '@produdoc/dominio';
+import { SEM_LEITOR, type LeitorDeDocumento } from '../portas/leitor-de-documento';
 import { SEM_DOWNLOAD, type ArmazemDeMidia } from '../portas/armazem-de-midia';
 import type { DescarteDeAudio } from '../portas/descarte-de-audio';
 import type { GeradorDeId } from '../portas/gerador-de-id';
@@ -9,6 +10,12 @@ import type { RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 import type { Transcricao, Transcritor } from '../portas/transcritor';
 import type { RegistrarRelatoDoAgricultor } from './registrar-relato-do-agricultor';
 import {
+  ARQUIVO_GRANDE_DEMAIS,
+  ARQUIVO_NAO_RECEBIDO,
+  FORMATO_NAO_ACEITO,
+  NOME_SIMPLES,
+  PERGUNTA_QUAL_DOCUMENTO,
+  TIPOS_POR_NUMERO,
   ORIENTACAO_SEM_CONSENTIMENTO,
   PEDIDO_DE_CONSENTIMENTO,
   PEDIDO_DE_EXCLUSAO_ANOTADO,
@@ -26,7 +33,9 @@ export type MensagemRecebida =
       referenciaDoAudio: string;
       /** Informada pelo WhatsApp; ausente para arquivos postos à mão. */
       duracaoSegundos?: number;
-    };
+    }
+  /** Foto ou PDF; `referencia` é o id da mensagem, ainda não baixada. */
+  | { tipo: 'arquivo'; telefone: string; nomePerfil?: string; referencia: string };
 
 export type ResultadoDoAtendimento =
   | { acao: 'ficha-criada'; fichaId: string }
@@ -35,6 +44,9 @@ export type ResultadoDoAtendimento =
   | { acao: 'consentimento-registrado'; fichaId: string }
   | { acao: 'consentimento-recusado'; fichaId: string }
   | { acao: 'exclusao-solicitada'; fichaId: string }
+  | { acao: 'documento-recebido'; fichaId: string }
+  | { acao: 'documento-a-identificar'; fichaId: string }
+  | { acao: 'arquivo-recusado'; fichaId: string }
   | { acao: 'audio-nao-entendido'; fichaId: string }
   | { acao: 'encaminhado-para-humano'; fichaId: string; texto: string }
   | { acao: 'ignorada'; motivo: string };
@@ -85,6 +97,7 @@ export class AtenderMensagemWhatsApp {
     private readonly relogio: Relogio,
     private readonly relato: RegistrarRelatoDoAgricultor,
     private readonly midia: ArmazemDeMidia = SEM_DOWNLOAD,
+    private readonly leitor: LeitorDeDocumento = SEM_LEITOR,
   ) {}
 
   async executar(mensagem: MensagemRecebida): Promise<ResultadoDoAtendimento> {
@@ -120,6 +133,8 @@ export class AtenderMensagemWhatsApp {
 
     if (!existente.consentiu) return this.atenderSemConsentimento(existente, mensagem);
 
+    if (mensagem.tipo === 'arquivo') return this.receberArquivo(existente, mensagem.referencia);
+
     const transcricao =
       mensagem.tipo === 'audio' ? await this.tentarTranscrever(mensagem.referenciaDoAudio) : null;
     const naoEntendido = mensagem.tipo === 'audio' && !transcricao;
@@ -130,6 +145,10 @@ export class AtenderMensagemWhatsApp {
       return { acao: 'audio-nao-entendido', fichaId: existente.id };
     }
     if (PEDIDO_DE_EXCLUSAO.test(texto)) return this.registrarExclusao(existente);
+    const escolhido = TIPOS_POR_NUMERO[Number(/^\s*([1-9])[\s.)]*$/.exec(texto)?.[1]) - 1];
+    if (existente.arquivoSemTipo && escolhido) {
+      return this.anexar(existente, escolhido, existente.arquivoSemTipo);
+    }
     await this.guardar(existente.id, mensagem, transcricao);
 
     if (PEDIDOS_DE_AJUDA.test(texto)) {
@@ -149,10 +168,13 @@ export class AtenderMensagemWhatsApp {
   ): Promise<ResultadoDoAtendimento> {
     const telefone = ficha.telefone.valor;
     const fichaId = ficha.id;
+    // Foto ou PDF sem aceite não é baixado: cai na repetição da pergunta.
     const texto =
       mensagem.tipo === 'texto'
         ? mensagem.texto
-        : await this.ouvirSemGuardar(mensagem.referenciaDoAudio, podeOuvir(ficha, mensagem));
+        : mensagem.tipo === 'audio'
+          ? await this.ouvirSemGuardar(mensagem.referenciaDoAudio, podeOuvir(ficha, mensagem))
+          : '';
 
     if (PEDIDO_DE_EXCLUSAO.test(texto)) return this.registrarExclusao(ficha);
     if (PEDIDOS_DE_AJUDA.test(texto)) {
@@ -185,6 +207,49 @@ export class AtenderMensagemWhatsApp {
       await this.pedirConsentimento(ficha);
     }
     return { acao: 'aguardando-consentimento', fichaId };
+  }
+
+  private async receberArquivo(
+    ficha: FichaFamilia,
+    idDaMensagem: string,
+  ): Promise<ResultadoDoAtendimento> {
+    const recusar = async (aviso: string): Promise<ResultadoDoAtendimento> => {
+      await this.mensageiro.enviarTexto(ficha.telefone.valor, aviso);
+      return { acao: 'arquivo-recusado', fichaId: ficha.id };
+    };
+    let referencia: string;
+    try {
+      const recebido = await this.midia.baixarArquivo(idDaMensagem);
+      if ('recusado' in recebido) {
+        return recusar(
+          recebido.recusado === 'grande-demais' ? ARQUIVO_GRANDE_DEMAIS : FORMATO_NAO_ACEITO,
+        );
+      }
+      referencia = recebido.referencia;
+    } catch {
+      return recusar(ARQUIVO_NAO_RECEBIDO);
+    }
+    const tipo = await this.leitor.identificar(referencia).catch(() => undefined);
+    if (tipo && tipo !== 'consulta-embargo') return this.anexar(ficha, tipo, referencia);
+
+    ficha.guardarArquivoSemTipo(referencia, this.relogio.agora());
+    await this.repositorio.salvar(ficha);
+    await this.mensageiro.enviarTexto(ficha.telefone.valor, PERGUNTA_QUAL_DOCUMENTO);
+    return { acao: 'documento-a-identificar', fichaId: ficha.id };
+  }
+
+  private async anexar(
+    ficha: FichaFamilia,
+    tipo: TipoDeDocumento,
+    referencia: string,
+  ): Promise<ResultadoDoAtendimento> {
+    ficha.anexarDocumento(tipo, referencia, this.relogio.agora());
+    await this.repositorio.salvar(ficha);
+    await this.mensageiro.enviarTexto(
+      ficha.telefone.valor,
+      `Recebi ${NOME_SIMPLES[tipo]}. Um técnico vai conferir. ${textoDoProximoPasso(ficha)}`,
+    );
+    return { acao: 'documento-recebido', fichaId: ficha.id };
   }
 
   /** Se o download falhar, segue com o id: a transcrição falha e o agricultor é avisado. */
