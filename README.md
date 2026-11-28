@@ -6,6 +6,7 @@ o agricultor é atendido pelo **WhatsApp** (texto e áudio, um passo por vez) e 
 
 - Pesquisa que fundamenta o projeto: [desafio3-hackathon-impacthub](https://github.com/fahgundin/desafio3-hackathon-impacthub)
 - Escopo do produto e do MVP: [PROJETO.md](PROJETO.md)
+- Identidade visual: [Design System ProduDoc](docs/identidade-visual/ProduDoc_Design_System_AI.md) · [Logo transparente](docs/identidade-visual/logo-produdoc.png)
 - **Regras de colaboração (humanos e agentes de IA): [AGENTS.md](AGENTS.md)**
 - Arquitetura: [docs/arquitetura](docs/arquitetura/README.md) · Contratos: [docs/contratos](docs/contratos/README.md) · Persistência: [docs/persistencia.md](docs/persistencia.md) · Decisões: [docs/adr](docs/adr/) e [DECISOES.md](DECISOES.md)
 
