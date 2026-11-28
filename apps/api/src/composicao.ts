@@ -23,6 +23,9 @@ import {
   type ConsentimentoDeConsulta,
   type ConsultaDeEmbargos,
   type ExtratorDeDados,
+  type PoliticaDeProvedorDeValidacao,
+  type ValidadorDeCadastro,
+  ValidarCadastro,
   type PoliticaDeChecagemDeEmbargo,
   type GeradorDeId,
   type Mensageiro,
@@ -65,6 +68,14 @@ import {
 } from './adaptadores/saida/extrator-com-claude';
 import { ExtratorComReserva } from './adaptadores/saida/extrator-com-reserva';
 import { ExtratorPorRegras } from './adaptadores/saida/extrator-por-regras';
+import { PoliticaDeValidacaoDeDemonstracao } from './adaptadores/saida/politica-de-validacao';
+import {
+  LIMITES_DA_VALIDACAO,
+  MODELO_PADRAO_DE_VALIDACAO,
+  ValidadorComClaude,
+} from './adaptadores/saida/validador-com-claude';
+import { ValidadorComReserva } from './adaptadores/saida/validador-com-reserva';
+import { ValidadorPorRegras } from './adaptadores/saida/validador-por-regras';
 import { TranscritorIndisponivel } from './adaptadores/saida/transcritor-indisponivel';
 import { Diagnostico, type AdaptadorDiagnosticavel } from './desenvolvimento/diagnostico';
 import { Conversas, Simulacoes } from './desenvolvimento/estado';
@@ -155,6 +166,8 @@ export interface Dependencias {
   embargos: ConfigDosEmbargos;
   transcritor: Transcritor;
   extrator: ExtratorDeDados;
+  validador: ValidadorDeCadastro;
+  politicaDeValidacao: PoliticaDeProvedorDeValidacao;
   relogio: Relogio;
   ids: GeradorDeId;
   /** Segredo que a Evolution manda no cabeçalho `x-webhook-secret`; vazio recusa tudo. */
@@ -234,6 +247,33 @@ function extratorPadrao(relogio: Relogio, aoFalhar: (erro: unknown) => void): Ex
 }
 
 /**
+ * Validador do cadastro (#26, ADR 0012): por regras (determinístico, sem rede). O Claude só liga com
+ * ANTHROPIC_API_KEY **e** VALIDACAO_COM_CLAUDE=sim, e mesmo ligado só recebe ficha que a política
+ * permite (hoje, fictícia). Se falhar, as regras respondem.
+ */
+const validacaoComClaudeLigada = () =>
+  Boolean(process.env.ANTHROPIC_API_KEY) && process.env.VALIDACAO_COM_CLAUDE === 'sim';
+
+function validadorPadrao(relogio: Relogio, aoFalhar: (erro: unknown) => void): ValidadorDeCadastro {
+  const regras = new ValidadorPorRegras();
+  const chave = process.env.ANTHROPIC_API_KEY;
+  if (!chave || !validacaoComClaudeLigada()) return regras;
+  const limiteDiario = Number(process.env.ANTHROPIC_LIMITE_DIARIO);
+  const claude = new ValidadorComClaude(
+    criarClienteAnthropic(chave),
+    relogio,
+    {
+      ...LIMITES_DA_VALIDACAO,
+      ...(Number.isInteger(limiteDiario) && limiteDiario > 0
+        ? { chamadasPorDia: limiteDiario }
+        : {}),
+    },
+    process.env.ANTHROPIC_MODELO || MODELO_PADRAO_DE_VALIDACAO,
+  );
+  return new ValidadorComReserva(claude, regras, aoFalhar);
+}
+
+/**
  * Raiz de composição: ÚNICO lugar que conhece adaptadores concretos.
  * Testes passam dublês por aqui; produção usa os padrões.
  */
@@ -251,6 +291,15 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
           'extração com modelo falhou; usando regras',
         ),
       ),
+    validador:
+      sobrescritas.validador ??
+      validadorPadrao(relogio, (erro) =>
+        registro.log?.warn(
+          { erro: erro instanceof Error ? erro.name : 'desconhecido' },
+          'validação com modelo falhou; usando regras',
+        ),
+      ),
+    politicaDeValidacao: new PoliticaDeValidacaoDeDemonstracao(),
     repositorio: new RepositorioDeFichasEmMemoria(),
     usuarios: new RepositorioDeUsuariosEmMemoria(),
     trilha: new TrilhaDeAuditoriaEmMemoria(),
@@ -301,6 +350,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     d.ids,
     d.relogio,
     new RegistrarRelatoDoAgricultor(d.repositorio, d.extrator, d.relogio),
+    new ValidarCadastro(d.repositorio, d.validador, d.politicaDeValidacao, d.relogio),
   );
   const webhook = rotasDoWhatsApp(app, { atender, segredo: d.segredoDoWebhookWhatsApp });
   app.addHook('onClose', webhook.ocioso);

@@ -57,12 +57,15 @@ describe('verificacoesDeterministicas (bateria de fichas fictícias)', () => {
 
   it('área inválida (foto adulterada: a ficha viva já recusa zero)', () => {
     const foto = completa().foto();
-    foto.dadosCadastrais.areaHectares!.valor = 0;
-    expect(por(verificacoesDeterministicas(foto), 'areaHectares')).toMatchObject([
+    const area = foto.dadosCadastrais.areaHectares!;
+    const comArea = (valor: number): typeof foto => ({
+      ...foto,
+      dadosCadastrais: { ...foto.dadosCadastrais, areaHectares: { ...area, valor } },
+    });
+    expect(por(verificacoesDeterministicas(comArea(0)), 'areaHectares')).toMatchObject([
       { situacao: 'inconsistente', justificativa: expect.stringContaining('maior que zero') },
     ]);
-    foto.dadosCadastrais.areaHectares!.valor = Number.NaN;
-    expect(por(verificacoesDeterministicas(foto), 'areaHectares')[0]?.situacao).toBe(
+    expect(por(verificacoesDeterministicas(comArea(Number.NaN)), 'areaHectares')[0]?.situacao).toBe(
       'inconsistente',
     );
   });
@@ -166,7 +169,8 @@ describe('verificacoesDeterministicas (bateria de fichas fictícias)', () => {
     ]);
     const foto = f.foto();
     foto.documentos = foto.documentos.map((d) => {
-      const { observacao: _o, ...resto } = d;
+      const resto = { ...d };
+      delete resto.observacao;
       return resto;
     });
     expect(por(verificacoesDeterministicas(foto), 'documentos')[0]?.evidencia).toBe(

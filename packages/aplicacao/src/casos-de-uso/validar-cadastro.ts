@@ -125,7 +125,7 @@ export class ValidarCadastro {
       return { validada: false, motivo: 'campos-minimos-faltando' };
 
     const verificacoes = verificacoesDeterministicas(ficha.foto());
-    let identificacao = 'verificacoes';
+    let identificacao: string;
     let doAgente: ItemDoRelatorio[] = [];
     try {
       const r = await this.validador.validar(

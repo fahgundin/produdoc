@@ -2,6 +2,7 @@ import { EtapaSchema } from './acompanhamento';
 import { DadosCadastraisSchema } from './dados-cadastrais';
 import { EventoDaFichaSchema } from './linha-do-tempo';
 import { SituacaoDeDocumentoSchema, TipoDeDocumentoSchema } from './tipos-de-documento';
+import { IndicadorDeValidacaoSchema, RelatorioDeValidacaoSchema } from './validacao';
 import { z } from './zod';
 
 /**
@@ -42,6 +43,10 @@ export const FichaResumoSchema = z
     }),
     instituicaoId: z.string().nullable(),
     intermediarioId: z.string().nullable(),
+    indicadorDeValidacao: IndicadorDeValidacaoSchema.nullable().optional().openapi({
+      description:
+        'Resultado da validação do cadastro (#26); `null` enquanto a ficha não foi validada (ficha do painel ou ainda em coleta). A API sempre envia o campo.',
+    }),
     atualizadaEm: z.iso.datetime(),
   })
   .openapi('FichaResumo');
@@ -54,6 +59,10 @@ export const FichaDetalheSchema = FichaResumoSchema.extend({
   eventos: z
     .array(EventoDaFichaSchema)
     .openapi({ description: 'Linha do tempo, do mais antigo ao mais novo' }),
+  validacao: RelatorioDeValidacaoSchema.nullable().optional().openapi({
+    description:
+      'Relatório do validador anexado ao lead (#26); `null` enquanto a ficha não foi validada. A API sempre envia o campo.',
+  }),
   criadaEm: z.iso.datetime(),
 }).openapi('FichaDetalhe');
 

@@ -28,7 +28,7 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v2.4.0)
+### Rotas (v2.5.0)
 
 | Método | Rota                             | Quem usa       | Descrição                                                                                                                                                                                                                                                                                                                                                                                |
 | ------ | -------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -151,3 +151,7 @@ entre o núcleo e a infraestrutura. Cada porta tem um comentário com o que gara
 
 Mudar a assinatura de uma porta exige atualizar todos os adaptadores e dublês no mesmo PR.
 Adaptador novo de persistência tem de passar na bateria `apps/api/test/contratos-das-portas.ts`, que roda contra a memória e o PostgreSQL ([docs/persistencia.md](../persistencia.md)).
+
+### Validação do cadastro (v2.5.0, compatível, #26)
+
+`FichaDetalhe.validacao` traz o relatório do validador (`geradoEm`, `indicador`, `validador` e `itens` com `assunto`, `situacao`, `justificativa`, `evidencia` e `origem`), ou `null` enquanto a ficha não foi validada. `FichaResumo.indicadorDeValidacao` é `pronto`, `precisa-de-atencao` ou `null`. A etapa `em-validacao` existe no `Etapa`. O relatório só aponta e nunca traz CPF (ADR 0012).
