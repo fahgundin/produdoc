@@ -246,6 +246,7 @@ const ASSUNTO_DO_CAMPO: Record<NomeDoCampo, RegExp> = {
   rendaAnualEstimada: /\b(renda|ganho|ganha|faturamento|rende|recebo)\b/,
   membros: /\b(filhos?|familia|pessoas|moram|esposa|mulher|marido)\b/,
   comunidade: /\b(comunidade|onde moro|lugar)\b/,
+  linhaDeCredito: /\b(pronaf|linha de credito)\b/,
 };
 
 const PARENTES = new RegExp(

@@ -31,6 +31,10 @@ por você continuam como estão.
 A ficha é um agregado: ela é salva e lida inteira. As colunas ao lado do JSONB são sempre derivadas do
 documento ao salvar, então nunca divergem dele.
 
+A migração `0003_catalogo_de_requisitos` cria as tabelas `requisitos` e `modelos_de_checklist`.
+O checklist pr?prio de cada ficha fica no JSONB de `fichas`. Ao ler fichas do formato anterior,
+a aplicação preserva as situações, observações, datas e anexos dos documentos.
+
 ## Migrations
 
 - Arquivos `apps/api/src/adaptadores/saida/postgres/migracoes/NNNN_nome.sql`, aplicados em ordem, cada um

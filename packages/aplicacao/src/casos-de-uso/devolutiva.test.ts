@@ -50,6 +50,7 @@ const montar = async (extracoes: Record<string, ResultadoDaExtracao> = {}) => {
   });
   ficha.marcarConsentimentoPedido(INSTANTE);
   ficha.registrarConsentimento({ aceito: true, em: INSTANTE, versao: 't', canal: 'whatsapp' });
+  ficha.informarNome('Zé Exemplo', INSTANTE);
   await repositorio.salvar(ficha);
   const dizer = (texto: string) => caso.executar({ tipo: 'texto', telefone, texto });
   const resposta = () => mensageiro.enviadas.at(-1)!.texto;
@@ -129,10 +130,29 @@ describe('devolutiva dos dados extraídos (#13)', () => {
     expect((await lida()).devolutivaPendente).toEqual(['areaHectares']);
   });
 
+  it('CPF no meio da conversa encerra a pergunta: o SIM seguinte é do nome e CPF', async () => {
+    const { dizer, lida } = await montar(relato);
+    await dizer('tenho 20 hectares');
+    await dizer('meu CPF é 529.982.247-25');
+    expect((await lida()).devolutivaPendente).toEqual([]);
+    await dizer('sim');
+    expect((await lida()).dados.campo('areaHectares')?.confirmacao).toBe('rascunho');
+    expect((await lida()).precisaConfirmarIdentificacao).toBe(false);
+  });
+
+  it('não abre devolutiva enquanto o nome e o CPF esperam SIM ou NÃO', async () => {
+    const { dizer, resposta, lida } = await montar(relato);
+    await dizer('meu CPF é 529.982.247-25');
+    await dizer('tenho 20 hectares');
+    expect((await lida()).devolutivaPendente).toEqual([]);
+    expect(resposta()).toContain('Confira: nome');
+  });
+
   it('"minha ficha" devolve o resumo com CPF mascarado e o próximo passo', async () => {
     const { dizer, resposta, lida, repositorio, pedidos } = await montar();
     const ficha = await lida();
     ficha.informarCpf(Cpf.criar('529.982.247-25'), INSTANTE);
+    ficha.responderIdentificacao(true, INSTANTE);
     ficha.registrarDado('areaHectares', 20, 'texto', INSTANTE);
     ficha.registrarDado('tipoDePosse', 'propria', 'intermediario', INSTANTE);
     await repositorio.salvar(ficha);

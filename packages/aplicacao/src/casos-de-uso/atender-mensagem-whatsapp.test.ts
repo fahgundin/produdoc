@@ -1,3 +1,5 @@
+import { catalogoComSeed, novaFicha } from '../testes/cenario';
+import { MontadorDeChecklist } from '../montador-de-checklist';
 import { describe, expect, it, vi } from 'vitest';
 import { Cpf, FichaFamilia } from '@produdoc/dominio';
 import {
@@ -19,12 +21,13 @@ import { AtenderMensagemWhatsApp } from './atender-mensagem-whatsapp';
 import { RegistrarRelatoDoAgricultor } from './registrar-relato-do-agricultor';
 import { ValidarCadastro } from './validar-cadastro';
 
-const montar = (
+const montar = async (
   transcricao = 'oi',
   extrator = new ExtratorFixo(),
   transcritor: Transcritor = new TranscritorFixo(transcricao),
 ) => {
   const repositorio = new RepositorioDeFichasEmMemoria();
+  const catalogo = await catalogoComSeed();
   const mensageiro = new MensageiroEspiao();
   const transcricoes = new RegistroDeTranscricoesEmMemoria();
   const relogio = new RelogioFixo();
@@ -38,6 +41,11 @@ const montar = (
     new GeradorDeIdSequencial(),
     relogio,
     new RegistrarRelatoDoAgricultor(repositorio, extrator, relogio),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    new MontadorDeChecklist(catalogo),
   );
   return { repositorio, mensageiro, transcricoes, descarte, caso, extrator };
 };
@@ -48,7 +56,7 @@ const audio = { tipo: 'audio', telefone, referenciaDoAudio: 'a.ogg' } as const;
 
 /** Número que já recebeu a pergunta e respondeu SIM. */
 const comAceite = async (...args: Parameters<typeof montar>) => {
-  const m = montar(...args);
+  const m = await montar(...args);
   await m.caso.executar(texto('oi'));
   await m.caso.executar(texto('sim'));
   return m;
@@ -57,7 +65,7 @@ const comAceite = async (...args: Parameters<typeof montar>) => {
 /** Ficha do WhatsApp que já aceitou o consentimento, sem nada na conversa ainda. */
 const semearComAceite = async (repositorio: RepositorioDeFichasEmMemoria, numero = telefone) => {
   const agora = new Date('2026-11-28T12:00:00Z');
-  const ficha = FichaFamilia.criar({
+  const ficha = novaFicha({
     id: 'ficha-1',
     nomeResponsavel: 'Zé',
     telefone: numero,
@@ -68,19 +76,20 @@ const semearComAceite = async (repositorio: RepositorioDeFichasEmMemoria, numero
   });
   ficha.marcarConsentimentoPedido(agora);
   ficha.registrarConsentimento({ aceito: true, em: agora, versao: 'teste', canal: 'whatsapp' });
+  ficha.informarNome('Zé Exemplo', agora);
   await repositorio.salvar(ficha);
 };
 
 describe('AtenderMensagemWhatsApp: consentimento', () => {
   it('número desconhecido: cria ficha só com o telefone e pede consentimento', async () => {
-    const { repositorio, mensageiro, caso } = montar();
+    const { repositorio, mensageiro, caso } = await montar();
     expect(await caso.executar(texto('sim'))).toEqual({ acao: 'ficha-criada', fichaId: 'ficha-1' });
     const ficha = await repositorio.buscarPorId('ficha-1');
     expect(ficha?.origem).toBe('whatsapp');
     expect(ficha?.nomeResponsavel).toBe('Agricultor(a)');
     expect(ficha?.consentiu).toBe(false);
     expect(mensageiro.enviadas[0]?.texto).toMatch(
-      /automática da Produdoc.*SIM ou NÃO.*só é usado para entender/,
+      /automática da Produdoc.*até 15 dias.*continua escrito.*SIM ou NÃO.*só é usado para entender/,
     );
   });
 
@@ -90,18 +99,15 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     expect(ficha?.consentimento).toEqual({
       aceito: true,
       em: new Date('2026-11-28T12:00:00Z'),
-      versao: '2026-11-28.5',
+      versao: '2026-11-28.6',
       canal: 'whatsapp',
     });
     expect(ficha?.nomeResponsavel).toBe('Zé');
-    expect(mensageiro.enviadas[1]?.texto).toMatch(
-      /próximo passo é o número do seu CPF.*escrito ou falado/,
-    );
-    expect(mensageiro.enviadas[1]?.texto).not.toMatch(/foto/);
+    expect(mensageiro.enviadas[1]?.texto).toMatch(/nome completo/);
   });
 
   it('NÃO registra a recusa e passa a dar só a orientação geral', async () => {
-    const { repositorio, mensageiro, caso } = montar();
+    const { repositorio, mensageiro, caso } = await montar();
     await caso.executar(texto('oi'));
     expect((await caso.executar(texto('Não.'))).acao).toBe('consentimento-recusado');
     expect((await caso.executar(texto('tenho 20 hectares'))).acao).toBe('aguardando-consentimento');
@@ -113,7 +119,7 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     ['Sim.', 'consentimento-registrado'],
     ['Não, não aceito.', 'consentimento-recusado'],
   ])('resposta "%s" por áudio vale, e o áudio é descartado sem guardar', async (fala, acao) => {
-    const { transcricoes, descarte, caso } = montar(fala);
+    const { transcricoes, descarte, caso } = await montar(fala);
     await caso.executar(texto('oi'));
     expect((await caso.executar(audio)).acao).toBe(acao);
     expect(await transcricoes.listarPorFicha('ficha-1')).toEqual([]);
@@ -125,7 +131,7 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     ['sim com pouca confiança', new TranscritorFixo('sim', 0.2)],
     ['serviço fora do ar', new TranscritorComFalha()],
   ])('áudio sem aceite claro (%s): repete a pergunta e descarta', async (_caso, transcritor) => {
-    const { mensageiro, transcricoes, descarte, caso } = montar(
+    const { mensageiro, transcricoes, descarte, caso } = await montar(
       '',
       new ExtratorFixo(),
       transcritor,
@@ -141,7 +147,7 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     ['já respondeu NÃO', [texto('oi'), texto('não')], audio],
     ['manda áudio longo', [texto('oi')], { ...audio, duracaoSegundos: 11 }],
   ])('não ouve quem %s', async (_caso, antes, mensagem) => {
-    const { repositorio, descarte, caso } = montar('sim', new ExtratorFixo(), {
+    const { repositorio, descarte, caso } = await montar('sim', new ExtratorFixo(), {
       transcrever: async () => {
         throw new Error('não podia transcrever');
       },
@@ -158,14 +164,14 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
   });
 
   it('ouve áudio de até 10 segundos', async () => {
-    const { caso } = montar('sim');
+    const { caso } = await montar('sim');
     await caso.executar(texto('oi'));
     const r = await caso.executar({ ...audio, duracaoSegundos: 10 });
     expect(r.acao).toBe('consentimento-registrado');
   });
 
   it('SIM de quem nunca recebeu a pergunta não vale como aceite', async () => {
-    const { repositorio, caso } = montar();
+    const { repositorio, caso } = await montar();
     await repositorio.salvar(
       FichaFamilia.criar({
         id: 'do-painel',
@@ -182,7 +188,7 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
   });
 
   it.each(['não entendi', 'quero ajuda'])('"%s" sem aceite chama uma pessoa', async (t) => {
-    const { caso } = montar();
+    const { caso } = await montar();
     await caso.executar(texto('oi'));
     expect((await caso.executar(texto(t))).acao).toBe('encaminhado-para-humano');
   });
@@ -239,7 +245,7 @@ describe('AtenderMensagemWhatsApp: com aceite', () => {
   });
 
   it('ignora remetente com telefone inválido', async () => {
-    const { mensageiro, caso } = montar();
+    const { mensageiro, caso } = await montar();
     expect(await caso.executar({ tipo: 'texto', telefone: '123', texto: 'oi' })).toEqual({
       acao: 'ignorada',
       motivo: 'TELEFONE_INVALIDO',
@@ -250,20 +256,20 @@ describe('AtenderMensagemWhatsApp: com aceite', () => {
   describe('linha do tempo (#21)', () => {
     const TEL = '5565999990009';
     const conhecida = async (transcricao?: string) => {
-      const m = montar(transcricao);
+      const m = await montar(transcricao);
       await semearComAceite(m.repositorio);
       return m;
     };
 
     it('número novo: só a pergunta do bot entra, nada do que o agricultor disse', async () => {
-      const { repositorio, caso } = montar();
+      const { repositorio, caso } = await montar();
       await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'tenho vinte hectares' });
       const eventos = (await repositorio.buscarPorId('ficha-1'))?.eventos.slice(1);
       expect(eventos).toMatchObject([{ tipo: 'mensagem-enviada', automatica: true }]);
     });
 
     it('pedido de ajuda sem aceite fica destacado sem guardar a fala', async () => {
-      const { repositorio, caso } = montar();
+      const { repositorio, caso } = await montar();
       await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'oi' });
       await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'socorro, desmatei' });
       const ficha = await repositorio.buscarPorId('ficha-1');
@@ -314,7 +320,7 @@ describe('AtenderMensagemWhatsApp: com aceite', () => {
     });
 
     it('falha ao enviar a pergunta mantém a ficha, que ainda não foi perguntada', async () => {
-      const { repositorio, mensageiro, caso } = montar();
+      const { repositorio, mensageiro, caso } = await montar();
       mensageiro.enviarTexto = () => Promise.reject(new Error('Evolution fora do ar'));
       const r = await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'oi' });
       expect(r).toMatchObject({ acao: 'recebida-sem-resposta', fichaId: 'ficha-1' });
@@ -463,7 +469,7 @@ describe('AtenderMensagemWhatsApp: relato (extração de dados)', () => {
     });
 
   it('antes do aceite nada vai ao extrator', async () => {
-    const { repositorio, caso, extrator } = montar('tenho dez hectares', area());
+    const { repositorio, caso, extrator } = await montar('tenho dez hectares', area());
     await caso.executar(texto('tenho dez hectares'));
     await caso.executar(texto('tenho dez hectares'));
     await caso.executar(audio);
@@ -551,7 +557,11 @@ describe('AtenderMensagemWhatsApp: download da mídia', () => {
 
 describe('AtenderMensagemWhatsApp: foto de documento', () => {
   const foto = { tipo: 'arquivo', telefone, referencia: 'MSG9' } as const;
-  const preparar = async (recebido: ArquivoRecebido, tipo?: 'cpf', aceitar = true) => {
+  const preparar = async (
+    recebido: ArquivoRecebido,
+    tipo?: 'cpf' | 'identidade',
+    aceitar = true,
+  ) => {
     const repositorio = new RepositorioDeFichasEmMemoria();
     const mensageiro = new MensageiroEspiao();
     const relogio = new RelogioFixo();
@@ -568,15 +578,23 @@ describe('AtenderMensagemWhatsApp: foto de documento', () => {
       undefined,
       {
         baixarAudio: async (id) => id,
-        baixarArquivo: async (id) => (baixados.push(id), recebido),
+        baixarArquivo: async (id) => (
+          baixados.push(id),
+          'referencia' in recebido && id !== 'MSG9' ? { referencia: `${id}.jpg` } : recebido
+        ),
       },
       { identificar: async () => tipo },
+      undefined,
+      new MontadorDeChecklist(await catalogoComSeed(relogio)),
     );
     await caso.executar(texto('oi'));
-    if (aceitar) await caso.executar(texto('sim'));
+    if (aceitar) {
+      await caso.executar(texto('sim'));
+      await caso.executar(texto('José Exemplo'));
+    }
     const documento = async (t: string) =>
       (await repositorio.buscarPorId('ficha-1'))?.documentos.find((d) => d.tipo === t);
-    return { caso, mensageiro, baixados, documento };
+    return { caso, mensageiro, baixados, documento, repositorio };
   };
 
   it('sem aceite, o arquivo nem é baixado', async () => {
@@ -588,7 +606,7 @@ describe('AtenderMensagemWhatsApp: foto de documento', () => {
   it('reconhecido: vira enviado (nunca conferido) e recebe o próximo passo', async () => {
     const { caso, mensageiro, documento } = await preparar({ referencia: 'a.jpg' }, 'cpf');
     expect((await caso.executar(foto)).acao).toBe('documento-recebido');
-    expect(await documento('cpf')).toMatchObject({ situacao: 'enviado', anexo: 'a.jpg' });
+    expect(await documento('cpf')).toMatchObject({ situacao: 'enviado', anexos: ['a.jpg'] });
     expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/Recebi o CPF.*RG/);
   });
 
@@ -598,7 +616,46 @@ describe('AtenderMensagemWhatsApp: foto de documento', () => {
     expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/1\) o CPF.*6\) o CAR/);
     expect(mensageiro.enviadas.at(-1)?.texto).not.toMatch(/embargo/);
     expect((await caso.executar(texto('6'))).acao).toBe('documento-recebido');
-    expect(await documento('car')).toMatchObject({ situacao: 'enviado', anexo: 'a.pdf' });
+    expect(await documento('car')).toMatchObject({ situacao: 'enviado', anexos: ['a.pdf'] });
+  });
+
+  it('frente e verso: os dois ficam, e o convite ao outro lado só aparece na primeira', async () => {
+    const { caso, mensageiro, documento } = await preparar({ referencia: 'a.jpg' }, 'identidade');
+    await caso.executar(foto);
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/Se faltou algum lado/);
+    await caso.executar({ ...foto, referencia: 'VERSO' });
+    expect(mensageiro.enviadas.at(-1)?.texto).not.toMatch(/Se faltou algum lado/);
+    expect(await documento('identidade')).toMatchObject({ anexos: ['a.jpg', 'VERSO.jpg'] });
+  });
+
+  it('classifica arquivo em item avulso pelo número enviado mesmo após mudança na ficha', async () => {
+    const { caso, mensageiro, repositorio } = await preparar({ referencia: 'a.jpg' });
+    const f = (await repositorio.buscarPorId('ficha-1'))!;
+    const agora = f.criadaEm;
+    f.acrescentarItemAvulso(
+      { id: 'termo', nome: 'Termo', nomeSimples: 'o termo', camada: 4 },
+      agora,
+      'tec',
+    );
+    await repositorio.salvar(f);
+    await caso.executar(foto);
+    expect(mensageiro.enviadas.at(-1)?.texto).toContain('7) o termo');
+    const atual = (await repositorio.buscarPorId('ficha-1'))!;
+    atual.dispensarItem('cpf', 'Dispensa de teste', agora, 'tec');
+    await repositorio.salvar(atual);
+    expect((await caso.executar(texto('7'))).acao).toBe('documento-recebido');
+    expect((await repositorio.buscarPorId('ficha-1'))?.checklist.item('termo')).toMatchObject({
+      anexos: ['a.jpg'],
+      situacao: 'enviado',
+    });
+  });
+
+  it('duas fotos não reconhecidas: um número vale para as duas', async () => {
+    const { caso, documento } = await preparar({ referencia: 'a.jpg' });
+    await caso.executar(foto);
+    await caso.executar({ ...foto, referencia: 'VERSO' });
+    await caso.executar(texto('2'));
+    expect(await documento('identidade')).toMatchObject({ anexos: ['a.jpg', 'VERSO.jpg'] });
   });
 
   it.each([
@@ -617,7 +674,7 @@ describe('AtenderMensagemWhatsApp: CPF por texto ou áudio (#73)', () => {
   const preparar = async (transcricao = FALADO) => {
     const extrator = new ExtratorFixo();
     const extrair = vi.spyOn(extrator, 'extrair');
-    const m = montar(transcricao, extrator);
+    const m = await montar(transcricao, extrator);
     await semearComAceite(m.repositorio);
     const ficha = async () => (await m.repositorio.buscarPorId('ficha-1'))!;
     const documentoCpf = async () => (await ficha()).documentos.find((d) => d.tipo === 'cpf');
@@ -632,7 +689,9 @@ describe('AtenderMensagemWhatsApp: CPF por texto ou áudio (#73)', () => {
     expect((await caso.executar(mensagem)).acao).toBe('documento-recebido');
     expect((await ficha()).cpf?.valor).toBe(CPF);
     expect(await documentoCpf()).toMatchObject({ situacao: 'enviado' });
-    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/Anotei o seu CPF.*RG ou a CNH.*foto/);
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(
+      /Anotei o seu CPF.*nome Zé Exemplo, CPF \*\*\*\.982\.247-\*\*.*SIM ou NÃO/,
+    );
     const guardado = JSON.stringify([
       (await ficha()).eventos,
       await transcricoes.listarPorFicha('ficha-1'),
@@ -667,5 +726,88 @@ describe('AtenderMensagemWhatsApp: CPF por texto ou áudio (#73)', () => {
     await caso.executar(texto(CPF));
     expect((await caso.executar(texto('11144477735'))).acao).toBe('proximo-passo-enviado');
     expect((await ficha()).cpf?.valor).toBe(CPF);
+  });
+});
+
+describe('AtenderMensagemWhatsApp: nome completo (#89)', () => {
+  const preparar = async (transcricao = 'Meu nome é José da Silva.') => {
+    const m = await comAceite(transcricao);
+    const ficha = async () => (await m.repositorio.buscarPorId('ficha-1'))!;
+    return { ...m, ficha };
+  };
+
+  it('depois do aceite pergunta o nome, e o do perfil é só provisório', async () => {
+    const { mensageiro, ficha } = await preparar();
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/nome completo/);
+    expect((await ficha()).precisaInformarNome).toBe(true);
+  });
+
+  it.each([
+    ['texto', texto('josé da silva'), 'José da Silva'],
+    ['áudio', audio, 'José da Silva'],
+    ['frase', texto('me chamo Maria Exemplo'), 'Maria Exemplo'],
+  ])('por %s: guarda o nome e passa ao CPF', async (_tipo, mensagem, nome) => {
+    const { caso, mensageiro, ficha } = await preparar();
+    await caso.executar(mensagem);
+    expect((await ficha()).nomeResponsavel).toBe(nome);
+    expect((await ficha()).precisaInformarNome).toBe(false);
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/^Ótimo, olá (José|Maria)\. .*CPF/);
+  });
+
+  it.each([
+    'bom dia',
+    'oi tudo bem',
+    'Zé',
+    'tenho 20 hectares',
+    'não quero falar',
+    'como faz isso?',
+  ])('"%s" não vira nome', async (fala) => {
+    const { caso, mensageiro, ficha } = await preparar();
+    await caso.executar(texto(fala));
+    expect((await ficha()).precisaInformarNome).toBe(true);
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/nome completo/);
+  });
+});
+
+describe('AtenderMensagemWhatsApp: confirmação de nome e CPF (#89)', () => {
+  const preparar = async () => {
+    const m = await comAceite();
+    await m.caso.executar(texto('José da Silva'));
+    await m.caso.executar(texto('529.982.247-25'));
+    const ficha = async () => (await m.repositorio.buscarPorId('ficha-1'))!;
+    const ultima = () => m.mensageiro.enviadas.at(-1)?.texto;
+    return { ...m, ficha, ultima };
+  };
+
+  it('depois do nome e do CPF pergunta se está certo, com o CPF mascarado', async () => {
+    const { ultima } = await preparar();
+    expect(ultima()).toMatch(/nome José da Silva, CPF \*\*\*\.982\.247-\*\*\. Está certo/);
+    expect(ultima()).not.toMatch(/529/);
+  });
+
+  it('SIM segue para o RG ou a CNH', async () => {
+    const { caso, ficha, ultima } = await preparar();
+    await caso.executar(texto('Sim.'));
+    expect((await ficha()).precisaConfirmarIdentificacao).toBe(false);
+    expect(ultima()).toMatch(/RG ou a CNH/);
+  });
+
+  it('NÃO apaga o que a família informou e pergunta o nome de novo', async () => {
+    const { caso, ficha, ultima } = await preparar();
+    await caso.executar(texto('não'));
+    expect((await ficha()).cpf).toBeUndefined();
+    expect((await ficha()).precisaInformarNome).toBe(true);
+    expect((await ficha()).documentos.find((d) => d.tipo === 'cpf')?.situacao).toBe('pendente');
+    expect(ultima()).toMatch(/vamos corrigir.*nome completo/);
+    await caso.executar(texto('José de Souza'));
+    await caso.executar(texto('111.444.777-35'));
+    expect(ultima()).toMatch(/José de Souza, CPF \*\*\*\.444\.777-\*\*/);
+  });
+
+  it('outra resposta repete a pergunta', async () => {
+    const { caso, ficha, ultima } = await preparar();
+    await caso.executar(texto('talvez'));
+    expect((await ficha()).precisaConfirmarIdentificacao).toBe(true);
+    expect(ultima()).toMatch(/Está certo/);
   });
 });

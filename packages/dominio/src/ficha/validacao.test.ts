@@ -1,3 +1,4 @@
+import { catalogoInicialDeMT } from '../checklist/catalogo-inicial';
 import { describe, expect, it } from 'vitest';
 import { ErroDeDominio } from '../compartilhado/erro-de-dominio';
 import { FichaFamilia, type FotoDaFicha } from './ficha-familia';
@@ -12,8 +13,8 @@ import {
 
 const AGORA = new Date('2026-11-28T12:00:00Z');
 
-const ficha = (extra: Partial<Parameters<typeof FichaFamilia.criar>[0]> = {}) =>
-  FichaFamilia.criar({
+const ficha = (extra: Partial<Parameters<typeof FichaFamilia.criar>[0]> = {}) => {
+  const f = FichaFamilia.criar({
     id: 'f1',
     nomeResponsavel: 'Maria Exemplo',
     telefone: '65999990901',
@@ -23,6 +24,10 @@ const ficha = (extra: Partial<Parameters<typeof FichaFamilia.criar>[0]> = {}) =>
     agora: AGORA,
     ...extra,
   });
+  const { modelo, requisitos } = catalogoInicialDeMT(f.criadaEm);
+  f.montarChecklist(modelo, requisitos, f.criadaEm);
+  return f;
+};
 
 const completa = (extra: Partial<Parameters<typeof FichaFamilia.criar>[0]> = {}) => {
   const f = ficha(extra);
@@ -168,7 +173,7 @@ describe('verificacoesDeterministicas (bateria de fichas fictícias)', () => {
       { situacao: 'inconsistente', evidencia: 'CAR com notificação pendente' },
     ]);
     const foto = f.foto();
-    foto.documentos = foto.documentos.map((d) => {
+    foto.checklist.itens = foto.checklist.itens.map((d) => {
       const resto = { ...d };
       delete resto.observacao;
       return resto;
@@ -176,6 +181,16 @@ describe('verificacoesDeterministicas (bateria de fichas fictícias)', () => {
     expect(por(verificacoesDeterministicas(foto), 'documentos')[0]?.evidencia).toBe(
       'Sem observação',
     );
+    f.dispensarItem('car', 'Dispensa de teste', AGORA, 'tec');
+    f.acrescentarItemAvulso(
+      { id: 'termo', nome: 'Termo', nomeSimples: 'o termo', camada: 3 },
+      AGORA,
+      'tec',
+    );
+    f.atualizarDocumento('termo', 'irregular', AGORA, 'Termo incompleto');
+    expect(por(verificacoesDeterministicas(f.foto()), 'documentos')).toMatchObject([
+      { evidencia: 'Termo incompleto' },
+    ]);
   });
 });
 

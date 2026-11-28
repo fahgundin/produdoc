@@ -1,5 +1,5 @@
 import type { FichaResumoDto } from '@produdoc/contratos';
-import { ROTULO_DOCUMENTO, ROTULO_SITUACAO } from './rotulos';
+import { ROTULO_SITUACAO } from './rotulos';
 
 interface Props {
   fichas: FichaResumoDto[];
@@ -44,8 +44,10 @@ export function FilaDeFichas({ fichas, aoSelecionar }: Props) {
             </td>
             <td>
               {f.proximoPasso
-                ? `${ROTULO_DOCUMENTO[f.proximoPasso.tipo]} (${ROTULO_SITUACAO[f.proximoPasso.situacao]})`
-                : 'Tudo em dia'}
+                ? `${f.proximoPasso.nome} (${ROTULO_SITUACAO[f.proximoPasso.situacao]})`
+                : f.progresso < 100
+                  ? 'Aguardando conferência'
+                  : 'Documentos conferidos'}
             </td>
             <td>{f.progresso}%</td>
             <td>{f.origem === 'whatsapp' ? 'WhatsApp' : 'Painel'}</td>

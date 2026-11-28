@@ -12,6 +12,8 @@ import {
 /**
  * Textos curtos e sem jargão para o agricultor (PROJETO.md, princípio 1).
  * Conteúdo de orientação é curado por humano: alterar estes textos exige revisão no PR.
+ * A apresentação dos itens da ficha usa o `nomeSimples` cadastrado.
+ * Fonte: https://github.com/fahgundin/desafio3-hackathon-impacthub/blob/main/pesquisa/analises/analise-ideia-central-projeto.md
  */
 export const NOME_SIMPLES: Record<TipoDeDocumento, string> = {
   cpf: 'o CPF',
@@ -23,12 +25,17 @@ export const NOME_SIMPLES: Record<TipoDeDocumento, string> = {
   'consulta-embargo': 'a consulta de embargo, que o técnico faz para você',
 };
 
+/** Prazo que o consentimento promete ao agricultor (#102); a retenção não pode passar disso. */
+export const DIAS_DE_RETENCAO_DO_AUDIO = 15;
+
 /** Mudou o texto do consentimento? Mude também a versão. */
-export const VERSAO_DO_CONSENTIMENTO = '2026-11-28.5';
+export const VERSAO_DO_CONSENTIMENTO = '2026-11-28.6';
 export const PEDIDO_DE_CONSENTIMENTO =
   'Olá! Esta é uma mensagem automática da Produdoc. Para ajudar com seus documentos, ' +
   'precisamos guardar seus dados e usar nos nossos servidores. Suas fotos e seu áudio não são ' +
-  'enviados a outras empresas para serem lidos ou transcritos. Você aceita? Responda SIM ou NÃO, ' +
+  'enviados a outras empresas para serem lidos ou transcritos. Se você aceitar, seus áudios ficam ' +
+  `guardados por até ${DIAS_DE_RETENCAO_DO_AUDIO} dias e depois são apagados; o que foi dito ` +
+  'continua escrito na sua ficha. Você aceita? Responda SIM ou NÃO, ' +
   'escrevendo ou por áudio. Se responder por áudio, ele só é usado para entender o seu sim ou não.';
 
 export const ORIENTACAO_SEM_CONSENTIMENTO =
@@ -41,9 +48,18 @@ export const PEDIDO_DE_EXCLUSAO_ANOTADO =
 const COM_ARQUIVO = Object.entries(NOME_SIMPLES).filter(([tipo]) => tipo !== 'consulta-embargo');
 /** Opções numeradas, na ordem de `NOME_SIMPLES` (a consulta de embargo não é um arquivo da família). */
 export const TIPOS_POR_NUMERO = COM_ARQUIVO.map(([tipo]) => tipo as TipoDeDocumento);
-export const PERGUNTA_QUAL_DOCUMENTO = `Recebi, mas não reconheci. Isso é o quê? Responda o número: ${COM_ARQUIVO.map(
-  ([, nome], i) => `${i + 1}) ${nome}`,
-).join('; ')}.`;
+export function textoParaClassificarArquivo(
+  opcoes: readonly { numero: number; nome: string }[],
+): string {
+  if (!opcoes.length) return 'Recebi o arquivo. Responda "ajuda" para falar com um técnico.';
+  return `Recebi, mas não reconheci. Isso é o quê? Responda o número: ${opcoes
+    .map(({ numero, nome }) => `${numero}) ${nome}`)
+    .join('; ')}.`;
+}
+
+export const textoDeArquivoRecebido = (nome: string, outroLado: string, ficha: FichaFamilia) =>
+  `Recebi ${nome}. Um técnico vai conferir.${outroLado} ${textoDoProximoPasso(ficha)}`;
+
 export const ARQUIVO_GRANDE_DEMAIS =
   'Esse arquivo é grande demais. Pode mandar uma foto ou PDF de até 10 MB?';
 export const FORMATO_NAO_ACEITO = 'Só consigo receber foto ou PDF. Pode mandar de novo?';
@@ -54,6 +70,16 @@ const COMO_MANDAR_O_CPF = 'Pode mandar escrito ou falado num áudio, um número 
 export const CPF_ANOTADO = 'Anotei o seu CPF. Um técnico vai conferir.';
 export const CPF_NAO_CONFERE = `Não consegui confirmar esse CPF. São 11 números. ${COMO_MANDAR_O_CPF}`;
 
+const COMO_MANDAR_A_IDENTIDADE =
+  'Pode mandar a foto da frente e do verso, ou uma foto só com o documento aberto.';
+/** O bot não sabe se os dois lados aparecem: convida, sem exigir (#80). */
+export const CONVITE_AO_OUTRO_LADO = 'Se faltou algum lado, pode mandar também.';
+
+/** Fonte: fluxo da #89 (identificar a família antes dos documentos). */
+export const PEDIDO_DO_NOME = 'Qual é o seu nome completo? Pode escrever ou falar num áudio.';
+export const saudacaoPeloNome = (nome: string) => `Ótimo, olá ${nome.split(' ')[0]}.`;
+export const PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO = 'Tudo bem, vamos corrigir.';
+
 export const PEDIDO_PARA_REPETIR =
   'Não consegui entender o seu áudio. Pode mandar outro, falando com clareza, ' +
   'num lugar com menos barulho? Se preferir, mande uma mensagem de texto.';
@@ -61,17 +87,36 @@ export const PEDIDO_PARA_REPETIR =
 export function textoDoProximoPasso(ficha: FichaFamilia): string {
   const passo = ficha.proximoPasso();
   const primeiroNome = ficha.nomeResponsavel.split(' ')[0];
+  if (ficha.precisaInformarNome) return PEDIDO_DO_NOME;
+  if (ficha.precisaConfirmarIdentificacao) {
+    return (
+      `Confira: nome ${ficha.nomeResponsavel}, CPF ${ficha.cpf!.mascarado()}. ` +
+      'Está certo? Responda SIM ou NÃO.'
+    );
+  }
+  // Sem itens no checklist (UF sem modelo ou tudo dispensado) não se pode dizer que está em dia.
+  if (ficha.checklist.ativos.length === 0) {
+    return `${primeiroNome}, o técnico vai falar com você sobre o próximo passo.`;
+  }
   if (!passo) {
-    return `${primeiroNome}, seus documentos estão em dia por aqui. O técnico vai falar com você sobre o próximo passo.`;
+    // Fonte (#53): PROJETO.md, "um passo por vez" e situações do documento (enviado não é conferido).
+    return ficha.situacaoDoChecklist() === 'aguardando-conferencia'
+      ? `${primeiroNome}, tem documento aguardando a conferência. Agora é com o técnico: você não precisa mandar de novo.`
+      : `${primeiroNome}, o técnico já conferiu os documentos da lista e vai falar com você sobre o próximo passo. Isso ainda não é a aprovação do crédito.`;
   }
   if (passo.situacao === 'irregular') {
-    return `${primeiroNome}, tem um problema com ${NOME_SIMPLES[passo.tipo]}: ${passo.observacao ?? ''}. Responda "ajuda" que um técnico fala com você.`;
+    return `${primeiroNome}, tem um problema com ${passo.nomeSimples}: ${passo.observacao ?? ''}. Responda "ajuda" que um técnico fala com você.`;
   }
-  if (passo.tipo === 'cpf') {
+  if (passo.id === 'cpf') {
     return `Ótimo, o próximo passo é o número do seu CPF. ${COMO_MANDAR_O_CPF}`;
   }
-  const convite = passo.tipo === 'consulta-embargo' ? '' : ' Pode mandar uma foto aqui mesmo.';
-  return `${primeiroNome}, o próximo passo é ${NOME_SIMPLES[passo.tipo]}.${convite}`;
+  const convite =
+    passo.id === 'consulta-embargo'
+      ? ''
+      : passo.id === 'identidade'
+        ? ` ${COMO_MANDAR_A_IDENTIDADE}`
+        : ' Pode mandar uma foto aqui mesmo.';
+  return `${primeiroNome}, o próximo passo é ${passo.nomeSimples}.${convite}`;
 }
 
 /**
@@ -104,6 +149,7 @@ const NOME_DO_CAMPO: Record<NomeDoCampo, string> = {
   atividades: 'o que produz',
   rendaAnualEstimada: 'renda por ano',
   membros: 'pessoas na família',
+  linhaDeCredito: 'linha de crédito',
 };
 
 const POSSE: Record<TipoDePosse, string> = {
@@ -139,6 +185,7 @@ const VALOR: { [C in NomeDoCampo]: (v: ValoresCadastrais[C]) => string } = {
   rendaAnualEstimada: (v) => `R$ ${v.toLocaleString('pt-BR')}`,
   // Só a quantidade: nome e documento de cada pessoa não voltam pelo WhatsApp.
   membros: (v) => String(v.length),
+  linhaDeCredito: (v) => v,
 };
 
 function item<C extends NomeDoCampo>(ficha: FichaFamilia, nome: C): string | undefined {

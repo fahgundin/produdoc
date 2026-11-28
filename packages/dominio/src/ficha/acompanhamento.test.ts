@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ErroDeDominio } from '../compartilhado/erro-de-dominio';
-import { TIPOS_DE_DOCUMENTO } from './documento';
+import { catalogoInicialDeMT } from '../checklist/catalogo-inicial';
 import { FichaFamilia, type DadosNovaFicha } from './ficha-familia';
 
 const t0 = new Date('2026-11-28T12:00:00Z');
 const t1 = new Date('2026-11-29T12:00:00Z');
 const erro = (codigo: string) => expect.objectContaining({ codigo }) as ErroDeDominio;
 
-const ficha = (extra: Partial<DadosNovaFicha> = {}) =>
-  FichaFamilia.criar({
+const ficha = (extra: Partial<DadosNovaFicha> = {}) => {
+  const f = FichaFamilia.criar({
     id: 'f1',
     nomeResponsavel: 'Ana Exemplo',
     telefone: '65999990001',
@@ -18,6 +18,10 @@ const ficha = (extra: Partial<DadosNovaFicha> = {}) =>
     agora: t0,
     ...extra,
   });
+  const { requisitos, modelo } = catalogoInicialDeMT(t0);
+  f.montarChecklist(modelo, requisitos, t0);
+  return f;
+};
 
 describe('acompanhamento do cadastro', () => {
   describe('etapa inicial', () => {
@@ -81,7 +85,7 @@ describe('acompanhamento do cadastro', () => {
       expect(() => f.mudarEtapa('pronto-para-proposta', 'tecnico-1', t1)).toThrow(
         erro('PENDENCIAS_ABERTAS'),
       );
-      for (const tipo of TIPOS_DE_DOCUMENTO) f.atualizarDocumento(tipo, 'conferido', t1);
+      for (const item of f.checklist.itens) f.atualizarDocumento(item.id, 'conferido', t1);
       f.mudarEtapa('pronto-para-proposta', 'tecnico-1', t1);
       expect(f.etapa).toBe('pronto-para-proposta');
     });

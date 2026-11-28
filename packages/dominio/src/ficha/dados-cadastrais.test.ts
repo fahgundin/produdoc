@@ -110,11 +110,18 @@ describe('DadosCadastrais', () => {
       ['tipoDePosse', 'grilada', 'TIPO_DE_POSSE_INVALIDO'],
       ['atividades', [], 'ATIVIDADES_VAZIAS'],
       ['atividades', ['mineracao'], 'ATIVIDADE_INVALIDA'],
+      ['linhaDeCredito', 'Pronaf Custeio!', 'LINHA_DE_CREDITO_INVALIDA'],
     ] as const)('%s = %o → %s', (campo, valor, codigo) => {
       expect(() =>
         // @ts-expect-error valores inválidos de propósito
         DadosCadastrais.vazio().registrar(campo, valor, 'intermediario', t0),
       ).toThrow(erro(codigo));
+    });
+
+    it('a linha de crédito pretendida vira identificador em minúsculas', () => {
+      const dados = DadosCadastrais.vazio();
+      dados.registrar('linhaDeCredito', ' Pronaf-Custeio ', 'texto', t0);
+      expect(dados.campo('linhaDeCredito')?.valor).toBe('pronaf-custeio');
     });
 
     it('normaliza texto e remove atividades repetidas', () => {

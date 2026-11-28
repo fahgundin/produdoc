@@ -1,4 +1,5 @@
-import { FichaFamilia, type ItemDoRelatorio } from '@produdoc/dominio';
+import { novaFicha } from '../testes/cenario';
+import { type ItemDoRelatorio } from '@produdoc/dominio';
 import { describe, expect, it } from 'vitest';
 import {
   PoliticaDeProvedorFixa,
@@ -25,7 +26,7 @@ async function montar(
 }
 
 const fichaDeColeta = (completa = true) => {
-  const f = FichaFamilia.criar({
+  const f = novaFicha({
     id: 'f1',
     nomeResponsavel: 'Maria Exemplo',
     telefone: '65999990901',
