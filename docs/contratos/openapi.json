@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.0.0",
+    "version": "3.1.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -658,6 +658,24 @@
                 "type": "boolean",
                 "description": "Extraído com confiança baixa: o intermediário deve conferir."
               },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -736,6 +754,24 @@
                 "type": "boolean",
                 "description": "Extraído com confiança baixa: o intermediário deve conferir."
               },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -812,6 +848,24 @@
               "precisaRevisao": {
                 "type": "boolean",
                 "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
               },
               "historico": {
                 "type": "array",
@@ -891,6 +945,24 @@
               "precisaRevisao": {
                 "type": "boolean",
                 "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
               },
               "historico": {
                 "type": "array",
@@ -973,6 +1045,24 @@
                 "type": "boolean",
                 "description": "Extraído com confiança baixa: o intermediário deve conferir."
               },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
+              },
               "historico": {
                 "type": "array",
                 "items": {
@@ -1052,6 +1142,24 @@
               "precisaRevisao": {
                 "type": "boolean",
                 "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
               },
               "historico": {
                 "type": "array",
@@ -1133,6 +1241,24 @@
               "precisaRevisao": {
                 "type": "boolean",
                 "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
               },
               "historico": {
                 "type": "array",
@@ -1745,6 +1871,10 @@
       "RegistrarDadoEntrada": {
         "type": "object",
         "properties": {
+          "versaoDosMembros": {
+            "type": "string",
+            "format": "date-time"
+          },
           "valor": {
             "anyOf": [
               {
@@ -1780,7 +1910,20 @@
               {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/MembroEntrada"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/MembroEntrada"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "preservarCpfDaPosicao": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             ]
@@ -3321,6 +3464,16 @@
               }
             }
           },
+          "409": {
+            "description": "DADO_DESATUALIZADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Valor inválido para o campo",
             "content": {
@@ -3396,6 +3549,143 @@
           },
           "422": {
             "description": "Campo vazio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/dados/{campo}/perguntar-novamente": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Marca um campo para perguntar novamente ao agricultor",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/NomeDoCampo"
+            },
+            "required": true,
+            "name": "campo",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Campo vazio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/dados/{campo}/audio": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Reproduz o áudio associado ao campo com consentimento",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/NomeDoCampo"
+            },
+            "required": true,
+            "name": "campo",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Áudio original",
+            "content": {
+              "audio/ogg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ficha ou áudio indisponível",
             "content": {
               "application/json": {
                 "schema": {

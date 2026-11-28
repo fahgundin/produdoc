@@ -45,7 +45,7 @@ import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '3.0.0';
+export const VERSAO_DO_CONTRATO = '3.1.0';
 
 const erro = (description: string) => ({
   description,
@@ -219,6 +219,7 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
         content: { 'application/json': { schema: FichaDetalheSchema } },
       },
       404: erro('Não encontrada'),
+      409: erro('DADO_DESATUALIZADO'),
       422: erro('Valor inválido para o campo'),
     },
   });
@@ -239,6 +240,35 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
     },
   });
 
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/dados/{campo}/perguntar-novamente',
+    tags: ['Painel'],
+    summary: 'Marca um campo para perguntar novamente ao agricultor',
+    request: { params: IdDaFicha.extend({ campo: NomeDoCampoSchema }) },
+    responses: {
+      200: {
+        description: 'Ficha atualizada',
+        content: { 'application/json': { schema: FichaDetalheSchema } },
+      },
+      404: erro('Não encontrada'),
+      422: erro('Campo vazio'),
+    },
+  });
+  r.registerPath({
+    method: 'get',
+    path: '/fichas/{id}/dados/{campo}/audio',
+    tags: ['Painel'],
+    summary: 'Reproduz o áudio associado ao campo com consentimento',
+    request: { params: IdDaFicha.extend({ campo: NomeDoCampoSchema }) },
+    responses: {
+      200: {
+        description: 'Áudio original',
+        content: { 'audio/ogg': { schema: z.string().openapi({ format: 'binary' }) } },
+      },
+      404: erro('Ficha ou áudio indisponível'),
+    },
+  });
   r.registerPath({
     method: 'put',
     path: '/fichas/{id}/etapa',

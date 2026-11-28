@@ -10,6 +10,7 @@ import type {
   ListarFichas,
   MudarEtapa,
   RegistrarDadoCadastral,
+  RevisarDadoCadastral,
   ResponderAoAgricultor,
 } from '@produdoc/aplicacao';
 import {
@@ -40,6 +41,7 @@ export interface CasosDeUsoDoPainel {
   listarFichas: ListarFichas;
   atualizarDocumento: AtualizarDocumento;
   registrarDado: RegistrarDadoCadastral;
+  revisarDado: RevisarDadoCadastral;
   confirmarDado: ConfirmarDadoCadastral;
   mudarEtapa: MudarEtapa;
   atribuirFicha: AtribuirFicha;
@@ -105,12 +107,13 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
   // Pelo painel, quem informa é o intermediário: o dado já nasce conferido por ele.
   app.put('/fichas/:id/dados/:campo', async (req) => {
     const { id, campo } = ParamsDoCampo.parse(req.params);
-    const { valor } = registrarDadoEntradaDoCampo(campo).parse(req.body);
+    const { valor, versaoDosMembros } = registrarDadoEntradaDoCampo(campo).parse(req.body);
     const ficha = await casos.registrarDado.executar({
       ator: atorDe(req),
       fichaId: id,
       campo,
       valor: valor as never,
+      ...(versaoDosMembros ? { versaoDosMembros } : {}),
     });
     return paraDetalhe(ficha);
   });
@@ -120,6 +123,20 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
     return paraDetalhe(
       await casos.confirmarDado.executar({ ator: atorDe(req), fichaId: id, campo }),
     );
+  });
+
+  app.post('/fichas/:id/dados/:campo/perguntar-novamente', async (req) => {
+    const { id, campo } = ParamsDoCampo.parse(req.params);
+    return paraDetalhe(await casos.revisarDado.marcar({ ator: atorDe(req), fichaId: id, campo }));
+  });
+
+  app.get('/fichas/:id/dados/:campo/audio', async (req, resposta) => {
+    const { id, campo } = ParamsDoCampo.parse(req.params);
+    const audio = await casos.revisarDado.ouvir({ ator: atorDe(req), fichaId: id, campo });
+    return resposta
+      .header('cache-control', 'private, no-store')
+      .type('audio/ogg')
+      .send(Buffer.from(audio));
   });
 
   app.put('/fichas/:id/etapa', async (req) => {

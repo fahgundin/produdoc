@@ -240,7 +240,14 @@ export class AtenderMensagemWhatsApp {
     }
     await this.guardar(existente.id, mensagem, transcricao);
     // Pedido de ajuda vai para uma pessoa; nos demais casos o relato vira rascunho antes da resposta.
-    if (!encaminhada) await this.registrarRelato(existente.id, texto, mensagem.tipo);
+    if (!encaminhada) {
+      await this.registrarRelato(
+        existente.id,
+        texto,
+        mensagem.tipo,
+        mensagem.tipo === 'audio' ? mensagem.referenciaDoAudio : undefined,
+      );
+    }
     const atual = (await this.repositorio.buscarPorId(existente.id)) ?? existente;
     const falha = await responder(atual, encaminhada ? CHAMAR_PESSOA : textoDoProximoPasso(atual));
     if (falha) return { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha };
@@ -500,8 +507,18 @@ export class AtenderMensagemWhatsApp {
     });
   }
 
-  private async registrarRelato(fichaId: string, texto: string, tipo: 'audio' | 'texto') {
-    await this.relato.executar({ fichaId, texto, origem: tipo });
+  private async registrarRelato(
+    fichaId: string,
+    texto: string,
+    tipo: 'audio' | 'texto',
+    referenciaDoAudio?: string,
+  ) {
+    await this.relato.executar({
+      fichaId,
+      texto,
+      origem: tipo,
+      ...(referenciaDoAudio ? { referenciaDoAudio } : {}),
+    });
     // A validação nunca derruba o atendimento: sem ela a ficha só fica em coleta até a próxima mensagem.
     try {
       await this.validar?.executar(fichaId);

@@ -143,3 +143,6 @@ export type {
   NovaResposta,
   RespostaDaCaixa,
 } from './portas/caixa-de-saida';
+
+export { RevisarDadoCadastral } from './casos-de-uso/revisar-dado-cadastral';
+export type { LeituraDeAudio } from './portas/leitura-de-audio';

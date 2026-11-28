@@ -103,6 +103,7 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
 
 - [x] Fila de fichas (irregular primeiro, depois menor progresso), filtro por UF/município
 - [x] Ficha completa com documentos por camada; mudar situação (irregular pede observação)
+- [x] Revisar dados cadastrais no painel, com origem, confirmação, histórico de correções e áudio quando associado ao campo (#18)
 - [x] Criar ficha sem WhatsApp (API)
 - [x] Catálogo de requisitos, modelos de checklist e checklist próprio de cada ficha (domínio, casos de uso, API; telas na #25)
 - [x] Formulário de criação de ficha no painel, com convite opcional ao WhatsApp (só com consentimento confirmado)

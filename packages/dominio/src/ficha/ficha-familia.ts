@@ -572,6 +572,11 @@ export class FichaFamilia {
     this._atualizadaEm = agora;
   }
 
+  marcarDadoParaPerguntar(campo: NomeDoCampo, agora: Date): void {
+    this.dados.marcarParaPerguntar(campo);
+    this._atualizadaEm = agora;
+  }
+
   confirmarDado(
     campo: NomeDoCampo,
     por: QuemConfirma,
