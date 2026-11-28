@@ -5,7 +5,7 @@ import type {
   RepositorioDeUsuarios,
   TrilhaDeAuditoria,
 } from '@produdoc/aplicacao';
-import { FichaFamilia, Usuario, type FotoDaFicha, type Papel } from '@produdoc/dominio';
+import { FichaFamilia, Telefone, Usuario, type FotoDaFicha, type Papel } from '@produdoc/dominio';
 import type { Pool } from 'pg';
 
 /** Campos de data dentro da foto da ficha (em qualquer nível). Viram `Date` ao ler do JSONB. */
@@ -67,9 +67,10 @@ export class RepositorioDeFichasPostgres implements RepositorioDeFichas {
   }
 
   async buscarPorTelefone(telefone: string): Promise<FichaFamilia | undefined> {
-    const { rows } = await this.pool.query('select documento from fichas where telefone = $1', [
-      telefone,
-    ]);
+    const { rows } = await this.pool.query(
+      'select documento from fichas where telefone = any($1) order by criada_em limit 1',
+      [Telefone.formasDe(telefone)],
+    );
     return rows[0] ? paraFicha(rows[0].documento) : undefined;
   }
 

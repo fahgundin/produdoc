@@ -17,6 +17,17 @@ export type {
   RegistroDeTranscricoes,
   TranscricaoRegistrada,
 } from './portas/registro-de-transcricoes';
+export type {
+  ConsultaDeEmbargos,
+  ConsentimentoDeConsulta,
+  ResultadoDaConsultaDeEmbargos,
+  TermoDeEmbargo,
+} from './portas/consulta-de-embargos';
+export {
+  ChecarEmbargoDaFicha,
+  type EntradaChecarEmbargo,
+  type ResultadoDaChecagemDeEmbargo,
+} from './casos-de-uso/checar-embargo';
 export type { Relogio } from './portas/relogio';
 export type { GeradorDeId } from './portas/gerador-de-id';
 export { CriarFicha, type EntradaCriarFicha } from './casos-de-uso/criar-ficha';
@@ -43,3 +54,4 @@ export {
   type EntradaMudarEtapa,
   type EntradaAtribuirFicha,
 } from './casos-de-uso/acompanhamento';
+export { EnviarBoasVindas, type EntradaEnviarBoasVindas } from './casos-de-uso/enviar-boas-vindas';

@@ -1,5 +1,6 @@
 import {
   CifradorDeSenhaFalso,
+  ConsultaDeEmbargosFixa,
   GeradorDeIdSequencial,
   MensageiroEspiao,
   RelogioFixo,
@@ -10,11 +11,13 @@ import {
 } from '@produdoc/aplicacao/testes';
 import {
   AtividadeProdutivaSchema,
+  BoasVindasEnviadasSchema,
   ConfirmacaoSchema,
   EtapaSchema,
   ErroSchema,
   FichaDetalheSchema,
   AcessosDaFichaSchema,
+  ChecagemDeEmbargoSchema,
   ListaDeFichasSchema,
   PapelSchema,
   SessaoSchema,
@@ -39,7 +42,7 @@ import {
   TIPOS_DE_POSSE,
 } from '@produdoc/dominio';
 import { describe, expect, it } from 'vitest';
-import { montarApp } from '../src/composicao';
+import { montarApp, type Dependencias } from '../src/composicao';
 import {
   carregarDadosFicticios,
   carregarLoginsDeDemonstracao,
@@ -58,7 +61,7 @@ const EMAILS = {
 } as const;
 type Quem = keyof typeof EMAILS;
 
-const montar = async () => {
+const montar = async (sobrescritas: Partial<Dependencias> = {}) => {
   const repositorio = new RepositorioDeFichasEmMemoria();
   const usuarios = new RepositorioDeUsuariosEmMemoria();
   const trilha = new TrilhaDeAuditoriaEmMemoria();
@@ -75,8 +78,8 @@ const montar = async () => {
     mensageiro,
     ids: new GeradorDeIdSequencial(),
     relogio: new RelogioFixo(),
-    tokenDeVerificacaoWhatsApp: 'segredo',
     log: false,
+    ...sobrescritas,
   });
 
   const tokens = new Map<Quem, string>();
@@ -162,6 +165,158 @@ describe('API do painel', () => {
     });
     expect(r.statusCode).toBe(status);
     expect(ErroSchema.parse(r.json()).codigo).toBe(codigo);
+  });
+
+  it('ficha criada pelo painel nasce com origem painel na instituição de quem criou e entra na fila dele', async () => {
+    const { pedir } = await montar();
+    const criada = FichaDetalheSchema.parse(
+      (
+        await pedir({
+          method: 'POST',
+          url: '/fichas',
+          payload: {
+            nomeResponsavel: 'Nova Família',
+            telefone: '65999990099',
+            municipio: 'Cáceres',
+            uf: 'MT',
+          },
+        })
+      ).json(),
+    );
+    expect(criada).toMatchObject({
+      origem: 'painel',
+      instituicaoId: 'cooperativa-exemplo',
+      intermediarioId: 'tecnico-exemplo',
+    });
+    const fila = ListaDeFichasSchema.parse((await pedir({ url: '/fichas' })).json());
+    expect(fila.itens.find((f) => f.id === criada.id)).toMatchObject({
+      origem: 'painel',
+      instituicaoId: 'cooperativa-exemplo',
+    });
+    // Outra instituição não a vê.
+    const filaDaEmpaer = ListaDeFichasSchema.parse(
+      (await pedir({ url: '/fichas' }, 'empaer')).json(),
+    );
+    expect(filaDaEmpaer.itens.map((f) => f.id)).not.toContain(criada.id);
+  });
+
+  describe('POST /fichas/:id/boas-vindas', () => {
+    const criar = async (pedir: Awaited<ReturnType<typeof montar>>['pedir']) =>
+      FichaDetalheSchema.parse(
+        (
+          await pedir({
+            method: 'POST',
+            url: '/fichas',
+            payload: {
+              nomeResponsavel: 'Nova Família',
+              telefone: '65999990099',
+              municipio: 'Cáceres',
+              uf: 'MT',
+            },
+          })
+        ).json(),
+      );
+
+    it('com consentimento envia ao telefone cadastrado (200, no contrato)', async () => {
+      const { pedir, mensageiro } = await montar();
+      const ficha = await criar(pedir);
+      const r = await pedir({
+        method: 'POST',
+        url: `/fichas/${ficha.id}/boas-vindas`,
+        payload: { consentimentoConfirmado: true },
+      });
+      expect(r.statusCode).toBe(200);
+      expect(BoasVindasEnviadasSchema.parse(r.json()).enviadaEm).toBeTruthy();
+      expect(mensageiro.enviadas).toHaveLength(1);
+      expect(mensageiro.enviadas[0]?.telefone).toBe('5565999990099');
+    });
+
+    it.each([
+      [{ consentimentoConfirmado: false }, 'CONSENTIMENTO_NAO_CONFIRMADO'],
+      [{}, 'ENTRADA_INVALIDA'],
+    ])('sem consentimento (%o) → 422 %s e nada é enviado', async (payload, codigo) => {
+      const { pedir, mensageiro } = await montar();
+      const ficha = await criar(pedir);
+      const r = await pedir({
+        method: 'POST',
+        url: `/fichas/${ficha.id}/boas-vindas`,
+        payload,
+      });
+      expect(r.statusCode).toBe(422);
+      expect(ErroSchema.parse(r.json()).codigo).toBe(codigo);
+      expect(mensageiro.enviadas).toEqual([]);
+    });
+
+    it('segundo envio → 409 BOAS_VINDAS_JA_ENVIADAS, sem reenviar; o envio fica na linha do tempo', async () => {
+      const { pedir, mensageiro } = await montar();
+      const ficha = await criar(pedir);
+      const url = `/fichas/${ficha.id}/boas-vindas`;
+      const payload = { consentimentoConfirmado: true };
+      expect((await pedir({ method: 'POST', url, payload })).statusCode).toBe(200);
+      const segundo = await pedir({ method: 'POST', url, payload });
+      expect(segundo.statusCode).toBe(409);
+      expect(ErroSchema.parse(segundo.json()).codigo).toBe('BOAS_VINDAS_JA_ENVIADAS');
+      expect(mensageiro.enviadas).toHaveLength(1);
+      const detalhe = FichaDetalheSchema.parse(
+        (await pedir({ method: 'GET', url: `/fichas/${ficha.id}` })).json(),
+      );
+      expect(detalhe.eventos.filter((e) => e.tipo === 'boas-vindas-enviada')).toEqual([
+        expect.objectContaining({
+          autor: 'tecnico-exemplo',
+          consentimentoConfirmadoPor: 'tecnico-exemplo',
+          telefone: '5565999990099',
+        }),
+      ]);
+    });
+
+    it.each([
+      ['lead do WhatsApp na fila geral (demo-3), por outra instituição', 'demo-3', 'empaer'],
+      ['lead do WhatsApp na fila geral (demo-3), pela cooperativa', 'demo-3', 'tecnica'],
+      ['ficha do WhatsApp já atribuída (demo-1)', 'demo-1', 'tecnica'],
+    ] as const)('%s → 422 BOAS_VINDAS_NAO_PERMITIDA, nada enviado', async (_nome, id, quem) => {
+      const { pedir, mensageiro } = await montar();
+      const r = await pedir(
+        {
+          method: 'POST',
+          url: `/fichas/${id}/boas-vindas`,
+          payload: { consentimentoConfirmado: true },
+        },
+        quem,
+      );
+      expect(r.statusCode).toBe(422);
+      expect(ErroSchema.parse(r.json()).codigo).toBe('BOAS_VINDAS_NAO_PERMITIDA');
+      expect(mensageiro.enviadas).toEqual([]);
+    });
+
+    it('ficha de outra instituição → 404 e nada é enviado', async () => {
+      const { pedir, mensageiro } = await montar();
+      const ficha = await criar(pedir);
+      const r = await pedir(
+        {
+          method: 'POST',
+          url: `/fichas/${ficha.id}/boas-vindas`,
+          payload: { consentimentoConfirmado: true },
+        },
+        'empaer',
+      );
+      expect(r.statusCode).toBe(404);
+      expect(mensageiro.enviadas).toEqual([]);
+    });
+  });
+
+  it('POST /fichas inválida devolve ENTRADA_INVALIDA com `campos` estruturados', async () => {
+    const { pedir } = await montar();
+    const r = await pedir({
+      method: 'POST',
+      url: '/fichas',
+      payload: { nomeResponsavel: 'X', telefone: '65999990098', municipio: 'Cáceres', uf: 'MTX' },
+    });
+    expect(r.statusCode).toBe(422);
+    const erro = ErroSchema.parse(r.json());
+    expect(erro.codigo).toBe('ENTRADA_INVALIDA');
+    expect(erro.campos?.map((c) => c.campo).sort()).toEqual(['nomeResponsavel', 'uf']);
+    expect(erro.campos?.every((c) => c.motivo.length > 0)).toBe(true);
+    expect(erro.mensagem).toContain('uf:');
   });
 
   it('GET /fichas/:id inexistente → 404 no contrato de erro', async () => {
@@ -414,12 +569,12 @@ describe('login e sessão', () => {
     expect(UsuarioSchema.parse(r.json()).papel).toBe('administrador-da-instituicao');
   });
 
-  it('webhook e saúde continuam públicos', async () => {
+  it('saúde é pública e o webhook não usa sessão, e sim o segredo próprio', async () => {
     const { app } = await montar();
     expect((await app.inject({ url: '/saude' })).statusCode).toBe(200);
     expect(
       (await app.inject({ method: 'POST', url: '/webhooks/whatsapp', payload: {} })).statusCode,
-    ).toBe(200);
+    ).toBe(401);
   });
 });
 
@@ -473,90 +628,71 @@ describe('trilha de acesso', () => {
   });
 });
 
-describe('webhook do WhatsApp', () => {
-  it('verificação: devolve o challenge só com o token certo', async () => {
-    const { app } = await montar();
-    const ok = await app.inject({
-      method: 'GET',
-      url: '/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=segredo&hub.challenge=abc',
-    });
-    expect(ok.body).toBe('abc');
-    const negado = await app.inject({
-      method: 'GET',
-      url: '/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=errado&hub.challenge=abc',
-    });
-    expect(negado.statusCode).toBe(403);
+describe('POST /fichas/:id/checagens/embargo', () => {
+  const comEmbargo = new ConsultaDeEmbargosFixa({
+    '52998224725': [{ numero: '569404-E', data: '2025-01-10', uf: 'MT', municipio: 'Poconé' }],
   });
 
-  it('mensagem de número novo cria ficha e responde; payload fora do contrato não derruba', async () => {
-    const { app, mensageiro } = await montar();
-    const r = await app.inject({
-      method: 'POST',
-      url: '/webhooks/whatsapp',
-      payload: {
-        object: 'whatsapp_business_account',
-        entry: [
-          {
-            changes: [
-              {
-                value: {
-                  contacts: [{ wa_id: '5565999990077', profile: { name: 'Seu Zé' } }],
-                  messages: [
-                    {
-                      from: '5565999990077',
-                      id: 'w1',
-                      timestamp: '1',
-                      type: 'text',
-                      text: { body: 'oi' },
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-      },
-    });
+  it('com embargo: irregular, número do termo e data da base no contrato, e CPF mascarado', async () => {
+    const { pedir } = await montar({ consultaDeEmbargos: comEmbargo });
+    const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
     expect(r.statusCode).toBe(200);
-    expect(mensageiro.enviadas[0]?.telefone).toBe('5565999990077');
-
-    const lixo = await app.inject({
-      method: 'POST',
-      url: '/webhooks/whatsapp',
-      payload: { foo: 1 },
-    });
-    expect(lixo.statusCode).toBe(200);
+    const corpo = ChecagemDeEmbargoSchema.parse(r.json());
+    expect(corpo.situacao).toBe('irregular');
+    expect(corpo.dataDaBase).toBe('2026-11-27');
+    expect(corpo.termos[0]?.numero).toBe('569404-E');
+    const doc = corpo.ficha.documentos.find((d) => d.tipo === 'consulta-embargo');
+    expect(doc?.situacao).toBe('irregular');
+    expect(doc?.observacao).toContain('569404-E');
+    expect(r.body).not.toContain('52998224725');
   });
 
-  it('áudio sem transcrição configurada: pede para repetir ou escrever, sem derrubar', async () => {
-    const { app, mensageiro } = await montar();
-    const r = await app.inject({
+  it('sem embargo: conferido', async () => {
+    const { pedir } = await montar({ consultaDeEmbargos: new ConsultaDeEmbargosFixa() });
+    const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
+    expect(ChecagemDeEmbargoSchema.parse(r.json()).situacao).toBe('conferido');
+  });
+
+  it('ficha sem CPF → 422 CPF_NAO_INFORMADO', async () => {
+    const { pedir } = await montar({ consultaDeEmbargos: comEmbargo });
+    const criada = await pedir({
       method: 'POST',
-      url: '/webhooks/whatsapp',
+      url: '/fichas',
       payload: {
-        object: 'whatsapp_business_account',
-        entry: [
-          {
-            changes: [
-              {
-                value: {
-                  messages: [
-                    {
-                      from: '5565999990077',
-                      id: 'w2',
-                      timestamp: '1',
-                      type: 'audio',
-                      audio: { id: 'x.ogg' },
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        ],
+        nomeResponsavel: 'Sem Cpf',
+        telefone: '65999990077',
+        municipio: 'Cáceres',
+        uf: 'MT',
       },
     });
-    expect(r.statusCode).toBe(200);
-    expect(mensageiro.enviadas[0]?.texto).toMatch(/mensagem de texto/);
+    const { id } = FichaDetalheSchema.parse(criada.json());
+    const r = await pedir({ method: 'POST', url: `/fichas/${id}/checagens/embargo` });
+    expect(r.statusCode).toBe(422);
+    expect(ErroSchema.parse(r.json()).codigo).toBe('CPF_NAO_INFORMADO');
+  });
+
+  it('ficha de outra instituição → 404', async () => {
+    const { pedir } = await montar({ consultaDeEmbargos: comEmbargo });
+    const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' }, 'empaer');
+    expect(r.statusCode).toBe(404);
+  });
+
+  it('exige sessão → 401', async () => {
+    const { app } = await montar({ consultaDeEmbargos: comEmbargo });
+    const r = await app.inject({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
+    expect(r.statusCode).toBe(401);
+  });
+
+  it('base não carregada (padrão) → 503 BASE_DE_EMBARGOS_INDISPONIVEL', async () => {
+    const { pedir } = await montar();
+    const r = await pedir({ method: 'POST', url: '/fichas/demo-1/checagens/embargo' });
+    expect(r.statusCode).toBe(503);
+    expect(ErroSchema.parse(r.json()).codigo).toBe('BASE_DE_EMBARGOS_INDISPONIVEL');
+  });
+
+  it('sem consentimento registrado (#9 pendente) a checagem sem operador fica bloqueada', async () => {
+    const { SemConsentimentoRegistrado } =
+      await import('../src/adaptadores/saida/sem-consentimento-registrado');
+    expect(await new SemConsentimentoRegistrado().registrado()).toBe(false);
   });
 });

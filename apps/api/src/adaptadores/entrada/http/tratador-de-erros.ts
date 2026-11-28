@@ -11,6 +11,12 @@ const STATUS_DA_APLICACAO: Record<ErroDeAplicacao['codigo'], number> = {
   SESSAO_INVALIDA: 401,
   ACESSO_NEGADO: 403,
   INTERMEDIARIO_INVALIDO: 422,
+  CPF_NAO_INFORMADO: 422,
+  CONSENTIMENTO_AUSENTE: 403,
+  BASE_DE_EMBARGOS_INDISPONIVEL: 503,
+  CONSENTIMENTO_NAO_CONFIRMADO: 422,
+  BOAS_VINDAS_NAO_PERMITIDA: 422,
+  BOAS_VINDAS_JA_ENVIADAS: 409,
 };
 
 export function tratarErro(
@@ -32,6 +38,7 @@ export function tratarErro(
     return enviar(422, {
       codigo: 'ENTRADA_INVALIDA',
       mensagem: erro.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
+      campos: erro.issues.map((i) => ({ campo: i.path.join('.'), motivo: i.message })),
     });
   }
   resposta.log.error(erro);

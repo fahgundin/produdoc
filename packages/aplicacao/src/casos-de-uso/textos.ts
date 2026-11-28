@@ -29,3 +29,21 @@ export function textoDoProximoPasso(ficha: FichaFamilia): string {
   }
   return `${primeiroNome}, o próximo passo é ${NOME_SIMPLES[passo.tipo]}. Pode mandar uma foto aqui mesmo.`;
 }
+
+/**
+ * Boas-vindas para a família que o intermediário cadastrou no painel (não foi ela que puxou a conversa).
+ * O texto é neutro sobre quem atendeu (pode ser técnico, banco, cooperativa ou ONG) e só promete o que
+ * existe: pedir para parar de receber é falar com quem atendeu. O próximo passo já começa com o nome.
+ *
+ * Fonte: implicação 1, "o consultor é a porta de entrada, e o WhatsApp vem depois" —
+ * https://github.com/fahgundin/desafio3-hackathon-impacthub/blob/main/pesquisa/analises/analise-ideia-central-projeto.md
+ * Texto curado: mudança exige revisão humana no PR (AGENTS.md, seção 1).
+ */
+export function textoDeBoasVindasDoPainel(ficha: FichaFamilia): string {
+  return (
+    'Olá! Quem atendeu você pessoalmente cadastrou este número para ajudar a juntar os documentos ' +
+    'do crédito, um passo de cada vez, por aqui. ' +
+    'Se não quiser receber mensagens, é só avisar quem atendeu você. ' +
+    textoDoProximoPasso(ficha)
+  );
+}

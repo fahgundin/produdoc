@@ -1,0 +1,38 @@
+/** Um termo de embargo ativo encontrado na base aberta do Ibama. Sem nome do autuado, de propósito. */
+export interface TermoDeEmbargo {
+  /** Número do termo, como o Ibama publica (ex.: `569404-E`). */
+  numero: string;
+  /** Data do embargo (`AAAA-MM-DD`), quando a base traz uma data legível. */
+  data?: string;
+  uf?: string;
+  municipio?: string;
+}
+
+export interface ResultadoDaConsultaDeEmbargos {
+  /** Data (`AAAA-MM-DD`) da publicação da base consultada: a checagem vale até essa data. */
+  dataDaBase: string;
+  /** Só termos ativos (não cancelados nem desembargados). Vazio = sem embargo na base. */
+  termos: TermoDeEmbargo[];
+}
+
+/**
+ * Porta de saída: embargos do Ibama de um CPF.
+ *
+ * Garante:
+ * - consulta uma base já carregada (carga periódica), nunca a rede a cada chamada;
+ * - `termos` traz só embargos ativos do CPF informado (11 dígitos), em ordem estável;
+ * - `dataDaBase` é a data da base usada, para registrar junto ao resultado;
+ * - base não carregada: lança `ErroDeAplicacao('BASE_DE_EMBARGOS_INDISPONIVEL')`. Nunca devolve
+ *   "sem embargo" por falta de dados.
+ */
+export interface ConsultaDeEmbargos {
+  consultarPorCpf(cpf: string): Promise<ResultadoDaConsultaDeEmbargos>;
+}
+
+/**
+ * Porta de saída: a família consentiu com a consulta automática de cadastros oficiais?
+ * O registro de consentimento vem da #9 (LGPD). Até lá o adaptador responde sempre `false`.
+ */
+export interface ConsentimentoDeConsulta {
+  registrado(fichaId: string): Promise<boolean>;
+}

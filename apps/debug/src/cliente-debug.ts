@@ -34,7 +34,8 @@ export function criarClienteDebug(
   const pedir = async <T extends z.ZodType>(schema: T, caminho: string, init?: RequestInit) => {
     const r = await buscar(`${base}${caminho}`, {
       ...init,
-      headers: { 'content-type': 'application/json' },
+      // `x-produdoc-debug` autoriza as mudanças de estado: a API recusa POST/PUT sem ele (proteção contra CSRF).
+      headers: { 'content-type': 'application/json', 'x-produdoc-debug': '1' },
     });
     if (r.status === 404)
       throw new Error('Debug desligado na API: suba com DEBUG_PAINEL=sim (ver docs/debug.md)');

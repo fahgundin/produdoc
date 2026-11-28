@@ -1,13 +1,16 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import {
   AtualizarDocumentoEntradaSchema,
+  BoasVindasEnviadasSchema,
   CriarFichaEntradaSchema,
+  EnviarBoasVindasEntradaSchema,
   ErroSchema,
   FichaDetalheSchema,
   FiltroDeFichasSchema,
   ListaDeFichasSchema,
   TipoDeDocumentoSchema,
 } from './fichas';
+import { ChecagemDeEmbargoSchema } from './checagens';
 import { AtribuirFichaEntradaSchema, MudarEtapaEntradaSchema } from './acompanhamento';
 import { NomeDoCampoSchema, RegistrarDadoEntradaSchema } from './dados-cadastrais';
 import { AcessosDaFichaSchema, EntrarEntradaSchema, SessaoSchema, UsuarioSchema } from './sessao';
@@ -25,7 +28,7 @@ import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '1.1.0';
+export const VERSAO_DO_CONTRATO = '2.0.0';
 
 const erro = (description: string) => ({
   description,
@@ -99,6 +102,29 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       },
       409: erro('Telefone já cadastrado'),
       422: erro('Dados inválidos'),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/boas-vindas',
+    tags: ['Painel'],
+    summary:
+      'Convida a família para o WhatsApp: só com consentimento, só ficha criada pelo painel na instituição de quem pede, e uma vez por ficha',
+    request: {
+      params: IdDaFicha,
+      body: { content: { 'application/json': { schema: EnviarBoasVindasEntradaSchema } } },
+    },
+    responses: {
+      200: {
+        description: 'Mensagem enviada ao telefone cadastrado',
+        content: { 'application/json': { schema: BoasVindasEnviadasSchema } },
+      },
+      404: erro('Não encontrada'),
+      409: erro('BOAS_VINDAS_JA_ENVIADAS: já enviadas para esta ficha (nada é reenviado)'),
+      422: erro(
+        'CONSENTIMENTO_NAO_CONFIRMADO, BOAS_VINDAS_NAO_PERMITIDA (só ficha do painel da própria instituição) ou corpo inválido',
+      ),
     },
   });
 
@@ -206,6 +232,24 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       },
       404: erro('Não encontrada'),
       422: erro('Entrada inválida'),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/checagens/embargo',
+    tags: ['Painel'],
+    summary:
+      'Intermediário checa o embargo do Ibama pelo CPF da ficha (base aberta, carga periódica) e o resultado vira o documento consulta-embargo',
+    request: { params: IdDaFicha },
+    responses: {
+      200: {
+        description: 'Checagem feita (conferido ou irregular) e gravada na ficha',
+        content: { 'application/json': { schema: ChecagemDeEmbargoSchema } },
+      },
+      404: erro('Não encontrada'),
+      422: erro('CPF_NAO_INFORMADO: a ficha não tem CPF'),
+      503: erro('BASE_DE_EMBARGOS_INDISPONIVEL: a base do Ibama ainda não foi carregada'),
     },
   });
 
@@ -321,30 +365,18 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
   });
 
   r.registerPath({
-    method: 'get',
-    path: '/webhooks/whatsapp',
-    tags: ['WhatsApp'],
-    summary: 'Verificação do webhook pela Meta (hub.challenge)',
-    request: {
-      query: z.object({
-        'hub.mode': z.literal('subscribe'),
-        'hub.verify_token': z.string(),
-        'hub.challenge': z.string(),
-      }),
-    },
-    responses: {
-      200: { description: 'Devolve hub.challenge em texto' },
-      403: { description: 'Token inválido' },
-    },
-  });
-
-  r.registerPath({
     method: 'post',
     path: '/webhooks/whatsapp',
     tags: ['WhatsApp'],
-    summary: 'Mensagens recebidas do agricultor',
-    request: { body: { content: { 'application/json': { schema: WebhookWhatsAppSchema } } } },
-    responses: { 200: { description: 'Recebido (sempre 200 para a Meta não reenviar)' } },
+    summary: 'Eventos da Evolution API (mensagens recebidas do agricultor)',
+    request: {
+      headers: z.object({ 'x-webhook-secret': z.string() }),
+      body: { content: { 'application/json': { schema: WebhookWhatsAppSchema } } },
+    },
+    responses: {
+      200: { description: 'Recebido; o atendimento acontece depois da resposta' },
+      401: { description: 'Segredo ausente ou errado' },
+    },
   });
 
   return new OpenApiGeneratorV31(registro.definitions).generateDocument({

@@ -15,6 +15,7 @@ export default defineConfig({
         '**/*.test.*',
         '**/index.ts',
         'apps/api/src/servidor.ts',
+        'apps/api/src/embargos-atualizar.ts',
         'apps/painel/src/main.tsx',
         'packages/contratos/scripts/**',
       ],

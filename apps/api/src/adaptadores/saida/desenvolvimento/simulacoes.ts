@@ -1,20 +1,32 @@
 import type { Mensageiro, Transcricao, Transcritor } from '@produdoc/aplicacao';
+import { ehTelefoneFicticio } from '../../../dados-ficticios';
 import type { Conversas, Simulacoes } from '../../../desenvolvimento/estado';
 
 /**
- * Mensageiro de desenvolvimento: NUNCA envia nada de verdade. Guarda as respostas na conversa
+ * Mensageiro de desenvolvimento: NUNCA envia nada de verdade. Guarda as respostas (só de telefones fictícios) na conversa
  * simulada, para o painel de debug mostrar, e pode simular falha de envio.
  */
 export class MensageiroDeDesenvolvimento implements Mensageiro {
   constructor(
     private readonly simulacoes: Simulacoes,
     private readonly conversas: Conversas,
-    private readonly agora = () => new Date(),
+    private readonly agora: () => Date,
+    /** Correlação da execução em andamento (do `Rastreador`), para ligar a resposta à execução. */
+    private readonly correlacaoAtual: () => string | undefined,
   ) {}
 
   async enviarTexto(telefone: string, texto: string): Promise<void> {
     if (this.simulacoes.falhaNoEnvio) throw new Error('Falha simulada no envio da mensagem');
-    this.conversas.registrar({ telefone, direcao: 'enviada', texto, em: this.agora() });
+    // Só telefones fictícios têm a fala guardada: nada de produtor real na conversa do debug.
+    if (!ehTelefoneFicticio(telefone)) return;
+    const correlacao = this.correlacaoAtual();
+    this.conversas.registrar({
+      telefone,
+      direcao: 'enviada',
+      texto,
+      em: this.agora(),
+      ...(correlacao ? { correlacao } : {}),
+    });
   }
 }
 

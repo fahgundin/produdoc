@@ -1,12 +1,16 @@
 import { randomBytes } from 'node:crypto';
+import { setTimeout as esperar } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import {
   AcessoAFichas,
   AtenderMensagemWhatsApp,
   AtribuirFicha,
   AtualizarDocumento,
+  ChecarEmbargoDaFicha,
   ConfirmarDadoCadastral,
   ConsultarFicha,
   CriarFicha,
+  EnviarBoasVindas,
   Entrar,
   IdentificarSessao,
   ListarAcessosDaFicha,
@@ -14,6 +18,8 @@ import {
   MudarEtapa,
   RegistrarDadoCadastral,
   type CifradorDeSenha,
+  type ConsentimentoDeConsulta,
+  type ConsultaDeEmbargos,
   type GeradorDeId,
   type Mensageiro,
   type Relogio,
@@ -24,7 +30,6 @@ import {
   type TrilhaDeAuditoria,
   type RegistroDeTranscricoes,
 } from '@produdoc/aplicacao';
-import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
 import { rotasDeDebug } from './adaptadores/entrada/http/rotas-debug';
 import { rotasDeFichas } from './adaptadores/entrada/http/rotas-fichas';
@@ -44,7 +49,10 @@ import {
   MensageiroDeDesenvolvimento,
   TranscritorDeDesenvolvimento,
 } from './adaptadores/saida/desenvolvimento/simulacoes';
+import { ConsultaDeEmbargosEmArquivo } from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
+import { SemConsentimentoRegistrado } from './adaptadores/saida/sem-consentimento-registrado';
 import { MensageiroConsole } from './adaptadores/saida/mensageiro-console';
+import { MensageiroEvolution } from './adaptadores/saida/mensageiro-evolution';
 import { SessoesAssinadas } from './adaptadores/saida/sessoes-assinadas';
 import { TranscritorFasterWhisper } from './adaptadores/saida/transcritor-faster-whisper';
 import { TranscritorIndisponivel } from './adaptadores/saida/transcritor-indisponivel';
@@ -56,22 +64,63 @@ export interface ConfigDoDebug {
   habilitado: boolean;
   token?: string;
   painelUrl: string;
+  /** Porta da API: o cabeçalho `Host` das requisições locais precisa bater com ela (padrão 3333). */
+  porta?: number;
   /** Por que está desligado (para o log), quando estiver. */
   motivo?: string;
 }
 
+/** Valores de `NODE_ENV` em que o debug pode ligar. Ausente (ou qualquer outro valor) = desligado. */
+export const AMBIENTES_COM_DEBUG = ['development', 'test'] as const;
+
 /**
- * O painel de debug só liga com DEBUG_PAINEL=sim, fora de produção e com os dados fictícios ligados.
- * Em produção ele não existe, mesmo pedindo.
+ * O painel de debug só liga com DEBUG_PAINEL=sim, `NODE_ENV` na lista de permissão (`development` ou `test`;
+ * `pnpm dev` define `development`), dados fictícios ligados e, havendo DATABASE_URL, a permissão explícita
+ * DEBUG_PERMITIR_BANCO=sim. Em produção ele não existe, mesmo pedindo.
  */
 export function configDoDebug(env: Record<string, string | undefined>): ConfigDoDebug {
   const painelUrl = env.DEBUG_PAINEL_URL ?? 'http://localhost:5173';
+  const porta = Number(env.PORTA ?? 3333);
   const desligado = (motivo: string): ConfigDoDebug => ({ habilitado: false, painelUrl, motivo });
   if (env.DEBUG_PAINEL !== 'sim') return desligado('DEBUG_PAINEL diferente de "sim"');
-  if (env.NODE_ENV === 'production') return desligado('NODE_ENV=production');
+  if (!(AMBIENTES_COM_DEBUG as readonly (string | undefined)[]).includes(env.NODE_ENV))
+    return desligado(
+      `NODE_ENV=${env.NODE_ENV ?? '(ausente)'}: o debug só liga com NODE_ENV=development ou test`,
+    );
   if (env.DADOS_FICTICIOS === 'nao')
     return desligado('debug exige os dados fictícios (DADOS_FICTICIOS)');
-  return { habilitado: true, painelUrl, ...(env.DEBUG_TOKEN ? { token: env.DEBUG_TOKEN } : {}) };
+  if (env.DATABASE_URL && env.DEBUG_PERMITIR_BANCO !== 'sim')
+    return desligado('com DATABASE_URL o debug exige DEBUG_PERMITIR_BANCO=sim');
+  return {
+    habilitado: true,
+    painelUrl,
+    porta,
+    ...(env.DEBUG_TOKEN ? { token: env.DEBUG_TOKEN } : {}),
+  };
+}
+
+/** `WHATSAPP_MODO`: `console` (padrão, nada é enviado) ou `evolution`. Configuração incompleta não sobe. */
+export function mensageiroDoAmbiente(
+  env: Record<string, string | undefined>,
+  relogio: Relogio,
+): Mensageiro {
+  const modo = env.WHATSAPP_MODO || 'console';
+  if (modo === 'console') return new MensageiroConsole();
+  if (modo !== 'evolution') throw new Error('WHATSAPP_MODO deve ser "console" ou "evolution"');
+  const exigir = (nome: string) => {
+    const valor = env[nome];
+    if (!valor) throw new Error(`WHATSAPP_MODO=evolution exige ${nome}`);
+    return valor;
+  };
+  exigir('EVOLUTION_WEBHOOK_SECRET');
+  return new MensageiroEvolution(
+    {
+      url: exigir('EVOLUTION_URL'),
+      apiKey: exigir('EVOLUTION_API_KEY'),
+      instancia: exigir('EVOLUTION_INSTANCIA'),
+    },
+    { relogio, esperar, aleatorio: Math.random },
+  );
 }
 
 const SCRIPT_DE_TRANSCRICAO = fileURLToPath(
@@ -91,16 +140,24 @@ export interface Dependencias {
   cifrador: CifradorDeSenha;
   sessoes: Sessoes;
   mensageiro: Mensageiro;
+  consultaDeEmbargos: ConsultaDeEmbargos;
+  consentimento: ConsentimentoDeConsulta;
   transcritor: Transcritor;
   transcricoes: RegistroDeTranscricoes;
   relogio: Relogio;
   ids: GeradorDeId;
-  tokenDeVerificacaoWhatsApp: string;
+  /** Segredo que a Evolution manda no cabeçalho `x-webhook-secret`; vazio recusa tudo. */
+  segredoDoWebhookWhatsApp: string;
   log: boolean;
   debug: ConfigDoDebug;
   /** Como a persistência aparece no diagnóstico do debug (o servidor informa quando usa PostgreSQL). */
   diagnosticoDaPersistencia: AdaptadorDiagnosticavel;
 }
+
+/** Base de embargos indexada por `embargos:atualizar`; o caminho padrão não depende do diretório atual. */
+export const caminhoDaBaseDeEmbargos = () =>
+  process.env.EMBARGOS_BASE_ARQUIVO ??
+  fileURLToPath(new URL('../dados/embargos-ibama.json', import.meta.url));
 
 /** Sem SESSAO_SEGREDO (dev), gera um segredo por execução: as sessões caem ao reiniciar. */
 const segredoDaSessao = () => process.env.SESSAO_SEGREDO ?? randomBytes(48).toString('base64url');
@@ -117,12 +174,14 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     trilha: new TrilhaDeAuditoriaEmMemoria(),
     cifrador: new CifradorScrypt(),
     sessoes: new SessoesAssinadas(segredoDaSessao(), relogio),
-    mensageiro: new MensageiroConsole(),
+    mensageiro: sobrescritas.mensageiro ?? mensageiroDoAmbiente(process.env, relogio),
+    consultaDeEmbargos: new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos()),
+    consentimento: new SemConsentimentoRegistrado(),
     transcritor: transcritorDoAmbiente(process.env),
     transcricoes: new RegistroDeTranscricoesEmMemoria(),
     relogio,
     ids: new GeradorDeUuid(),
-    tokenDeVerificacaoWhatsApp: process.env.WHATSAPP_VERIFY_TOKEN ?? 'dev',
+    segredoDoWebhookWhatsApp: process.env.EVOLUTION_WEBHOOK_SECRET ?? '',
     log: true,
     debug: { habilitado: false, painelUrl: 'http://localhost:5173' },
     diagnosticoDaPersistencia: {
@@ -145,7 +204,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
   app.setErrorHandler(tratarErro);
   app.get('/saude', async () => ({ ok: true }));
 
-  // Públicas: login e webhook do WhatsApp (este terá assinatura da Meta na #8).
+  // Sem sessão: login e webhook do WhatsApp (este exige o segredo da Evolution).
   rotasDeSessao(app, { entrar: new Entrar(d.usuarios, d.cifrador, d.sessoes) });
   const atender = new AtenderMensagemWhatsApp(
     d.repositorio,
@@ -155,7 +214,8 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     d.ids,
     d.relogio,
   );
-  rotasDoWhatsApp(app, { atender, tokenDeVerificacao: d.tokenDeVerificacaoWhatsApp });
+  const webhook = rotasDoWhatsApp(app, { atender, segredo: d.segredoDoWebhookWhatsApp });
+  app.addHook('onClose', webhook.ocioso);
   const atualizarDocumento = new AtualizarDocumento(acesso, d.mensageiro, d.relogio);
 
   // Painel: tudo exige sessão.
@@ -163,6 +223,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     exigirSessao(painel, new IdentificarSessao(d.usuarios, d.sessoes));
     rotasDeFichas(painel, {
       criarFicha: new CriarFicha(d.repositorio, d.ids, d.relogio),
+      enviarBoasVindas: new EnviarBoasVindas(acesso, d.mensageiro, d.relogio),
       consultarFicha: new ConsultarFicha(acesso),
       listarFichas: new ListarFichas(d.repositorio),
       atualizarDocumento,
@@ -171,6 +232,13 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       mudarEtapa: new MudarEtapa(acesso, d.relogio),
       atribuirFicha: new AtribuirFicha(acesso, d.usuarios, d.relogio),
       listarAcessos: new ListarAcessosDaFicha(acesso, d.trilha),
+      checarEmbargo: new ChecarEmbargoDaFicha(
+        acesso,
+        d.repositorio,
+        d.consultaDeEmbargos,
+        d.consentimento,
+        d.relogio,
+      ),
     });
   });
 
@@ -181,59 +249,87 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       atualizarDocumento,
       repositorio: d.repositorio,
       painelUrl: d.debug.painelUrl,
+      relogio: d.relogio,
+      porta: d.debug.porta ?? 3333,
       ...(d.debug.token ? { token: d.debug.token } : {}),
     });
   }
 
-  return { app, dependencias: d, debug: ferramentasDeDebug?.estado };
+  return {
+    app,
+    dependencias: d,
+    debug: ferramentasDeDebug?.estado,
+    webhookOcioso: webhook.ocioso,
+  };
 }
 
 function prepararDebug(d: Dependencias) {
   const simulacoes = new Simulacoes();
   const conversas = new Conversas();
-  const rastreador = new Rastreador();
+  const agora = () => d.relogio.agora();
+  const rastreador = new Rastreador(agora);
   const transcritor = new TranscritorDeDesenvolvimento(simulacoes);
-  const diagnostico = new Diagnostico([
-    d.diagnosticoDaPersistencia,
-    {
-      porta: 'mensageiro (WhatsApp)',
-      adaptador: 'desenvolvimento: guarda as respostas, não envia',
-      tipo: 'simulado',
-      observacao:
-        'Adaptador real de WhatsApp (Evolution API, #8) ainda não implementado; nada é enviado de verdade',
-    },
-    {
-      porta: 'transcritor de áudio',
-      adaptador: 'desenvolvimento: devolve o texto informado no debug',
-      tipo: 'simulado',
-      observacao: 'O adaptador real (faster-whisper) não é usado com o debug ligado',
-    },
-    {
-      porta: 'sessões do painel',
-      adaptador: 'token assinado (HMAC)',
-      tipo: 'real',
-      ...(process.env.SESSAO_SEGREDO
-        ? {}
-        : { observacao: 'SESSAO_SEGREDO ausente: segredo temporário' }),
-      verificar: async () => {
-        const { token } = await d.sessoes.emitir('verificacao-debug');
-        if ((await d.sessoes.validar(token)) !== 'verificacao-debug')
-          throw new Error('token emitido não validou');
-        return 'emite e valida tokens';
+  const diagnostico = new Diagnostico(
+    [
+      d.diagnosticoDaPersistencia,
+      {
+        porta: 'mensageiro (WhatsApp)',
+        adaptador: 'desenvolvimento: guarda as respostas, não envia',
+        tipo: 'simulado',
+        observacao: 'Com o debug ligado nada é enviado, mesmo com WHATSAPP_MODO=evolution',
       },
-    },
-    {
-      porta: 'cifrador de senha',
-      adaptador: 'scrypt',
-      tipo: 'real',
-      verificar: async () => {
-        const cifrada = await d.cifrador.cifrar('verificacao');
-        if (!(await d.cifrador.conferir('verificacao', cifrada)))
-          throw new Error('senha cifrada não conferiu');
-        return 'cifra e confere';
+      {
+        porta: 'transcritor de áudio',
+        adaptador: 'desenvolvimento: devolve o texto informado no debug',
+        tipo: 'simulado',
+        observacao: 'O adaptador real (faster-whisper) não é usado com o debug ligado',
       },
-    },
-  ]);
+      {
+        porta: 'consulta de embargos (Ibama)',
+        adaptador: 'base aberta em arquivo, indexada em memória',
+        tipo: 'real',
+        observacao:
+          'Precisa de "pnpm --filter @produdoc/api embargos:atualizar" (docs/integracoes/embargos-ibama.md)',
+        verificar: async () => {
+          const { dataDaBase } = await d.consultaDeEmbargos.consultarPorCpf('00000000000');
+          return `base de ${dataDaBase} carregada`;
+        },
+      },
+      {
+        porta: 'consentimento para consulta automática',
+        adaptador: 'nenhum consentimento registrado',
+        tipo: 'nao-configurado',
+        observacao:
+          'Registro de consentimento (#9) ainda não implementado: só a checagem acionada pelo intermediário roda',
+      },
+      {
+        porta: 'sessões do painel',
+        adaptador: 'token assinado (HMAC)',
+        tipo: 'real',
+        ...(process.env.SESSAO_SEGREDO
+          ? {}
+          : { observacao: 'SESSAO_SEGREDO ausente: segredo temporário' }),
+        verificar: async () => {
+          const { token } = await d.sessoes.emitir('verificacao-debug');
+          if ((await d.sessoes.validar(token)) !== 'verificacao-debug')
+            throw new Error('token emitido não validou');
+          return 'emite e valida tokens';
+        },
+      },
+      {
+        porta: 'cifrador de senha',
+        adaptador: 'scrypt',
+        tipo: 'real',
+        verificar: async () => {
+          const cifrada = await d.cifrador.cifrar('verificacao');
+          if (!(await d.cifrador.conferir('verificacao', cifrada)))
+            throw new Error('senha cifrada não conferiu');
+          return 'cifra e confere';
+        },
+      },
+    ],
+    agora,
+  );
   return {
     estado: { simulacoes, conversas, rastreador, diagnostico, audios: transcritor },
     portas: {
@@ -242,9 +338,12 @@ function prepararDebug(d: Dependencias) {
       trilha: rastreador.rastrear('trilha', d.trilha),
       mensageiro: rastreador.rastrear(
         'mensageiro',
-        new MensageiroDeDesenvolvimento(simulacoes, conversas),
+        new MensageiroDeDesenvolvimento(simulacoes, conversas, agora, () =>
+          rastreador.correlacaoAtual(),
+        ),
       ),
       transcritor: rastreador.rastrear('transcritor', transcritor),
+      consultaDeEmbargos: rastreador.rastrear('embargos', d.consultaDeEmbargos),
     },
   };
 }

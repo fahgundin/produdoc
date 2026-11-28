@@ -44,12 +44,13 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
 
 ### Frente 1 — WhatsApp do agricultor
 
-- [x] Webhook no formato da WhatsApp Cloud API (verificação + texto e áudio), a substituir pelo da Evolution API
+- [x] Webhook da Evolution API (texto e áudio), com segredo e sem atender a mesma mensagem duas vezes
 - [x] Número novo cria ficha rascunho e recebe boas-vindas + próximo passo
 - [x] Número conhecido recebe o próximo passo; "ajuda", "não entendi", "medo" → encaminha para pessoa
 - [x] Aviso automático quando o intermediário muda o próximo passo
-- [ ] Adaptador da Evolution API (webhook de entrada e envio no lugar do `MensageiroConsole`), ver
+- [x] Envio pela Evolution API (`WHATSAPP_MODO=evolution`), ver
       [docs/integracoes/whatsapp.md](docs/integracoes/whatsapp.md)
+- [ ] Baixar a mídia recebida (áudio e foto) (#42)
 - [ ] Receber foto de documento e marcar como `enviado`
 - [ ] Transcrição de áudio (adaptador da porta `Transcritor`)
 - [ ] Fila de atendimento humano para mensagens encaminhadas
@@ -59,13 +60,13 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
 - [x] Fila de fichas (irregular primeiro, depois menor progresso), filtro por UF/município
 - [x] Ficha completa com documentos por camada; mudar situação (irregular pede observação)
 - [x] Criar ficha sem WhatsApp (API)
-- [ ] Formulário de criação de ficha no painel
+- [x] Formulário de criação de ficha no painel, com convite opcional ao WhatsApp (só com consentimento confirmado)
 - [x] Autenticação do intermediário e visibilidade por instituição (logins de demonstração no README)
 - [x] Persistência real (PostgreSQL), com memória como alternativa de desenvolvimento
 
 ### Checagens automáticas
 
-- [ ] Consulta de embargo nos dados abertos do Ibama (porta + adaptador)
+- [x] Consulta de embargo nos dados abertos do Ibama (porta + adaptador), acionada pelo intermediário; automática só após o consentimento (#9), ver [docs/integracoes/embargos-ibama.md](docs/integracoes/embargos-ibama.md)
 
 ### Ferramenta de desenvolvimento
 

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "1.1.0",
+    "version": "2.0.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -174,6 +174,25 @@
           },
           "mensagem": {
             "type": "string"
+          },
+          "campos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "campo": {
+                  "type": "string"
+                },
+                "motivo": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "campo",
+                "motivo"
+              ]
+            },
+            "description": "Só em ENTRADA_INVALIDA: cada campo do corpo recusado, com o caminho (ex.: `uf`) e o motivo."
           }
         },
         "required": [
@@ -840,6 +859,37 @@
               "autor",
               "instituicaoId"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "boas-vindas-enviada"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "telefone": {
+                "type": "string"
+              },
+              "consentimentoConfirmadoPor": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "telefone",
+              "consentimentoConfirmadoPor"
+            ]
           }
         ]
       },
@@ -871,6 +921,30 @@
           "telefone",
           "municipio",
           "uf"
+        ]
+      },
+      "BoasVindasEnviadas": {
+        "type": "object",
+        "properties": {
+          "enviadaEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "enviadaEm"
+        ]
+      },
+      "EnviarBoasVindasEntrada": {
+        "type": "object",
+        "properties": {
+          "consentimentoConfirmado": {
+            "type": "boolean",
+            "description": "O intermediário confirma que a família autorizou receber mensagens neste WhatsApp. Sem `true`, nada é enviado (422 CONSENTIMENTO_NAO_CONFIRMADO)."
+          }
+        },
+        "required": [
+          "consentimentoConfirmado"
         ]
       },
       "AtualizarDocumentoEntrada": {
@@ -996,6 +1070,62 @@
           }
         },
         "description": "A ficha vai sempre para a instituição de quem está logado."
+      },
+      "ChecagemDeEmbargo": {
+        "type": "object",
+        "properties": {
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "conferido",
+              "irregular"
+            ],
+            "description": "conferido = sem embargo ativo; irregular = há termo ativo"
+          },
+          "dataDaBase": {
+            "type": "string",
+            "description": "Data (AAAA-MM-DD) da base do Ibama usada",
+            "example": "2026-11-27"
+          },
+          "termos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TermoDeEmbargo"
+            }
+          },
+          "ficha": {
+            "$ref": "#/components/schemas/FichaDetalhe"
+          }
+        },
+        "required": [
+          "situacao",
+          "dataDaBase",
+          "termos",
+          "ficha"
+        ]
+      },
+      "TermoDeEmbargo": {
+        "type": "object",
+        "properties": {
+          "numero": {
+            "type": "string",
+            "example": "569404-E"
+          },
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD",
+            "example": "2025-01-10"
+          },
+          "uf": {
+            "type": "string"
+          },
+          "municipio": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "numero"
+        ]
       },
       "Sessao": {
         "type": "object",
@@ -1404,121 +1534,81 @@
       "WebhookWhatsApp": {
         "type": "object",
         "properties": {
-          "object": {
-            "type": "string",
-            "enum": [
-              "whatsapp_business_account"
-            ]
+          "event": {
+            "type": "string"
           },
-          "entry": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "changes": {
-                  "type": "array",
-                  "items": {
+          "instance": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "object",
+                "properties": {
+                  "remoteJid": {
+                    "type": "string"
+                  },
+                  "remoteJidAlt": {
+                    "type": "string"
+                  },
+                  "fromMe": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "remoteJid",
+                  "fromMe",
+                  "id"
+                ],
+                "additionalProperties": {}
+              },
+              "pushName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "conversation": {
+                    "type": "string"
+                  },
+                  "extendedTextMessage": {
                     "type": "object",
                     "properties": {
-                      "value": {
-                        "type": "object",
-                        "properties": {
-                          "contacts": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "wa_id": {
-                                  "type": "string"
-                                },
-                                "profile": {
-                                  "type": "object",
-                                  "properties": {
-                                    "name": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "name"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "wa_id"
-                              ],
-                              "additionalProperties": {}
-                            }
-                          },
-                          "messages": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "from": {
-                                  "type": "string"
-                                },
-                                "id": {
-                                  "type": "string"
-                                },
-                                "timestamp": {
-                                  "type": "string"
-                                },
-                                "type": {
-                                  "type": "string"
-                                },
-                                "text": {
-                                  "type": "object",
-                                  "properties": {
-                                    "body": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "body"
-                                  ]
-                                },
-                                "audio": {
-                                  "type": "object",
-                                  "properties": {
-                                    "id": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "id"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "from",
-                                "id",
-                                "timestamp",
-                                "type"
-                              ],
-                              "additionalProperties": {}
-                            }
-                          }
-                        },
-                        "additionalProperties": {}
+                      "text": {
+                        "type": "string"
                       }
                     },
                     "required": [
-                      "value"
+                      "text"
                     ],
                     "additionalProperties": {}
+                  },
+                  "audioMessage": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {}
                   }
-                }
-              },
-              "required": [
-                "changes"
-              ],
-              "additionalProperties": {}
-            }
+                },
+                "additionalProperties": {}
+              }
+            },
+            "additionalProperties": {}
           }
         },
         "required": [
-          "object",
-          "entry"
+          "event",
+          "instance",
+          "data"
         ],
         "additionalProperties": {}
       }
@@ -1648,6 +1738,90 @@
           },
           "422": {
             "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/boas-vindas": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Convida a família para o WhatsApp: só com consentimento, só ficha criada pelo painel na instituição de quem pede, e uma vez por ficha",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnviarBoasVindasEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Mensagem enviada ao telefone cadastrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoasVindasEnviadas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BOAS_VINDAS_JA_ENVIADAS: já enviadas para esta ficha (nada é reenviado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "CONSENTIMENTO_NAO_CONFIRMADO, BOAS_VINDAS_NAO_PERMITIDA (só ficha do painel da própria instituição) ou corpo inválido",
             "content": {
               "application/json": {
                 "schema": {
@@ -2088,6 +2262,81 @@
           },
           "422": {
             "description": "Entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/checagens/embargo": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Intermediário checa o embargo do Ibama pelo CPF da ficha (base aberta, carga periódica) e o resultado vira o documento consulta-embargo",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checagem feita (conferido ou irregular) e gravada na ficha",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecagemDeEmbargo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "CPF_NAO_INFORMADO: a ficha não tem CPF",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BASE_DE_EMBARGOS_INDISPONIVEL: a base do Ibama ainda não foi carregada",
             "content": {
               "application/json": {
                 "schema": {
@@ -2579,54 +2828,21 @@
       }
     },
     "/webhooks/whatsapp": {
-      "get": {
-        "tags": [
-          "WhatsApp"
-        ],
-        "summary": "Verificação do webhook pela Meta (hub.challenge)",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "subscribe"
-              ]
-            },
-            "required": true,
-            "name": "hub.mode",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "hub.verify_token",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "hub.challenge",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Devolve hub.challenge em texto"
-          },
-          "403": {
-            "description": "Token inválido"
-          }
-        }
-      },
       "post": {
         "tags": [
           "WhatsApp"
         ],
-        "summary": "Mensagens recebidas do agricultor",
+        "summary": "Eventos da Evolution API (mensagens recebidas do agricultor)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "x-webhook-secret",
+            "in": "header"
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -2638,7 +2854,10 @@
         },
         "responses": {
           "200": {
-            "description": "Recebido (sempre 200 para a Meta não reenviar)"
+            "description": "Recebido; o atendimento acontece depois da resposta"
+          },
+          "401": {
+            "description": "Segredo ausente ou errado"
           }
         }
       }

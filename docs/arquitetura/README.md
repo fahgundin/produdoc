@@ -9,12 +9,14 @@ trocar o canal ou a persistência sem tocar na regra de negócio, e testar tudo 
             (apps/api/src/adaptadores/entrada)          (apps/api/src/adaptadores/saida)
 
   WhatsApp ──▶ rotas-whatsapp.ts ─┐                    ┌──▶ RepositorioDeFichas ──▶ PostgreSQL / memória (dev)
-  (Meta)                          │   ┌────────────┐   │
-                                  ├──▶│  CASOS DE  │───┼──▶ Mensageiro ──────────▶ console (dev) / Cloud API
+  (Evolution API)                 │   ┌────────────┐   │
+                                  ├──▶│  CASOS DE  │───┼──▶ Mensageiro ──────────▶ console (dev) / Evolution
   Painel ────▶ rotas-fichas.ts ───┘   │    USO     │   │
   (React,                             │ (aplicacao)│   ├──▶ Transcritor ─────────▶ indisponível / serviço de voz
    via HTTP +                         │     │      │   │
-   contratos)                         │  DOMÍNIO   │   └──▶ Relogio, GeradorDeId
+   contratos)                         │  DOMÍNIO   │   ├──▶ ConsultaDeEmbargos ──▶ base do Ibama em arquivo
+                                      │            │   │
+                                      │            │   └──▶ Relogio, GeradorDeId
                                       └────────────┘
                                    portas = interfaces em packages/aplicacao/src/portas
 

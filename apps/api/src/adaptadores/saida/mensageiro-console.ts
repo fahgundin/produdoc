@@ -1,8 +1,8 @@
 import type { Mensageiro } from '@produdoc/aplicacao';
 
 /**
- * Mensageiro de desenvolvimento: só registra no log. Substituir por um adaptador da
- * WhatsApp Cloud API (issue própria), sem mudar casos de uso.
+ * Mensageiro de desenvolvimento (`WHATSAPP_MODO=console`): só registra no log, nada é enviado.
+ * O envio real é o `MensageiroEvolution`.
  */
 export class MensageiroConsole implements Mensageiro {
   readonly historico: { telefone: string; texto: string; em: Date }[] = [];

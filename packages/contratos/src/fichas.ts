@@ -86,6 +86,19 @@ export const CriarFichaEntradaSchema = z
   })
   .openapi('CriarFichaEntrada');
 
+export const EnviarBoasVindasEntradaSchema = z
+  .object({
+    consentimentoConfirmado: z.boolean().openapi({
+      description:
+        'O intermediário confirma que a família autorizou receber mensagens neste WhatsApp. Sem `true`, nada é enviado (422 CONSENTIMENTO_NAO_CONFIRMADO).',
+    }),
+  })
+  .openapi('EnviarBoasVindasEntrada');
+
+export const BoasVindasEnviadasSchema = z
+  .object({ enviadaEm: z.iso.datetime() })
+  .openapi('BoasVindasEnviadas');
+
 export const AtualizarDocumentoEntradaSchema = z
   .object({
     situacao: SituacaoDeDocumentoSchema,
@@ -97,6 +110,13 @@ export const ErroSchema = z
   .object({
     codigo: z.string().openapi({ example: 'FICHA_NAO_ENCONTRADA' }),
     mensagem: z.string(),
+    campos: z
+      .array(z.object({ campo: z.string(), motivo: z.string() }))
+      .optional()
+      .openapi({
+        description:
+          'Só em ENTRADA_INVALIDA: cada campo do corpo recusado, com o caminho (ex.: `uf`) e o motivo.',
+      }),
   })
   .openapi('Erro');
 
@@ -107,5 +127,7 @@ export type FichaResumoDto = z.infer<typeof FichaResumoSchema>;
 export type FichaDetalheDto = z.infer<typeof FichaDetalheSchema>;
 export type ListaDeFichasDto = z.infer<typeof ListaDeFichasSchema>;
 export type CriarFichaEntradaDto = z.infer<typeof CriarFichaEntradaSchema>;
+export type EnviarBoasVindasEntradaDto = z.infer<typeof EnviarBoasVindasEntradaSchema>;
+export type BoasVindasEnviadasDto = z.infer<typeof BoasVindasEnviadasSchema>;
 export type AtualizarDocumentoEntradaDto = z.infer<typeof AtualizarDocumentoEntradaSchema>;
 export type ErroDto = z.infer<typeof ErroSchema>;

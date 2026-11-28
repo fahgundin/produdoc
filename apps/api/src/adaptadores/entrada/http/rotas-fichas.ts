@@ -1,9 +1,11 @@
 import type {
   AtribuirFicha,
   AtualizarDocumento,
+  ChecarEmbargoDaFicha,
   ConfirmarDadoCadastral,
   ConsultarFicha,
   CriarFicha,
+  EnviarBoasVindas,
   ListarAcessosDaFicha,
   ListarFichas,
   MudarEtapa,
@@ -13,12 +15,15 @@ import {
   AtribuirFichaEntradaSchema,
   AtualizarDocumentoEntradaSchema,
   CriarFichaEntradaSchema,
+  EnviarBoasVindasEntradaSchema,
   FiltroDeFichasSchema,
   MudarEtapaEntradaSchema,
   NomeDoCampoSchema,
   registrarDadoEntradaDoCampo,
   TipoDeDocumentoSchema,
   type AcessosDaFichaDto,
+  type ChecagemDeEmbargoDto,
+  type BoasVindasEnviadasDto,
   type ListaDeFichasDto,
 } from '@produdoc/contratos';
 import type { FastifyInstance } from 'fastify';
@@ -28,6 +33,7 @@ import { atorDe } from './sessao';
 
 export interface CasosDeUsoDoPainel {
   criarFicha: CriarFicha;
+  enviarBoasVindas: EnviarBoasVindas;
   consultarFicha: ConsultarFicha;
   listarFichas: ListarFichas;
   atualizarDocumento: AtualizarDocumento;
@@ -36,6 +42,7 @@ export interface CasosDeUsoDoPainel {
   mudarEtapa: MudarEtapa;
   atribuirFicha: AtribuirFicha;
   listarAcessos: ListarAcessosDaFicha;
+  checarEmbargo: ChecarEmbargoDaFicha;
 }
 
 /** Remove chaves com `undefined` (exactOptionalPropertyTypes). */
@@ -67,6 +74,17 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
       ...(cpf ? { cpf } : {}),
     });
     return resposta.status(201).send(paraDetalhe(ficha));
+  });
+
+  app.post('/fichas/:id/boas-vindas', async (req) => {
+    const { id } = ParamsDaFicha.parse(req.params);
+    const { consentimentoConfirmado } = EnviarBoasVindasEntradaSchema.parse(req.body);
+    const { enviadaEm } = await casos.enviarBoasVindas.executar({
+      ator: atorDe(req),
+      fichaId: id,
+      consentimentoConfirmado,
+    });
+    return { enviadaEm: enviadaEm.toISOString() } satisfies BoasVindasEnviadasDto;
   });
 
   app.get('/fichas/:id', async (req) => {
@@ -131,5 +149,17 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
     return {
       itens: acessos.map((a) => ({ usuarioId: a.usuarioId, acao: a.acao, em: a.em.toISOString() })),
     } satisfies AcessosDaFichaDto;
+  });
+
+  // Checagem sob demanda do intermediário (a automática depende do consentimento, #9).
+  app.post('/fichas/:id/checagens/embargo', async (req) => {
+    const { id } = ParamsDaFicha.parse(req.params);
+    const r = await casos.checarEmbargo.executar({ ator: atorDe(req), fichaId: id });
+    return {
+      situacao: r.situacao,
+      dataDaBase: r.dataDaBase,
+      termos: r.termos,
+      ficha: paraDetalhe(r.ficha),
+    } satisfies ChecagemDeEmbargoDto;
   });
 }
