@@ -11,6 +11,7 @@ describe('semDadosPessoais', () => {
     ['telefone 5565999990001 inválido', 'telefone *** inválido'],
     ['CPF 529.982.247-25', 'CPF ***'],
     ['ficha demo-1 em 2026', 'ficha demo-1 em 2026'],
+    ['criada em 2026-11-28 12:30:45', 'criada em 2026-11-28 12:30:45'],
   ])('%s → %s', (entrada, saida) => {
     expect(semDadosPessoais(entrada)).toBe(saida);
   });
@@ -127,6 +128,21 @@ describe('semDadosDeConexao', () => {
       'password authentication failed for user "admin"',
       'password authentication failed for user "***"',
     ],
+    ['relation "public.fichas" does not exist', 'relation "public.fichas" does not exist'],
+    ['falha em rastreamento.ts às 12:30:45', 'falha em rastreamento.ts às 12:30:45'],
+    ['erro em 2026-11-28', 'erro em 2026-11-28'],
+    ['connect ECONNREFUSED fe80::1:5432', 'connect ECONNREFUSED [ip]'],
+    ['falha em db.interno.example:5432', 'falha em [host]'],
+    [
+      'host=db.interno user=admin password=segredo dbname=x',
+      'host=*** user=*** password=*** dbname=***',
+    ],
+    ['Password=abc senha=xyz', 'Password=*** senha=***'],
+    ["password='se gredo' user=x", 'password=*** user=***'],
+    ['password="a b c" dbname=d', 'password=*** dbname=***'],
+    ['PGPASSWORD=xyz sslpassword=abc', 'PGPASSWORD=*** sslpassword=***'],
+    ['em 2026-11-28T12:30:45.123Z falhou', 'em 2026-11-28T12:30:45.123Z falhou'],
+    ['erro em api.test.ts', 'erro em api.test.ts'],
   ])('%s', (entrada, saida) => {
     expect(semDadosDeConexao(entrada)).toBe(saida);
   });

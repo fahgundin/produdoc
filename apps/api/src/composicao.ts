@@ -74,11 +74,14 @@ export interface ConfigDoDebug {
   habilitado: boolean;
   token?: string;
   painelUrl: string;
-  /** Porta da API: o cabeçalho `Host` das requisições locais precisa bater com ela (padrão 3333). */
+  /** Porta do listener de debug (`DEBUG_PORTA`, padrão 3334), só em 127.0.0.1: o `Host` precisa bater com ela. */
   porta?: number;
   /** Por que está desligado (para o log), quando estiver. */
   motivo?: string;
 }
+
+/** Porta padrão do listener de debug (a API principal usa a 3333). */
+export const PORTA_PADRAO_DO_DEBUG = 3334;
 
 /** Valores de `NODE_ENV` em que o debug pode ligar. Ausente (ou qualquer outro valor) = desligado. */
 export const AMBIENTES_COM_DEBUG = ['development', 'test'] as const;
@@ -90,9 +93,14 @@ export const AMBIENTES_COM_DEBUG = ['development', 'test'] as const;
  */
 export function configDoDebug(env: Record<string, string | undefined>): ConfigDoDebug {
   const painelUrl = env.DEBUG_PAINEL_URL ?? 'http://localhost:5173';
-  const porta = Number(env.PORTA ?? 3333);
+  const porta = Number(env.DEBUG_PORTA ?? PORTA_PADRAO_DO_DEBUG);
+  const portaDaApi = Number(env.PORTA ?? 3333);
   const desligado = (motivo: string): ConfigDoDebug => ({ habilitado: false, painelUrl, motivo });
   if (env.DEBUG_PAINEL !== 'sim') return desligado('DEBUG_PAINEL diferente de "sim"');
+  if (!Number.isInteger(porta) || porta < 1 || porta > 65535)
+    return desligado(`DEBUG_PORTA inválida: ${env.DEBUG_PORTA}`);
+  if (porta === portaDaApi)
+    return desligado('DEBUG_PORTA não pode ser a mesma porta da API (PORTA)');
   if (!(AMBIENTES_COM_DEBUG as readonly (string | undefined)[]).includes(env.NODE_ENV))
     return desligado(
       `NODE_ENV=${env.NODE_ENV ?? '(ausente)'}: o debug só liga com NODE_ENV=development ou test`,
@@ -324,21 +332,32 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     });
   });
 
+  // Debug: segundo listener (porta própria, só 127.0.0.1), com as MESMAS dependências e o mesmo processo.
+  // A API principal não tem nenhuma rota /debug: o proxy do painel não alcança o debug.
+  let appDebug: ReturnType<typeof Fastify> | undefined;
   if (ferramentasDeDebug) {
-    rotasDeDebug(app, {
+    appDebug = Fastify({ logger: d.log });
+    appDebug.setErrorHandler(tratarErro);
+    const ouvinteDeDebug = appDebug;
+    app.addHook('onClose', async () => {
+      await ouvinteDeDebug.close();
+    });
+    rotasDeDebug(appDebug, {
       ...ferramentasDeDebug.estado,
       atender,
       atualizarDocumento,
       repositorio: d.repositorio,
       painelUrl: d.debug.painelUrl,
       relogio: d.relogio,
-      porta: d.debug.porta ?? 3333,
+      porta: d.debug.porta ?? PORTA_PADRAO_DO_DEBUG,
       ...(d.debug.token ? { token: d.debug.token } : {}),
     });
   }
 
   return {
     app,
+    /** Listener de debug (127.0.0.1, `DEBUG_PORTA`); só existe com o debug ligado. */
+    appDebug,
     dependencias: d,
     debug: ferramentasDeDebug?.estado,
     webhookOcioso: webhook.ocioso,

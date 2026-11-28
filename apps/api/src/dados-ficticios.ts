@@ -71,9 +71,9 @@ export const telefoneSimulado = (n: number) =>
 
 const soDigitos = (t: string) => t.replace(/\D/g, '');
 
+/** Recebe o telefone já normalizado (com `55`), como em `Telefone.valor`. */
 export function ehTelefoneFicticio(telefone: string): boolean {
-  let d = soDigitos(telefone);
-  if (d.length === 11) d = `55${d}`;
+  const d = soDigitos(telefone);
   if ((TELEFONES_DAS_FICHAS_DE_DEMONSTRACAO as readonly string[]).includes(d)) return true;
   if (!d.startsWith(PREFIXO_DA_FAIXA_SIMULADA) || d.length !== 13) return false;
   const n = Number(d.slice(PREFIXO_DA_FAIXA_SIMULADA.length));

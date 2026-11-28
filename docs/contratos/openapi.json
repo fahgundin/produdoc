@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "2.3.0",
+    "version": "2.4.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -15,7 +15,7 @@
         "type": "apiKey",
         "in": "header",
         "name": "x-debug-token",
-        "description": "Só desenvolvimento. Sem DEBUG_TOKEN configurado, o acesso é apenas pela máquina local. Login de intermediário não vale aqui."
+        "description": "Só desenvolvimento. As rotas /debug/* NÃO existem na API principal: ficam num segundo listener, só em 127.0.0.1, na porta DEBUG_PORTA (padrão 3334). Sem DEBUG_TOKEN configurado, o acesso é apenas pela máquina local. Com ou sem token, POST e PUT exigem o cabeçalho x-produdoc-debug: 1 (ou Origin do app de debug). Login de intermediário não vale aqui."
       }
     },
     "schemas": {
@@ -2806,6 +2806,12 @@
             "debug": []
           }
         ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2818,7 +2824,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO: fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token (quando há DEBUG_TOKEN) ou POST/PUT sem x-produdoc-debug",
             "content": {
               "application/json": {
                 "schema": {
@@ -2841,6 +2847,27 @@
             "debug": []
           }
         ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO."
+            },
+            "required": false,
+            "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO.",
+            "name": "x-produdoc-debug",
+            "in": "header"
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2853,7 +2880,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO: fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token (quando há DEBUG_TOKEN) ou POST/PUT sem x-produdoc-debug",
             "content": {
               "application/json": {
                 "schema": {
@@ -2874,6 +2901,27 @@
         "security": [
           {
             "debug": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO."
+            },
+            "required": false,
+            "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO.",
+            "name": "x-produdoc-debug",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -2897,7 +2945,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO: fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token (quando há DEBUG_TOKEN) ou POST/PUT sem x-produdoc-debug",
             "content": {
               "application/json": {
                 "schema": {
@@ -2918,6 +2966,12 @@
         "security": [
           {
             "debug": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
           }
         ],
         "responses": {
@@ -2943,7 +2997,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO: fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token (quando há DEBUG_TOKEN) ou POST/PUT sem x-produdoc-debug",
             "content": {
               "application/json": {
                 "schema": {
@@ -2964,6 +3018,27 @@
         "security": [
           {
             "debug": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO."
+            },
+            "required": false,
+            "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO.",
+            "name": "x-produdoc-debug",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -2987,7 +3062,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO (fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token quando há DEBUG_TOKEN, ou POST/PUT sem x-produdoc-debug) ou DEBUG_SO_FICTICIO (telefone fora das famílias fictícias)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3008,6 +3083,12 @@
         "security": [
           {
             "debug": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
           }
         ],
         "parameters": [
@@ -3032,7 +3113,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO (fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token quando há DEBUG_TOKEN, ou POST/PUT sem x-produdoc-debug) ou DEBUG_SO_FICTICIO (telefone fora das famílias fictícias)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3053,6 +3134,12 @@
         "security": [
           {
             "debug": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
           }
         ],
         "responses": {
@@ -3078,7 +3165,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO: fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token (quando há DEBUG_TOKEN) ou POST/PUT sem x-produdoc-debug",
             "content": {
               "application/json": {
                 "schema": {
@@ -3101,6 +3188,12 @@
             "debug": []
           }
         ],
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3334",
+            "description": "Listener de debug (DEBUG_PORTA), só desenvolvimento, só loopback"
+          }
+        ],
         "parameters": [
           {
             "schema": {
@@ -3109,6 +3202,19 @@
             "required": true,
             "name": "cenario",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ],
+              "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO."
+            },
+            "required": false,
+            "description": "Obrigatório, a menos que a requisição traga o Origin do app de debug. Sem um dos dois: 403 DEBUG_RESTRITO.",
+            "name": "x-produdoc-debug",
+            "in": "header"
           }
         ],
         "responses": {
@@ -3123,7 +3229,7 @@
             }
           },
           "403": {
-            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "description": "DEBUG_RESTRITO: fora da máquina local, Host não local, requisição repassada por proxy, sem x-debug-token (quando há DEBUG_TOKEN) ou POST/PUT sem x-produdoc-debug",
             "content": {
               "application/json": {
                 "schema": {
