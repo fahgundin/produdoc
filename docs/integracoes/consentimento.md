@@ -1,9 +1,14 @@
 # Consentimento no primeiro contato (#9)
 
 Número novo recebe o pedido de consentimento e pode responder `SIM` ou `NÃO` escrevendo ou por áudio.
-Até o `SIM`, nada do que disser é guardado; ficam só o telefone, a data do pedido e a resposta. O áudio é
-transcrito na própria máquina apenas para entender a resposta e apagado em seguida. O aceite fica na ficha
-com data, versão do texto e canal. Textos em `packages/aplicacao/src/casos-de-uso/textos.ts`.
+Até o `SIM`, nada do que disser é anotado; ficam só o telefone, a data do pedido e a resposta. Só é
+transcrito, na própria máquina, o áudio de até 10 segundos de quem recebeu a pergunta e ainda não
+respondeu; a cópia local é apagada em seguida. Quem disse `NÃO` precisa escrever para mudar de ideia.
+O aceite fica na ficha com data, versão do texto e canal.
+
+**A Evolution pode guardar a mensagem no banco dela** (`DATABASE_SAVE_DATA_NEW_MESSAGE`), e o download só
+foi testado com isso ligado. Apagar a nossa cópia não apaga a dela; por isso nenhum texto ao agricultor
+promete que o áudio não é guardado.
 
 "Quero apagar meus dados" revoga o aceite e põe `exclusao-de-dados-pedida` na linha do tempo da ficha.
 **Nada é apagado sozinho.**

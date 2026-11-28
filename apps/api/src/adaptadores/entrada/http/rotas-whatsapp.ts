@@ -35,7 +35,10 @@ export function extrairMensagens(payload: WebhookWhatsAppDto): MensagemDoWebhook
   const texto = message.conversation ?? message.extendedTextMessage?.text;
   if (texto !== undefined) return [{ id: key.id, mensagem: { ...base, tipo: 'texto', texto } }];
   if (message.audioMessage) {
-    return [{ id: key.id, mensagem: { ...base, tipo: 'audio', referenciaDoAudio: key.id } }];
+    // Sem a duração, o áudio é tratado como longo antes do aceite.
+    const duracaoSegundos = message.audioMessage.seconds ?? Number.MAX_SAFE_INTEGER;
+    const audio = { ...base, tipo: 'audio' as const, referenciaDoAudio: key.id, duracaoSegundos };
+    return [{ id: key.id, mensagem: audio }];
   }
   return [];
 }

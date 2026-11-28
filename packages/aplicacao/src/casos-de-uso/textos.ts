@@ -15,15 +15,16 @@ export const NOME_SIMPLES: Record<TipoDeDocumento, string> = {
 };
 
 /** Mudou o texto do consentimento? Mude também a versão. */
-export const VERSAO_DO_CONSENTIMENTO = '2026-11-28.2';
+export const VERSAO_DO_CONSENTIMENTO = '2026-11-28.4';
 export const PEDIDO_DE_CONSENTIMENTO =
   'Olá! Esta é uma mensagem automática da Produdoc. Para ajudar com seus documentos, ' +
   'precisamos guardar seus dados e usar nos nossos servidores. Seu áudio não é enviado a outras ' +
-  'empresas para ser transcrito. Você aceita? Responda SIM ou NÃO, escrevendo ou por áudio.';
+  'empresas para ser transcrito. Você aceita? Responda SIM ou NÃO, escrevendo ou por áudio. Se responder por áudio, ' +
+  'ele só é usado para entender o seu sim ou não.';
 
 export const ORIENTACAO_SEM_CONSENTIMENTO =
-  'Tudo bem, não vamos guardar seus áudios nem os dados da sua família. Para o crédito, em geral ' +
-  `se pede: ${Object.values(NOME_SIMPLES).slice(0, 6).join('; ')}. Se mudar de ideia, responda SIM.`;
+  'Tudo bem, não vamos anotar os dados da sua família. Para o crédito, em geral ' +
+  `se pede: ${Object.values(NOME_SIMPLES).slice(0, 6).join('; ')}. Se mudar de ideia, escreva SIM.`;
 
 export const PEDIDO_DE_EXCLUSAO_ANOTADO =
   'Anotamos o seu pedido para apagar os dados. Uma pessoa vai cuidar disso.';

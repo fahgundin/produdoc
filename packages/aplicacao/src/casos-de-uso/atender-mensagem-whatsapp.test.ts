@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FichaFamilia } from '@produdoc/dominio';
 import {
   DescarteDeAudioEspiao,
@@ -58,7 +58,9 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     expect(ficha?.origem).toBe('whatsapp');
     expect(ficha?.nomeResponsavel).toBe('Agricultor(a)');
     expect(ficha?.consentiu).toBe(false);
-    expect(mensageiro.enviadas[0]?.texto).toMatch(/automática da Produdoc.*SIM ou NÃO/);
+    expect(mensageiro.enviadas[0]?.texto).toMatch(
+      /automática da Produdoc.*SIM ou NÃO.*só é usado para entender/,
+    );
   });
 
   it('SIM registra data, versão e canal, guarda o nome e manda o próximo passo', async () => {
@@ -67,7 +69,7 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     expect(ficha?.consentimento).toEqual({
       aceito: true,
       em: new Date('2026-11-28T12:00:00Z'),
-      versao: '2026-11-28.2',
+      versao: '2026-11-28.4',
       canal: 'whatsapp',
     });
     expect(ficha?.nomeResponsavel).toBe('Zé');
@@ -80,7 +82,7 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     expect((await caso.executar(texto('Não.'))).acao).toBe('consentimento-recusado');
     expect((await caso.executar(texto('tenho 20 hectares'))).acao).toBe('aguardando-consentimento');
     expect((await repositorio.buscarPorId('ficha-1'))?.consentiu).toBe(false);
-    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/não vamos guardar.*CAR/);
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/não vamos anotar.*CAR.*escreva SIM/);
   });
 
   it.each([
@@ -109,6 +111,33 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     expect(await transcricoes.listarPorFicha('ficha-1')).toEqual([]);
     expect(descarte.descartados).toEqual(['a.ogg', 'a.ogg']);
     expect(mensageiro.enviadas[1]?.texto).toMatch(/SIM ou NÃO, escrevendo ou por áudio/);
+  });
+
+  it.each([
+    ['já respondeu NÃO', [texto('oi'), texto('não')], audio],
+    ['manda áudio longo', [texto('oi')], { ...audio, duracaoSegundos: 11 }],
+  ])('não ouve quem %s', async (_caso, antes, mensagem) => {
+    const { repositorio, descarte, caso } = montar('sim', new ExtratorFixo(), {
+      transcrever: async () => {
+        throw new Error('não podia transcrever');
+      },
+    });
+    for (const m of antes) await caso.executar(m);
+    const transcrever = vi.spyOn(
+      (caso as unknown as { transcritor: Transcritor }).transcritor,
+      'transcrever',
+    );
+    expect((await caso.executar(mensagem)).acao).toBe('aguardando-consentimento');
+    expect(transcrever).not.toHaveBeenCalled();
+    expect(descarte.descartados).toEqual(['a.ogg']);
+    expect((await repositorio.buscarPorId('ficha-1'))?.consentiu).toBe(false);
+  });
+
+  it('ouve áudio de até 10 segundos', async () => {
+    const { caso } = montar('sim');
+    await caso.executar(texto('oi'));
+    const r = await caso.executar({ ...audio, duracaoSegundos: 10 });
+    expect(r.acao).toBe('consentimento-registrado');
   });
 
   it('SIM de quem nunca recebeu a pergunta não vale como aceite', async () => {

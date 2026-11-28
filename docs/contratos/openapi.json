@@ -1678,7 +1678,11 @@
                   },
                   "audioMessage": {
                     "type": "object",
-                    "properties": {},
+                    "properties": {
+                      "seconds": {
+                        "type": "number"
+                      }
+                    },
                     "additionalProperties": {}
                   }
                 },

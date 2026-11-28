@@ -18,7 +18,14 @@ import {
 
 export type MensagemRecebida =
   | { tipo: 'texto'; telefone: string; nomePerfil?: string; texto: string }
-  | { tipo: 'audio'; telefone: string; nomePerfil?: string; referenciaDoAudio: string };
+  | {
+      tipo: 'audio';
+      telefone: string;
+      nomePerfil?: string;
+      referenciaDoAudio: string;
+      /** Informada pelo WhatsApp; ausente para arquivos postos à mão. */
+      duracaoSegundos?: number;
+    };
 
 export type ResultadoDoAtendimento =
   | { acao: 'ficha-criada'; fichaId: string }
@@ -35,6 +42,8 @@ const PEDIDOS_DE_AJUDA = /\b(ajuda|socorro|n[aã]o entendi|falar com algu[eé]m|
 // Estritos de propósito: só uma resposta inequívoca vale como consentimento.
 const ACEITE = /^\s*(sim|aceito)([\s,.!]+(sim|eu aceito|aceito))*[\s.!]*$/i;
 const RECUSA = /^\s*n[aã]o([\s,.!]+(n[aã]o( aceito)?|aceito))*[\s.!]*$/i;
+/** Antes do aceite só se ouve áudio curto: o bastante para um sim ou um não. */
+const SEGUNDOS_MAXIMOS_ANTES_DO_ACEITE = 10;
 /** Abaixo disso, o que se ouviu antes do aceite é ignorado e a pergunta se repete. */
 const CONFIANCA_MINIMA_PARA_CONSENTIMENTO = 0.5;
 const PEDIDO_DE_EXCLUSAO = /(apag|exclu)\S*.*\bdados\b/i;
@@ -42,10 +51,22 @@ const CHAMAR_PESSOA = 'Certo. Vou chamar uma pessoa para falar com você por aqu
 const NOME_PROVISORIO = 'Agricultor(a)';
 
 /**
+ * Sem aceite, só se ouve quem recebeu a pergunta e ainda não respondeu, e só áudio curto.
+ * Quem já disse NÃO precisa escrever para mudar de ideia.
+ */
+function podeOuvir(ficha: FichaFamilia, audio: { duracaoSegundos?: number }): boolean {
+  return (
+    !!ficha.consentimentoPedidoEm &&
+    !ficha.consentimento &&
+    (audio.duracaoSegundos ?? 0) <= SEGUNDOS_MAXIMOS_ANTES_DO_ACEITE
+  );
+}
+
+/**
  * Atende uma mensagem que chegou pelo WhatsApp.
  * - Número desconhecido: cria ficha rascunho só com o telefone e pede o consentimento.
- * - Sem aceite: não guarda nem extrai nada. O áudio é transcrito só para entender SIM, NÃO, ajuda
- *   ou exclusão, e descartado em seguida.
+ * - Sem aceite: não guarda nem extrai nada. Só o áudio curto de quem ainda não respondeu é
+ *   transcrito, para entender a resposta, e a cópia local é descartada em seguida.
  * - "Apagar meus dados": revoga o aceite e registra o pedido para o intermediário.
  * - Áudio que não deu para transcrever: pede para repetir ou escrever.
  * - Pedido de ajuda: encaminha para uma pessoa (o bot resolve o simples e passa o resto adiante).
@@ -124,7 +145,7 @@ export class AtenderMensagemWhatsApp {
     const texto =
       mensagem.tipo === 'texto'
         ? mensagem.texto
-        : await this.ouvirSemGuardar(mensagem.referenciaDoAudio);
+        : await this.ouvirSemGuardar(mensagem.referenciaDoAudio, podeOuvir(ficha, mensagem));
 
     if (PEDIDO_DE_EXCLUSAO.test(texto)) return this.registrarExclusao(ficha);
     if (PEDIDOS_DE_AJUDA.test(texto)) {
@@ -159,8 +180,9 @@ export class AtenderMensagemWhatsApp {
     return { acao: 'aguardando-consentimento', fichaId };
   }
 
-  private async ouvirSemGuardar(referencia: string): Promise<string> {
+  private async ouvirSemGuardar(referencia: string, ouvir: boolean): Promise<string> {
     try {
+      if (!ouvir) return '';
       const t = await this.tentarTranscrever(referencia);
       return t && t.confianca >= CONFIANCA_MINIMA_PARA_CONSENTIMENTO ? t.texto : '';
     } finally {
