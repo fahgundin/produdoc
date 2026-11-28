@@ -1,8 +1,8 @@
 import type { Mensageiro } from '@produdoc/aplicacao';
 
 /**
- * Mensageiro de desenvolvimento (`WHATSAPP_MODO=console`): só registra no log, nada é enviado.
- * O envio real é o `MensageiroEvolution`.
+ * Mensageiro de desenvolvimento (`WHATSAPP_MODO=console`): só registra no log (sem o conteúdo da
+ * mensagem), nada é enviado. O envio real é o `MensageiroEvolution`.
  */
 export class MensageiroConsole implements Mensageiro {
   readonly historico: { telefone: string; texto: string; em: Date }[] = [];
@@ -11,6 +11,9 @@ export class MensageiroConsole implements Mensageiro {
 
   async enviarTexto(telefone: string, texto: string): Promise<void> {
     this.historico.push({ telefone, texto, em: new Date() });
-    this.log(`[whatsapp → ${telefone.slice(0, 4)}*****${telefone.slice(-2)}] ${texto}`);
+    // Só o tamanho: o texto pode ter CPF e dados da família (AGENTS.md, seção 6).
+    this.log(
+      `[whatsapp → ${telefone.slice(0, 4)}*****${telefone.slice(-2)}] mensagem de ${texto.length} caracteres`,
+    );
   }
 }

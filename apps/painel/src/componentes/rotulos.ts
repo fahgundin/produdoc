@@ -1,4 +1,9 @@
-import type { SituacaoDeDocumentoDto, TipoDeDocumentoDto } from '@produdoc/contratos';
+import type {
+  EtapaDto,
+  NomeDoCampoDto,
+  SituacaoDeDocumentoDto,
+  TipoDeDocumentoDto,
+} from '@produdoc/contratos';
 
 export const ROTULO_DOCUMENTO: Record<TipoDeDocumentoDto, string> = {
   cpf: 'CPF',
@@ -15,4 +20,23 @@ export const ROTULO_SITUACAO: Record<SituacaoDeDocumentoDto, string> = {
   enviado: 'Enviado, a conferir',
   conferido: 'Conferido',
   irregular: 'Irregular',
+};
+
+export const ROTULO_ETAPA: Record<EtapaDto, string> = {
+  'em-coleta': 'Em coleta',
+  'em-validacao': 'Em validação',
+  'novo-lead': 'Novo lead',
+  'aguardando-agricultor': 'Aguardando o agricultor',
+  'em-conferencia': 'Em conferência',
+  'pronto-para-proposta': 'Pronto para proposta',
+  encerrado: 'Encerrado',
+};
+
+export const ROTULO_CAMPO: Record<NomeDoCampoDto, string> = {
+  comunidade: 'Comunidade',
+  areaHectares: 'Área (ha)',
+  tipoDePosse: 'Tipo de posse',
+  atividades: 'Atividades',
+  rendaAnualEstimada: 'Renda anual estimada',
+  membros: 'Membros da família',
 };

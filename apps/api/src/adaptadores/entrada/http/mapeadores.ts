@@ -77,6 +77,7 @@ export const paraResumo = (f: FichaFamilia): FichaResumoDto => {
     progresso: f.progresso(),
     proximoPasso: passo ? documento(passo) : null,
     etapa: f.etapa,
+    aguardandoResposta: f.aguardandoResposta,
     instituicaoId: f.instituicaoId ?? null,
     intermediarioId: f.intermediarioId ?? null,
     atualizadaEm: f.atualizadaEm.toISOString(),

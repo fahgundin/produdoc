@@ -1,6 +1,7 @@
 import {
   BoasVindasEnviadasSchema,
   ErroSchema,
+  EventoDaFichaSchema,
   FichaDetalheSchema,
   ListaDeFichasSchema,
   SessaoSchema,
@@ -30,6 +31,29 @@ export class ErroDaApi extends Error {
 export const sessaoExpirou = (e: unknown) =>
   e instanceof ErroDaApi && e.codigo === 'SESSAO_INVALIDA';
 
+const TIPOS_DE_EVENTO_CONHECIDOS: ReadonlySet<string> = new Set(
+  EventoDaFichaSchema.options.map((variante) => variante.shape.tipo.value),
+);
+
+/**
+ * Evento de um tipo novo (a API pode ganhar variantes em versão minor do contrato) é ignorado,
+ * em vez de derrubar a ficha inteira. Evento de tipo conhecido e malformado continua sendo erro.
+ */
+function lerFicha(corpo: unknown): FichaDetalheDto {
+  if (typeof corpo === 'object' && corpo !== null && 'eventos' in corpo) {
+    const { eventos } = corpo;
+    if (Array.isArray(eventos)) {
+      const conhecidos = (eventos as unknown[]).filter(
+        (e) =>
+          !(typeof e === 'object' && e !== null && 'tipo' in e && typeof e.tipo === 'string') ||
+          TIPOS_DE_EVENTO_CONHECIDOS.has(e.tipo),
+      );
+      return FichaDetalheSchema.parse({ ...corpo, eventos: conhecidos });
+    }
+  }
+  return FichaDetalheSchema.parse(corpo);
+}
+
 /**
  * Porta do painel para a API. Toda resposta é validada pelo contrato: se a API mudar
  * sem atualizar o contrato, o painel falha de forma explícita em vez de mostrar dado errado.
@@ -51,6 +75,8 @@ export interface ClienteApi {
     situacao: SituacaoDeDocumentoDto,
     observacao?: string,
   ): Promise<FichaDetalheDto>;
+  /** Responde ao agricultor pelo mesmo número do WhatsApp; devolve a ficha com a linha do tempo atualizada. */
+  responderAoAgricultor(id: string, texto: string): Promise<FichaDetalheDto>;
 }
 
 type Armazenamento = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -108,12 +134,9 @@ export function criarClienteHttp(
     },
     sair: () => armazenamento.removeItem(CHAVE),
     listarFichas: async () => ListaDeFichasSchema.parse(await pedir('/fichas')).itens,
-    buscarFicha: async (id) =>
-      FichaDetalheSchema.parse(await pedir(`/fichas/${encodeURIComponent(id)}`)),
+    buscarFicha: async (id) => lerFicha(await pedir(`/fichas/${encodeURIComponent(id)}`)),
     criarFicha: async (entrada) =>
-      FichaDetalheSchema.parse(
-        await pedir('/fichas', { method: 'POST', body: JSON.stringify(entrada) }),
-      ),
+      lerFicha(await pedir('/fichas', { method: 'POST', body: JSON.stringify(entrada) })),
     enviarBoasVindas: async (id, consentimentoConfirmado) =>
       BoasVindasEnviadasSchema.parse(
         await pedir(`/fichas/${encodeURIComponent(id)}/boas-vindas`, {
@@ -122,10 +145,17 @@ export function criarClienteHttp(
         }),
       ),
     atualizarDocumento: async (id, tipo, situacao, observacao) =>
-      FichaDetalheSchema.parse(
+      lerFicha(
         await pedir(`/fichas/${encodeURIComponent(id)}/documentos/${tipo}`, {
           method: 'PUT',
           body: JSON.stringify({ situacao, ...(observacao ? { observacao } : {}) }),
+        }),
+      ),
+    responderAoAgricultor: async (id, texto) =>
+      lerFicha(
+        await pedir(`/fichas/${encodeURIComponent(id)}/mensagens`, {
+          method: 'POST',
+          body: JSON.stringify({ texto }),
         }),
       ),
   };
