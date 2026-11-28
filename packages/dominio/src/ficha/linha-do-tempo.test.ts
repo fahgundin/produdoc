@@ -1,3 +1,4 @@
+import { catalogoInicialDeMT } from '../checklist/catalogo-inicial';
 import { describe, expect, it } from 'vitest';
 import type { ErroDeDominio } from '../compartilhado/erro-de-dominio';
 import { FichaFamilia } from './ficha-familia';
@@ -7,8 +8,8 @@ const t1 = new Date('2026-11-29T12:00:00Z');
 const t2 = new Date('2026-11-30T12:00:00Z');
 const erro = (codigo: string) => expect.objectContaining({ codigo }) as ErroDeDominio;
 
-const ficha = () =>
-  FichaFamilia.criar({
+const ficha = () => {
+  const f = FichaFamilia.criar({
     id: 'f1',
     nomeResponsavel: 'Ana Exemplo',
     telefone: '65999990001',
@@ -17,6 +18,10 @@ const ficha = () =>
     origem: 'whatsapp',
     agora: t0,
   });
+  const { modelo, requisitos } = catalogoInicialDeMT(f.criadaEm);
+  f.montarChecklist(modelo, requisitos, f.criadaEm);
+  return f;
+};
 
 describe('linha do tempo da ficha (#21)', () => {
   describe('mensagens', () => {

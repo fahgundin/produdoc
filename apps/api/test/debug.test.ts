@@ -1,8 +1,10 @@
+import { CarregarCatalogoInicial } from '@produdoc/aplicacao';
 import {
   CifradorDeSenhaFalso,
   GeradorDeIdSequencial,
   RelogioFixo,
   RepositorioDeFichasEmMemoria,
+  RepositorioDeRequisitosEmMemoria,
   RepositorioDeUsuariosEmMemoria,
   SessoesEmMemoria,
   TrilhaDeAuditoriaEmMemoria,
@@ -43,9 +45,11 @@ const local = (opcoes: InjectOptions): InjectOptions => ({
 
 const montar = async (debug: ConfigDoDebug = LIGADO) => {
   const repositorio = new RepositorioDeFichasEmMemoria();
+  const requisitos = new RepositorioDeRequisitosEmMemoria();
   const usuarios = new RepositorioDeUsuariosEmMemoria();
   const cifrador = new CifradorDeSenhaFalso();
-  await carregarDadosFicticios(repositorio, AGORA);
+  await new CarregarCatalogoInicial(requisitos, new RelogioFixo(AGORA)).executar();
+  await carregarDadosFicticios(repositorio, requisitos, AGORA);
   await repositorio.salvar(
     FichaFamilia.criar({
       id: 'real-1',
@@ -66,6 +70,7 @@ const montar = async (debug: ConfigDoDebug = LIGADO) => {
   } = montarApp({
     segredoDoWebhookWhatsApp: 'segredo-de-teste',
     repositorio,
+    requisitos,
     usuarios,
     cifrador,
     trilha: new TrilhaDeAuditoriaEmMemoria(),
@@ -346,7 +351,9 @@ describe('só dados fictícios', () => {
 
   it('o telefone de cada ficha demo-* está na lista de telefones fictícios', async () => {
     const repo = new RepositorioDeFichasEmMemoria();
-    await carregarDadosFicticios(repo, AGORA);
+    const requisitos = new RepositorioDeRequisitosEmMemoria();
+    await new CarregarCatalogoInicial(requisitos, new RelogioFixo(AGORA)).executar();
+    await carregarDadosFicticios(repo, requisitos, AGORA);
     for (const f of await repo.listar()) expect(ehTelefoneFicticio(f.telefone.valor)).toBe(true);
     expect(ehTelefoneFicticio(TELEFONE_NAO_FICTICIO)).toBe(false);
     expect(ehTelefoneFicticio('5565999990899')).toBe(false);
@@ -438,7 +445,7 @@ describe('conversa simulada', () => {
       acao: 'proximo-passo-enviado',
       fichaId: 'demo-1',
     });
-    expect(conhecido.conversa.ficha?.proximoPasso?.tipo).toBe('car');
+    expect(conhecido.conversa.ficha?.proximoPasso?.id).toBe('car');
     semDadosPessoais(conhecido.execucoes, ['5565999990001', '65999990001', 'o que falta']);
 
     const sessao = await principal.inject({
@@ -457,7 +464,7 @@ describe('conversa simulada', () => {
       url: '/debug/cenarios/mudanca-do-proximo-documento',
     });
     expect(mudanca.execucoes[0]).toMatchObject({ ok: true, acao: 'documento car conferido' });
-    expect(mudanca.conversa.ficha?.proximoPasso?.tipo).toBe('consulta-embargo');
+    expect(mudanca.conversa.ficha?.proximoPasso?.id).toBe('consulta-embargo');
     expect(mudanca.conversa.mensagens.at(-1)).toMatchObject({ direcao: 'enviada' });
     expect(mudanca.conversa.mensagens.at(-1)?.texto).toContain('consulta de embargo');
   });

@@ -56,6 +56,7 @@ const DESCRICAO_DO_CAMPO: Record<NomeDoCampo, string> = {
   atividades: 'O que a família produz ou cria.',
   rendaAnualEstimada: 'Renda anual da família, em reais.',
   membros: 'Pessoas da família citadas pelo nome.',
+  linhaDeCredito: 'Não extrair: a linha de crédito é definida com o intermediário.',
 };
 
 const VALOR_DO_CAMPO: Record<NomeDoCampo, object> = {
@@ -64,6 +65,7 @@ const VALOR_DO_CAMPO: Record<NomeDoCampo, object> = {
   tipoDePosse: { type: 'string', enum: [...TIPOS_DE_POSSE] },
   atividades: { type: 'array', items: { type: 'string', enum: [...ATIVIDADES_PRODUTIVAS] } },
   rendaAnualEstimada: { type: 'number' },
+  linhaDeCredito: { type: 'string' },
   membros: {
     type: 'array',
     items: {
@@ -127,6 +129,8 @@ const textosDoValor = (campo: NomeDoCampo, valor: SugestaoDeCampo['valor']): str
 /** Valida o valor de um campo como o domínio o espera; `undefined` descarta a sugestão. */
 const valorValido = (campo: NomeDoCampo, valor: unknown): SugestaoDeCampo['valor'] | undefined => {
   switch (campo) {
+    case 'linhaDeCredito':
+      return undefined; // nunca vem da fala
     case 'comunidade':
       return typeof valor === 'string' && valor.trim() ? valor.trim() : undefined;
     case 'areaHectares':

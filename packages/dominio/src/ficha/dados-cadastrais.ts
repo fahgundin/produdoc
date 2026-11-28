@@ -1,5 +1,6 @@
 import { Cpf } from '../compartilhado/cpf';
 import { ErroDeDominio } from '../compartilhado/erro-de-dominio';
+import { normalizarLinhaDeCredito } from '../checklist/validacoes';
 
 /** De onde veio o dado. Só o intermediário tem origem que já nasce conferida. */
 export const ORIGENS_DO_DADO = ['audio', 'texto', 'foto', 'intermediario'] as const;
@@ -76,6 +77,8 @@ export interface ValoresCadastrais {
   tipoDePosse: TipoDePosse;
   atividades: AtividadeProdutiva[];
   rendaAnualEstimada: number;
+  /** Linha de crédito pretendida, ex.: `pronaf-custeio`. Ajuda a escolher o modelo de checklist. */
+  linhaDeCredito: string;
   membros: MembroDaFamilia[];
 }
 
@@ -89,10 +92,18 @@ export const NOMES_DOS_CAMPOS: readonly NomeDoCampo[] = [
   'tipoDePosse',
   'atividades',
   'rendaAnualEstimada',
+  'linhaDeCredito',
   'membros',
 ];
 
+interface EvidenciaDeAudio {
+  readonly transcricao: string;
+  readonly referencia?: string;
+}
+
 interface Registro<V> {
+  readonly evidenciaDeAudio?: EvidenciaDeAudio;
+  readonly perguntarNovamente?: boolean;
   readonly valor: V;
   readonly origem: OrigemDoDado;
   readonly confirmacao: Confirmacao;
@@ -107,6 +118,7 @@ interface Registro<V> {
 
 /** Opções ao registrar um dado do agricultor. */
 export interface OpcoesDoRegistro {
+  evidenciaDeAudio?: EvidenciaDeAudio;
   precisaRevisao?: boolean;
 }
 
@@ -158,6 +170,7 @@ const membro = (m: EntradaMembro): MembroDaFamilia => {
 /** Valida e normaliza cada campo. Toda regra de valor mora aqui. */
 const NORMALIZAR: { [C in NomeDoCampo]: (v: EntradaDoCampo[C]) => ValoresCadastrais[C] } = {
   comunidade: texto,
+  linhaDeCredito: normalizarLinhaDeCredito,
   areaHectares: (v) =>
     Number.isFinite(v) && v > 0 ? v : falha('AREA_INVALIDA', 'Área deve ser maior que zero'),
   rendaAnualEstimada: (v) =>
@@ -265,6 +278,9 @@ export class DadosCadastrais {
       registradoEm: agora,
       ...(doIntermediario ? { confirmadoEm: agora } : {}),
       ...(!doIntermediario && opcoes.precisaRevisao ? { precisaRevisao: true } : {}),
+      ...(origem === 'audio' && opcoes.evidenciaDeAudio
+        ? { evidenciaDeAudio: opcoes.evidenciaDeAudio }
+        : {}),
       historico:
         atual && !igual
           ? [
@@ -280,13 +296,20 @@ export class DadosCadastrais {
     if (!atual) return falha('CAMPO_VAZIO', 'Não há dado para confirmar');
     const nova: Confirmacao =
       por === 'intermediario' ? 'confirmado-pelo-intermediario' : 'confirmado-pelo-agricultor';
-    if (NIVEL[nova] <= NIVEL[atual.confirmacao]) return;
+    const { perguntarNovamente, ...semMarca } = atual;
+    if (NIVEL[nova] <= NIVEL[atual.confirmacao] && !perguntarNovamente) return;
     this.campos[nome] = {
-      ...atual,
-      confirmacao: nova,
+      ...semMarca,
+      confirmacao: NIVEL[nova] >= NIVEL[atual.confirmacao] ? nova : atual.confirmacao,
       confirmadoEm: agora,
       ...(por === 'intermediario' ? { precisaRevisao: false } : {}),
     };
+  }
+
+  marcarParaPerguntar(nome: NomeDoCampo): void {
+    const atual = this.campos[nome];
+    if (!atual) return falha('CAMPO_VAZIO', 'Não há dado para revisar');
+    this.campos[nome] = { ...atual, perguntarNovamente: true };
   }
 
   foto(): FotoDosDadosCadastrais {

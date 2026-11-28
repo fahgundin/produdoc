@@ -2,32 +2,37 @@ import {
   SituacaoDeDocumentoSchema,
   type FichaDetalheDto,
   type SituacaoDeDocumentoDto,
-  type TipoDeDocumentoDto,
 } from '@produdoc/contratos';
+import { DadosDaFamilia } from './DadosDaFamilia';
+import type { ComponentProps } from 'react';
 import { LinhaDoTempo } from './LinhaDoTempo';
 import { RespostaAoAgricultor } from './RespostaAoAgricultor';
-import { ROTULO_DOCUMENTO, ROTULO_SITUACAO } from './rotulos';
+import { ROTULO_SITUACAO } from './rotulos';
 
 interface Props {
   ficha: FichaDetalheDto;
+  revisao: Omit<ComponentProps<typeof DadosDaFamilia>, 'dados'>;
   usuarioId: string;
-  aoAtualizar: (
-    tipo: TipoDeDocumentoDto,
-    situacao: SituacaoDeDocumentoDto,
-    observacao?: string,
-  ) => void;
+  aoAtualizar: (itemId: string, situacao: SituacaoDeDocumentoDto, observacao?: string) => void;
   aoResponder: (texto: string) => Promise<boolean>;
   aoVoltar: () => void;
 }
 
 /** Ficha completa: o intermediário vê todos os documentos (o agricultor só vê o próximo passo). */
-export function FichaDaFamilia({ ficha, usuarioId, aoAtualizar, aoResponder, aoVoltar }: Props) {
-  const mudar = (tipo: TipoDeDocumentoDto, situacao: SituacaoDeDocumentoDto) => {
+export function FichaDaFamilia({
+  ficha,
+  revisao,
+  usuarioId,
+  aoAtualizar,
+  aoResponder,
+  aoVoltar,
+}: Props) {
+  const mudar = (itemId: string, situacao: SituacaoDeDocumentoDto) => {
     const observacao =
       situacao === 'irregular'
         ? (window.prompt('Qual o problema com o documento?') ?? '')
         : undefined;
-    aoAtualizar(tipo, situacao, observacao);
+    aoAtualizar(itemId, situacao, observacao);
   };
   return (
     <section>
@@ -44,6 +49,8 @@ export function FichaDaFamilia({ ficha, usuarioId, aoAtualizar, aoResponder, aoV
           Esta família pediu ajuda e ainda não foi respondida por uma pessoa.
         </p>
       )}
+      <DadosDaFamilia key={ficha.id} dados={ficha.dadosCadastrais} {...revisao} />
+      <h3>Checklist de documentos</h3>
       <table>
         <thead>
           <tr>
@@ -54,15 +61,16 @@ export function FichaDaFamilia({ ficha, usuarioId, aoAtualizar, aoResponder, aoV
           </tr>
         </thead>
         <tbody>
-          {ficha.documentos.map((d) => (
-            <tr key={d.tipo}>
+          {ficha.checklist.itens.map((d) => (
+            <tr key={d.id}>
               <td>{d.camada}</td>
-              <td>{ROTULO_DOCUMENTO[d.tipo]}</td>
+              <td>{d.nome}</td>
               <td>
                 <select
-                  aria-label={`Situação de ${ROTULO_DOCUMENTO[d.tipo]}`}
+                  aria-label={`Situação de ${d.nome}`}
+                  disabled={d.dispensa !== null}
                   value={d.situacao}
-                  onChange={(e) => mudar(d.tipo, SituacaoDeDocumentoSchema.parse(e.target.value))}
+                  onChange={(e) => mudar(d.id, SituacaoDeDocumentoSchema.parse(e.target.value))}
                 >
                   {SituacaoDeDocumentoSchema.options.map((s) => (
                     <option key={s} value={s}>
@@ -71,7 +79,7 @@ export function FichaDaFamilia({ ficha, usuarioId, aoAtualizar, aoResponder, aoV
                   ))}
                 </select>
               </td>
-              <td>{d.observacao ?? ''}</td>
+              <td>{d.dispensa ? `Dispensado: ${d.dispensa.motivo}` : (d.observacao ?? '')}</td>
             </tr>
           ))}
         </tbody>

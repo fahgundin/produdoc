@@ -109,6 +109,18 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
     );
   }
 
+  const aplicarRevisao = async (atualizacao: Promise<FichaDetalheDto>) => {
+    try {
+      const ficha = await atualizacao;
+      if (abertaId.current === ficha.id) setAberta(ficha);
+      setErro(null);
+      return true;
+    } catch (erro) {
+      tratar(erro);
+      return false;
+    }
+  };
+
   return (
     <main>
       <header>
@@ -141,6 +153,17 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
       )}
       {aberta ? (
         <FichaDaFamilia
+          revisao={{
+            salvar: (campo, valor, versao) =>
+              aplicarRevisao(api.registrarDado(aberta.id, campo, valor, versao)),
+            confirmar: (campo) => aplicarRevisao(api.confirmarDado(aberta.id, campo)),
+            marcar: (campo) => aplicarRevisao(api.marcarParaPerguntar(aberta.id, campo)),
+            ouvir: (campo) =>
+              api.ouvirAudio(aberta.id, campo).catch((e: unknown) => {
+                if (!(e instanceof ErroDaApi && e.codigo === 'AUDIO_INDISPONIVEL')) tratar(e);
+                return undefined;
+              }),
+          }}
           ficha={aberta}
           usuarioId={usuario.id}
           aoVoltar={() => {

@@ -11,8 +11,9 @@ import {
   type FichaDetalheDto,
   type FichaResumoDto,
   type SituacaoDeDocumentoDto,
-  type TipoDeDocumentoDto,
   type UsuarioDto,
+  type NomeDoCampoDto,
+  type ValorCadastralDto,
 } from '@produdoc/contratos';
 
 /** Erro devolvido pela API, com o código estável do contrato. */
@@ -71,10 +72,20 @@ export interface ClienteApi {
   enviarBoasVindas(id: string, consentimentoConfirmado: boolean): Promise<BoasVindasEnviadasDto>;
   atualizarDocumento(
     id: string,
-    tipo: TipoDeDocumentoDto,
+    /** Id do item no checklist da ficha. */
+    itemId: string,
     situacao: SituacaoDeDocumentoDto,
     observacao?: string,
   ): Promise<FichaDetalheDto>;
+  registrarDado(
+    id: string,
+    campo: NomeDoCampoDto,
+    valor: ValorCadastralDto,
+    versaoDosMembros?: string,
+  ): Promise<FichaDetalheDto>;
+  confirmarDado(id: string, campo: NomeDoCampoDto): Promise<FichaDetalheDto>;
+  marcarParaPerguntar(id: string, campo: NomeDoCampoDto): Promise<FichaDetalheDto>;
+  ouvirAudio(id: string, campo: NomeDoCampoDto): Promise<Blob>;
   /** Responde ao agricultor pelo mesmo número do WhatsApp; devolve a ficha com a linha do tempo atualizada. */
   responderAoAgricultor(id: string, texto: string): Promise<FichaDetalheDto>;
 }
@@ -97,7 +108,7 @@ export function criarClienteHttp(
 ): ClienteApi {
   const { base = '/api', buscar = (...a) => fetch(...a), armazenamento = memoria() } = opcoes;
 
-  const pedir = async (caminho: string, init?: RequestInit) => {
+  const requisitar = async (caminho: string, init?: RequestInit) => {
     const token = armazenamento.getItem(CHAVE);
     const r = await buscar(`${base}${caminho}`, {
       ...init,
@@ -106,14 +117,17 @@ export function criarClienteHttp(
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
     });
-    const corpo: unknown = await r.json();
     if (!r.ok) {
-      const erro = ErroSchema.parse(corpo);
+      const erro = ErroSchema.parse(await r.json());
       if (erro.codigo === 'SESSAO_INVALIDA') armazenamento.removeItem(CHAVE);
       throw new ErroDaApi(erro.codigo, erro.mensagem, erro.campos);
     }
-    return corpo;
+    return r;
   };
+  const pedir = async (caminho: string, init?: RequestInit) =>
+    (await requisitar(caminho, init)).json() as Promise<unknown>;
+  const dado = (id: string, campo: NomeDoCampoDto) =>
+    `/fichas/${encodeURIComponent(id)}/dados/${campo}`;
 
   return {
     entrar: async (email, senha) => {
@@ -144,13 +158,25 @@ export function criarClienteHttp(
           body: JSON.stringify({ consentimentoConfirmado }),
         }),
       ),
-    atualizarDocumento: async (id, tipo, situacao, observacao) =>
+    atualizarDocumento: async (id, itemId, situacao, observacao) =>
       lerFicha(
-        await pedir(`/fichas/${encodeURIComponent(id)}/documentos/${tipo}`, {
+        await pedir(`/fichas/${encodeURIComponent(id)}/documentos/${encodeURIComponent(itemId)}`, {
           method: 'PUT',
           body: JSON.stringify({ situacao, ...(observacao ? { observacao } : {}) }),
         }),
       ),
+    registrarDado: async (id, campo, valor, versaoDosMembros) =>
+      lerFicha(
+        await pedir(dado(id, campo), {
+          method: 'PUT',
+          body: JSON.stringify({ valor, versaoDosMembros }),
+        }),
+      ),
+    confirmarDado: async (id, campo) =>
+      lerFicha(await pedir(`${dado(id, campo)}/confirmacao`, { method: 'POST' })),
+    marcarParaPerguntar: async (id, campo) =>
+      lerFicha(await pedir(`${dado(id, campo)}/perguntar-novamente`, { method: 'POST' })),
+    ouvirAudio: async (id, campo) => (await requisitar(`${dado(id, campo)}/audio`)).blob(),
     responderAoAgricultor: async (id, texto) =>
       lerFicha(
         await pedir(`/fichas/${encodeURIComponent(id)}/mensagens`, {

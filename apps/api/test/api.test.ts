@@ -8,13 +8,21 @@ import {
   MensageiroEspiao,
   RelogioFixo,
   RepositorioDeFichasEmMemoria,
+  RepositorioDeRequisitosEmMemoria,
   RepositorioDeUsuariosEmMemoria,
   SessoesEmMemoria,
   TrilhaDeAuditoriaEmMemoria,
 } from '@produdoc/aplicacao/testes';
+import { CarregarCatalogoInicial } from '@produdoc/aplicacao';
 import {
   AtividadeProdutivaSchema,
   BoasVindasEnviadasSchema,
+  CamadaSchema,
+  ListaDeModelosSchema,
+  ListaDeRequisitosSchema,
+  ModeloDeChecklistSchema,
+  RequisitoSchema,
+  SituacaoDoRequisitoSchema,
   ConfirmacaoSchema,
   EtapaSchema,
   ErroSchema,
@@ -29,7 +37,6 @@ import {
   OrigemDoDadoSchema,
   ParentescoSchema,
   SituacaoDeDocumentoSchema,
-  TipoDeDocumentoSchema,
   TipoDePosseSchema,
 } from '@produdoc/contratos';
 import {
@@ -41,7 +48,8 @@ import {
   ORIGENS_DO_DADO,
   PARENTESCOS,
   SITUACOES_DE_DOCUMENTO,
-  TIPOS_DE_DOCUMENTO,
+  CAMADAS,
+  SITUACOES_DO_REQUISITO,
   TIPOS_DE_POSSE,
 } from '@produdoc/dominio';
 import { describe, expect, it } from 'vitest';
@@ -68,15 +76,19 @@ type Quem = keyof typeof EMAILS;
 
 const montar = async (sobrescritas: Partial<Dependencias> = {}) => {
   const repositorio = new RepositorioDeFichasEmMemoria();
+  const requisitos = new RepositorioDeRequisitosEmMemoria();
   const usuarios = new RepositorioDeUsuariosEmMemoria();
   const trilha = new TrilhaDeAuditoriaEmMemoria();
   const cifrador = new CifradorDeSenhaFalso();
   const mensageiro = new MensageiroEspiao();
-  await carregarDadosFicticios(repositorio, new Date('2026-11-28T12:00:00Z'));
+  const agora = new Date('2026-11-28T12:00:00Z');
+  await new CarregarCatalogoInicial(requisitos, new RelogioFixo(agora)).executar();
+  await carregarDadosFicticios(repositorio, requisitos, agora);
   await carregarLoginsDeDemonstracao(usuarios, cifrador);
   const { app, webhookOcioso } = montarApp({
     segredoDoWebhookWhatsApp: SEGREDO_DO_WEBHOOK,
     repositorio,
+    requisitos,
     usuarios,
     trilha,
     cifrador,
@@ -115,12 +127,15 @@ const montar = async (sobrescritas: Partial<Dependencias> = {}) => {
     await webhookOcioso();
     return resposta;
   };
-  return { app, pedir, entregar, mensageiro, trilha };
+  return { app, pedir, entregar, mensageiro, trilha, requisitos, repositorio };
 };
 
 describe('contrato × domínio', () => {
   it('enums do contrato estão em sincronia com o domínio', () => {
-    expect(TipoDeDocumentoSchema.options).toEqual([...TIPOS_DE_DOCUMENTO]);
+    expect(SituacaoDoRequisitoSchema.options).toEqual([...SITUACOES_DO_REQUISITO]);
+    expect(CamadaSchema.safeParse(0).success).toBe(false);
+    expect([1, 2, 3, 4].every((c) => CamadaSchema.safeParse(c).success)).toBe(true);
+    expect(CAMADAS).toEqual([1, 2, 3, 4]);
     expect(SituacaoDeDocumentoSchema.options).toEqual([...SITUACOES_DE_DOCUMENTO]);
     expect(OrigemDoDadoSchema.options).toEqual([...ORIGENS_DO_DADO]);
     expect(ConfirmacaoSchema.options).toEqual([...CONFIRMACOES]);
@@ -352,12 +367,87 @@ describe('API do painel', () => {
       'empaer',
     );
     expect(r.statusCode).toBe(200);
-    expect(FichaDetalheSchema.parse(r.json()).proximoPasso?.tipo).toBe('comprovante-residencia');
+    expect(FichaDetalheSchema.parse(r.json()).proximoPasso?.id).toBe('comprovante-residencia');
     expect(mensageiro.enviadas).toHaveLength(1);
   });
 });
 
 describe('dados cadastrais', () => {
+  it('mostra o trecho sem a referência interna e só serve o áudio com acesso à ficha e consentimento', async () => {
+    const { pedir, repositorio } = await montar({
+      leituraDeAudio: {
+        ler: async (ref) => (ref === 'mensagem.ogg' ? new Uint8Array([1, 2, 3]) : undefined),
+      },
+    });
+    const ficha = (await repositorio.buscarPorId('demo-1'))!;
+    ficha.registrarDado('comunidade', 'Comunidade de teste', 'audio', ficha.criadaEm, {
+      evidenciaDeAudio: { transcricao: 'Moro na comunidade de teste', referencia: 'mensagem.ogg' },
+    });
+    await repositorio.salvar(ficha);
+    const url = '/fichas/demo-1/dados/comunidade/audio';
+    const detalhe = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+    expect(detalhe.dadosCadastrais.comunidade?.evidenciaDeAudio).toEqual({
+      transcricao: 'Moro na comunidade de teste',
+      audioDisponivel: true,
+    });
+    expect(JSON.stringify(detalhe)).not.toContain('mensagem.ogg');
+    const audio = await pedir({ url });
+    expect(audio.statusCode).toBe(200);
+    expect(audio.headers['content-type']).toBe('audio/ogg');
+    expect(audio.headers['cache-control']).toBe('private, no-store');
+    expect([...audio.rawPayload]).toEqual([1, 2, 3]);
+    const cruzado = await pedir({ url }, 'empaer');
+    expect(cruzado.statusCode).toBe(404);
+    expect(ErroSchema.parse(cruzado.json()).codigo).toBe('FICHA_NAO_ENCONTRADA');
+    ficha.pedirExclusaoDosDados(ficha.criadaEm);
+    await repositorio.salvar(ficha);
+    const revogado = await pedir({ url });
+    expect(revogado.statusCode).toBe(404);
+    expect(ErroSchema.parse(revogado.json()).codigo).toBe('AUDIO_INDISPONIVEL');
+  });
+
+  it('marca para perguntar novamente sem enviar mensagem e a confirmação limpa a marca', async () => {
+    const { pedir, mensageiro } = await montar();
+    const base = '/fichas/demo-1/dados/areaHectares';
+    const marcada = await pedir({ method: 'POST', url: base + '/perguntar-novamente' });
+    expect(marcada.statusCode).toBe(200);
+    expect(FichaDetalheSchema.parse(marcada.json()).dadosCadastrais.areaHectares).toMatchObject({
+      perguntarNovamente: true,
+      confirmacao: 'rascunho',
+    });
+    expect(mensageiro.enviadas).toHaveLength(0);
+    const confirmada = await pedir({ method: 'POST', url: base + '/confirmacao' });
+    const campo = FichaDetalheSchema.parse(confirmada.json()).dadosCadastrais.areaHectares;
+    expect(campo?.confirmacao).toBe('confirmado-pelo-intermediario');
+    expect(campo?.perguntarNovamente).toBeUndefined();
+  });
+
+  it('corrige um membro e conserva o CPF mascarado pela posição da versão exibida', async () => {
+    const { pedir } = await montar();
+    const detalhe = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+    const versaoDosMembros = detalhe.dadosCadastrais.membros!.registradoEm;
+    const payload = {
+      valor: [{ nome: 'Pessoa Exemplo', parentesco: 'responsavel', preservarCpfDaPosicao: 0 }],
+      versaoDosMembros,
+    };
+    const url = '/fichas/demo-1/dados/membros';
+    const corrigida = await pedir({ url, method: 'PUT', payload });
+    expect(corrigida.statusCode).toBe(200);
+    expect(
+      FichaDetalheSchema.parse(corrigida.json()).dadosCadastrais.membros?.valor[0],
+    ).toMatchObject({
+      nome: 'Pessoa Exemplo',
+      cpfMascarado: detalhe.dadosCadastrais.membros!.valor[0]!.cpfMascarado,
+    });
+    const desatualizada = await pedir({
+      url,
+      method: 'PUT',
+      payload: { ...payload, versaoDosMembros: '2020-01-01T00:00:00.000Z' },
+    });
+    expect(desatualizada.statusCode).toBe(409);
+    expect(ErroSchema.parse(desatualizada.json()).codigo).toBe('DADO_DESATUALIZADO');
+  });
+
   it('GET /fichas/:id traz os dados com origem e confirmação, sem CPF de membro aberto', async () => {
     const { pedir } = await montar();
     const r = await pedir({ method: 'GET', url: '/fichas/demo-1' });
@@ -643,6 +733,540 @@ describe('trilha de acesso', () => {
   });
 });
 
+describe('catálogo de requisitos e modelos', () => {
+  const novoRequisito = {
+    nome: 'Anuência do proprietário',
+    nomeSimples: 'a autorização do dono da terra',
+    descricao: 'Carta do dono autorizando o crédito.',
+    camada: 3,
+    orgaoEmissor: 'Proprietário',
+    linkDeReferencia: 'https://www.gov.br/incra/pt-br',
+    validadeEmDias: 180,
+    regras: [{ tiposDePosse: ['arrendada'] }],
+  };
+
+  it('GET /requisitos lista o seed do modelo inicial de MT no contrato, ativos e com link', async () => {
+    const { pedir } = await montar();
+    const r = await pedir({ url: '/requisitos' });
+    expect(r.statusCode).toBe(200);
+    const { itens } = ListaDeRequisitosSchema.parse(r.json());
+    expect(itens.map((i) => i.id)).toContain('consulta-embargo');
+    expect(itens).toHaveLength(7);
+    for (const i of itens) {
+      expect(i.situacao).toBe('ativo');
+      expect(i.linkDeReferencia).toMatch(/^https?:\/\//);
+      expect(i.revisadoPor).toBe('seed-inicial');
+    }
+    const camada4 = ListaDeRequisitosSchema.parse(
+      (await pedir({ url: '/requisitos?camada=4' })).json(),
+    );
+    expect(camada4.itens.map((i) => i.id)).toEqual(['car', 'consulta-embargo']);
+  });
+
+  it('POST /requisitos: a gestora cadastra (201) com revisor e data da sessão', async () => {
+    const { pedir } = await montar();
+    const r = await pedir(
+      { method: 'POST', url: '/requisitos', payload: novoRequisito },
+      'gestora',
+    );
+    expect(r.statusCode).toBe(201);
+    expect(RequisitoSchema.parse(r.json())).toMatchObject({
+      nome: 'Anuência do proprietário',
+      situacao: 'ativo',
+      revisadoPor: 'admin-exemplo',
+      validadeEmDias: 180,
+      regras: [{ tiposDePosse: ['arrendada'] }],
+    });
+  });
+
+  it('POST /requisitos sem link de referência é recusado (422), e a técnica recebe 403', async () => {
+    const { pedir } = await montar();
+    const semLink = { ...novoRequisito, linkDeReferencia: undefined };
+    const faltando = await pedir(
+      { method: 'POST', url: '/requisitos', payload: semLink },
+      'gestora',
+    );
+    expect(faltando.statusCode).toBe(422);
+    const vazio = await pedir(
+      { method: 'POST', url: '/requisitos', payload: { ...novoRequisito, linkDeReferencia: ' ' } },
+      'gestora',
+    );
+    expect(ErroSchema.parse(vazio.json()).codigo).toBe('LINK_DE_REFERENCIA_OBRIGATORIO');
+    const invalido = await pedir(
+      {
+        method: 'POST',
+        url: '/requisitos',
+        payload: { ...novoRequisito, linkDeReferencia: 'norma' },
+      },
+      'gestora',
+    );
+    expect(ErroSchema.parse(invalido.json()).codigo).toBe('LINK_DE_REFERENCIA_INVALIDO');
+    const negado = await pedir({ method: 'POST', url: '/requisitos', payload: novoRequisito });
+    expect(negado.statusCode).toBe(403);
+    expect(ErroSchema.parse(negado.json()).codigo).toBe('ACESSO_NEGADO');
+  });
+
+  it('PUT /requisitos/:id revisa e PUT .../situacao inativa; GET inexistente → 404', async () => {
+    const { pedir } = await montar();
+    const revisado = await pedir(
+      {
+        method: 'PUT',
+        url: '/requisitos/caf',
+        payload: { nomeSimples: 'o CAF novo', validadeEmDias: 365, orgaoEmissor: null },
+      },
+      'gestora',
+    );
+    expect(RequisitoSchema.parse(revisado.json())).toMatchObject({
+      nomeSimples: 'o CAF novo',
+      validadeEmDias: 365,
+      orgaoEmissor: null,
+      revisadoPor: 'admin-exemplo',
+    });
+    const inativo = await pedir(
+      { method: 'PUT', url: '/requisitos/caf/situacao', payload: { situacao: 'inativo' } },
+      'gestora',
+    );
+    expect(RequisitoSchema.parse(inativo.json()).situacao).toBe('inativo');
+    const ativos = ListaDeRequisitosSchema.parse(
+      (await pedir({ url: '/requisitos?situacao=ativo' })).json(),
+    );
+    expect(ativos.itens.map((i) => i.id)).not.toContain('caf');
+    expect(RequisitoSchema.parse((await pedir({ url: '/requisitos/caf' })).json()).id).toBe('caf');
+    const nada = await pedir({ url: '/requisitos/nao-existe' });
+    expect(nada.statusCode).toBe(404);
+    expect(ErroSchema.parse(nada.json()).codigo).toBe('REQUISITO_NAO_ENCONTRADO');
+    const negado = await pedir({
+      method: 'PUT',
+      url: '/requisitos/caf/situacao',
+      payload: { situacao: 'ativo' },
+    });
+    expect(negado.statusCode).toBe(403);
+  });
+
+  it('modelos: lista o seed de MT, cadastra, revisa, inativa e recusa requisito fora do catálogo', async () => {
+    const { pedir } = await montar();
+    const lista = ListaDeModelosSchema.parse(
+      (await pedir({ url: '/modelos-de-checklist?uf=MT' })).json(),
+    );
+    expect(lista.itens.map((m) => m.id)).toEqual(['mt-documentos-basicos']);
+
+    const criado = await pedir(
+      {
+        method: 'POST',
+        url: '/modelos-de-checklist',
+        payload: {
+          nome: 'Pronaf custeio — MT',
+          uf: 'MT',
+          linhaDeCredito: 'pronaf-custeio',
+          requisitoIds: ['cpf', 'car'],
+        },
+      },
+      'gestora',
+    );
+    expect(criado.statusCode).toBe(201);
+    const modelo = ModeloDeChecklistSchema.parse(criado.json());
+    expect(modelo).toMatchObject({
+      linhaDeCredito: 'pronaf-custeio',
+      requisitoIds: ['cpf', 'car'],
+    });
+
+    const revisado = await pedir(
+      {
+        method: 'PUT',
+        url: `/modelos-de-checklist/${modelo.id}`,
+        payload: { requisitoIds: ['cpf'], linhaDeCredito: null },
+      },
+      'gestora',
+    );
+    expect(ModeloDeChecklistSchema.parse(revisado.json())).toMatchObject({
+      requisitoIds: ['cpf'],
+      linhaDeCredito: null,
+    });
+    const inativo = await pedir(
+      {
+        method: 'PUT',
+        url: `/modelos-de-checklist/${modelo.id}/situacao`,
+        payload: { situacao: 'inativo' },
+      },
+      'gestora',
+    );
+    expect(ModeloDeChecklistSchema.parse(inativo.json()).situacao).toBe('inativo');
+    expect(
+      ModeloDeChecklistSchema.parse(
+        (await pedir({ url: `/modelos-de-checklist/${modelo.id}` })).json(),
+      ).id,
+    ).toBe(modelo.id);
+
+    const fantasma = await pedir(
+      {
+        method: 'POST',
+        url: '/modelos-de-checklist',
+        payload: { nome: 'X', uf: 'MT', requisitoIds: ['fantasma'] },
+      },
+      'gestora',
+    );
+    expect(fantasma.statusCode).toBe(404);
+    expect(ErroSchema.parse(fantasma.json()).codigo).toBe('REQUISITO_NAO_ENCONTRADO');
+    const negado = await pedir({
+      method: 'POST',
+      url: '/modelos-de-checklist',
+      payload: { nome: 'X', uf: 'MT', requisitoIds: ['cpf'] },
+    });
+    expect(negado.statusCode).toBe(403);
+    expect((await pedir({ url: '/modelos-de-checklist/x' })).statusCode).toBe(404);
+  });
+});
+
+describe('checklist próprio da ficha', () => {
+  const ids = (ficha: ReturnType<typeof FichaDetalheSchema.parse>) =>
+    ficha.checklist.itens.map((i) => i.id);
+
+  it('GET /fichas/:id traz o checklist da ficha (seed de MT) e o progresso segue ele', async () => {
+    const { pedir } = await montar();
+    const ficha = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+    expect(ids(ficha)).toEqual([
+      'cpf',
+      'identidade',
+      'comprovante-residencia',
+      'caf',
+      'comprovante-terra',
+      'car',
+      'consulta-embargo',
+    ]);
+    expect(ficha.checklist.modeloId).toBe('mt-documentos-basicos');
+    expect(ficha.checklist.historico[0]).toMatchObject({
+      tipo: 'modelo-aplicado',
+      autor: 'sistema',
+    });
+    expect(ficha.progresso).toBe(57);
+    expect(ficha.proximoPasso?.id).toBe('car');
+  });
+
+  it('POST /fichas já cria a ficha com o checklist montado; requisito inativo não entra', async () => {
+    const { pedir } = await montar();
+    await pedir(
+      { method: 'PUT', url: '/requisitos/car/situacao', payload: { situacao: 'inativo' } },
+      'gestora',
+    );
+    const r = await pedir({
+      method: 'POST',
+      url: '/fichas',
+      payload: {
+        nomeResponsavel: 'Nova Família',
+        telefone: '65999990099',
+        municipio: 'Cáceres',
+        uf: 'MT',
+      },
+    });
+    const ficha = FichaDetalheSchema.parse(r.json());
+    expect(ids(ficha)).toHaveLength(6);
+    expect(ids(ficha)).not.toContain('car');
+    // a ficha que já existia não muda
+    const antiga = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+    expect(ids(antiga)).toContain('car');
+  });
+
+  it('regra de aplicabilidade: arrendatário recebe contrato e anuência ao informar a posse', async () => {
+    const { pedir } = await montar();
+    const criar = async (nome: string) => {
+      const r = await pedir(
+        {
+          method: 'POST',
+          url: '/requisitos',
+          payload: {
+            nome,
+            nomeSimples: nome,
+            camada: 3,
+            linkDeReferencia: 'https://www.gov.br/incra/pt-br',
+            regras: [{ tiposDePosse: ['arrendada'] }],
+          },
+        },
+        'gestora',
+      );
+      return RequisitoSchema.parse(r.json()).id;
+    };
+    const contrato = await criar('Contrato de arrendamento');
+    const anuencia = await criar('Anuência do dono');
+    await pedir(
+      {
+        method: 'PUT',
+        url: '/modelos-de-checklist/mt-documentos-basicos',
+        payload: {
+          requisitoIds: [
+            'cpf',
+            'identidade',
+            'comprovante-residencia',
+            'caf',
+            'comprovante-terra',
+            'car',
+            'consulta-embargo',
+            contrato,
+            anuencia,
+          ],
+        },
+      },
+      'gestora',
+    );
+    const criada = FichaDetalheSchema.parse(
+      (
+        await pedir({
+          method: 'POST',
+          url: '/fichas',
+          payload: {
+            nomeResponsavel: 'Rita',
+            telefone: '65999990055',
+            municipio: 'Poconé',
+            uf: 'MT',
+          },
+        })
+      ).json(),
+    );
+    expect(ids(criada)).toHaveLength(7);
+
+    const arrendatario = FichaDetalheSchema.parse(
+      (
+        await pedir({
+          method: 'PUT',
+          url: `/fichas/${criada.id}/dados/tipoDePosse`,
+          payload: { valor: 'arrendada' },
+        })
+      ).json(),
+    );
+    expect(ids(arrendatario)).toEqual(expect.arrayContaining([contrato, anuencia]));
+    expect(arrendatario.checklist.historico.at(-1)).toMatchObject({
+      tipo: 'modelo-aplicado',
+      itens: [contrato, anuencia],
+      autor: 'tecnico-exemplo',
+    });
+  });
+
+  it('linhaDeCredito é um dado cadastral do perfil', async () => {
+    const { pedir } = await montar();
+    const r = await pedir({
+      method: 'PUT',
+      url: '/fichas/demo-1/dados/linhaDeCredito',
+      payload: { valor: 'Pronaf-Custeio' },
+    });
+    expect(FichaDetalheSchema.parse(r.json()).dadosCadastrais.linhaDeCredito?.valor).toBe(
+      'pronaf-custeio',
+    );
+  });
+
+  it('POST .../checklist/montagem completa o checklist; modelo inexistente → 404', async () => {
+    const { pedir } = await montar();
+    const ok = await pedir({
+      method: 'POST',
+      url: '/fichas/demo-1/checklist/montagem',
+      payload: {},
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ids(FichaDetalheSchema.parse(ok.json()))).toHaveLength(7);
+    const semCorpo = await pedir({ method: 'POST', url: '/fichas/demo-1/checklist/montagem' });
+    expect(semCorpo.statusCode).toBe(200);
+    const naoAchou = await pedir({
+      method: 'POST',
+      url: '/fichas/demo-1/checklist/montagem',
+      payload: { modeloId: 'x' },
+    });
+    expect(ErroSchema.parse(naoAchou.json()).codigo).toBe('MODELO_NAO_ENCONTRADO');
+  });
+
+  it('acrescenta item do catálogo e item avulso; tudo vai para o histórico', async () => {
+    const { pedir } = await montar();
+    const criado = RequisitoSchema.parse(
+      (
+        await pedir(
+          {
+            method: 'POST',
+            url: '/requisitos',
+            payload: {
+              nome: 'Laudo',
+              nomeSimples: 'o laudo',
+              camada: 4,
+              linkDeReferencia: 'https://www.car.gov.br/',
+            },
+          },
+          'gestora',
+        )
+      ).json(),
+    );
+    const a = await pedir({
+      method: 'POST',
+      url: '/fichas/demo-1/checklist/itens',
+      payload: { requisitoId: criado.id },
+    });
+    expect(a.statusCode).toBe(201);
+    const b = await pedir({
+      method: 'POST',
+      url: '/fichas/demo-1/checklist/itens',
+      payload: { nome: 'Declaração do banco', nomeSimples: 'o papel do banco', camada: 2 },
+    });
+    const ficha = FichaDetalheSchema.parse(b.json());
+    expect(ids(ficha)).toHaveLength(9);
+    expect(ficha.checklist.itens.find((i) => i.nome === 'Declaração do banco')).toMatchObject({
+      origem: 'intermediario',
+      requisitoId: null,
+      linkDeReferencia: null,
+    });
+    expect(ficha.checklist.historico.slice(-2).map((e) => e.tipo)).toEqual([
+      'item-acrescentado',
+      'item-acrescentado',
+    ]);
+    const repetido = await pedir({
+      method: 'POST',
+      url: '/fichas/demo-1/checklist/itens',
+      payload: { requisitoId: criado.id },
+    });
+    expect(ErroSchema.parse(repetido.json()).codigo).toBe('ITEM_JA_NO_CHECKLIST');
+    const inexistente = await pedir({
+      method: 'POST',
+      url: '/fichas/demo-1/checklist/itens',
+      payload: { requisitoId: 'fantasma' },
+    });
+    expect(inexistente.statusCode).toBe(404);
+  });
+
+  it('dispensa com motivo, reativa e altera um item só nesta ficha', async () => {
+    const { pedir } = await montar();
+    const sem = await pedir({
+      method: 'PUT',
+      url: '/fichas/demo-1/checklist/itens/car/dispensa',
+      payload: { motivo: ' ' },
+    });
+    expect(sem.statusCode).toBe(422);
+    expect(ErroSchema.parse(sem.json()).codigo).toBe('MOTIVO_OBRIGATORIO');
+
+    const dispensado = FichaDetalheSchema.parse(
+      (
+        await pedir({
+          method: 'PUT',
+          url: '/fichas/demo-1/checklist/itens/comprovante-terra/dispensa',
+          payload: { motivo: 'Terra de assentamento: o INCRA já atesta' },
+        })
+      ).json(),
+    );
+    expect(
+      dispensado.checklist.itens.find((i) => i.id === 'comprovante-terra')?.dispensa,
+    ).toMatchObject({
+      motivo: 'Terra de assentamento: o INCRA já atesta',
+      por: 'tecnico-exemplo',
+    });
+    expect(dispensado.proximoPasso?.id).toBe('car');
+    expect(dispensado.progresso).toBe(67);
+
+    const alterado = FichaDetalheSchema.parse(
+      (
+        await pedir({
+          method: 'PUT',
+          url: '/fichas/demo-1/checklist/itens/car',
+          payload: { nomeSimples: 'o CAR da propriedade', validadeEmDias: 365 },
+        })
+      ).json(),
+    );
+    expect(alterado.checklist.itens.find((i) => i.id === 'car')).toMatchObject({
+      nomeSimples: 'o CAR da propriedade',
+      validadeEmDias: 365,
+    });
+    // o catálogo não mudou
+    const car = RequisitoSchema.parse((await pedir({ url: '/requisitos/car' })).json());
+    expect(car.validadeEmDias).toBeNull();
+
+    const reativado = FichaDetalheSchema.parse(
+      (
+        await pedir({
+          method: 'DELETE',
+          url: '/fichas/demo-1/checklist/itens/comprovante-terra/dispensa',
+        })
+      ).json(),
+    );
+    expect(
+      reativado.checklist.itens.find((i) => i.id === 'comprovante-terra')?.dispensa,
+    ).toBeNull();
+    expect(reativado.progresso).toBe(57);
+    expect(reativado.checklist.historico.map((e) => e.tipo).slice(-3)).toEqual([
+      'item-dispensado',
+      'item-alterado',
+      'item-reativado',
+    ]);
+    const jaAtivo = await pedir({
+      method: 'DELETE',
+      url: '/fichas/demo-1/checklist/itens/cpf/dispensa',
+    });
+    expect(ErroSchema.parse(jaAtivo.json()).codigo).toBe('ITEM_NAO_DISPENSADO');
+  });
+
+  it('item inexistente → 404 ITEM_NAO_ENCONTRADO', async () => {
+    const { pedir } = await montar();
+    for (const r of [
+      await pedir({
+        method: 'PUT',
+        url: '/fichas/demo-1/checklist/itens/passaporte',
+        payload: { nome: 'x' },
+      }),
+      await pedir({
+        method: 'PUT',
+        url: '/fichas/demo-1/documentos/passaporte',
+        payload: { situacao: 'enviado' },
+      }),
+    ]) {
+      expect(r.statusCode).toBe(404);
+      expect(ErroSchema.parse(r.json()).codigo).toBe('ITEM_NAO_ENCONTRADO');
+    }
+  });
+
+  it('visibilidade por instituição: ficha de outra instituição responde 404 em todas as rotas do checklist', async () => {
+    const { pedir } = await montar();
+    const rotas = [
+      ['POST', '/fichas/demo-1/checklist/montagem', {}],
+      ['POST', '/fichas/demo-1/checklist/itens', { requisitoId: 'cpf' }],
+      ['PUT', '/fichas/demo-1/checklist/itens/cpf', { nome: 'x' }],
+      ['PUT', '/fichas/demo-1/checklist/itens/cpf/dispensa', { motivo: 'x' }],
+      ['DELETE', '/fichas/demo-1/checklist/itens/cpf/dispensa', undefined],
+      ['PUT', '/fichas/demo-1/documentos/cpf', { situacao: 'enviado' }],
+    ] as const;
+    for (const [method, url, payload] of rotas) {
+      const r = await pedir({ method, url, ...(payload ? { payload } : {}) }, 'empaer');
+      expect([method, url, r.statusCode]).toEqual([method, url, 404]);
+      expect(ErroSchema.parse(r.json()).codigo).toBe('FICHA_NAO_ENCONTRADA');
+    }
+  });
+
+  it('rotas do catálogo e do checklist exigem sessão', async () => {
+    const { app } = await montar();
+    for (const url of ['/requisitos', '/modelos-de-checklist', '/requisitos/cpf']) {
+      expect((await app.inject({ url })).statusCode).toBe(401);
+    }
+    const r = await app.inject({
+      method: 'POST',
+      url: '/fichas/demo-1/checklist/montagem',
+      payload: {},
+    });
+    expect(r.statusCode).toBe(401);
+  });
+
+  it('o aviso ao agricultor segue o checklist da ficha (item dispensado não é cobrado)', async () => {
+    const { pedir, mensageiro } = await montar();
+    await pedir(
+      {
+        method: 'PUT',
+        url: '/fichas/demo-2/checklist/itens/identidade/dispensa',
+        payload: { motivo: 'Já entregue ao banco' },
+      },
+      'empaer',
+    );
+    await pedir(
+      {
+        method: 'PUT',
+        url: '/fichas/demo-2/documentos/comprovante-residencia',
+        payload: { situacao: 'conferido' },
+      },
+      'empaer',
+    );
+    expect(mensageiro.enviadas.at(-1)?.texto).toContain('CAF');
+    expect(mensageiro.enviadas.at(-1)?.texto).not.toContain('RG');
+  });
+});
+
 describe('POST /fichas/:id/checagens/embargo', () => {
   const comEmbargo = new ConsultaDeEmbargosFixa({
     '52998224725': [{ numero: '569404-E', data: '2025-01-10', uf: 'MT', municipio: 'Poconé' }],
@@ -656,7 +1280,7 @@ describe('POST /fichas/:id/checagens/embargo', () => {
     expect(corpo.situacao).toBe('irregular');
     expect(corpo.dataDaBase).toBe('2026-11-27');
     expect(corpo.termos[0]?.numero).toBe('569404-E');
-    const doc = corpo.ficha.documentos.find((d) => d.tipo === 'consulta-embargo');
+    const doc = corpo.ficha.checklist.itens.find((i) => i.id === 'consulta-embargo');
     expect(doc?.situacao).toBe('irregular');
     expect(doc?.observacao).toContain('569404-E');
     expect(r.body).not.toContain('52998224725');
@@ -736,8 +1360,8 @@ describe('POST /fichas/:id/checagens/embargo', () => {
         expect(r.statusCode).toBe(503);
         expect(ErroSchema.parse(r.json()).codigo).toBe('BASE_DE_EMBARGOS_INDISPONIVEL');
         const depois = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
-        expect(depois.documentos.find((d) => d.tipo === 'consulta-embargo')).toEqual(
-          antes.documentos.find((d) => d.tipo === 'consulta-embargo'),
+        expect(depois.checklist.itens.find((d) => d.id === 'consulta-embargo')).toEqual(
+          antes.checklist.itens.find((d) => d.id === 'consulta-embargo'),
         );
         // O 503 não alterou nada: a trilha não ganha "alterou".
         const trilha = AcessosDaFichaSchema.parse(

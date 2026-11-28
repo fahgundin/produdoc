@@ -1,11 +1,5 @@
-import {
-  Cpf,
-  ErroDeDominio,
-  FichaFamilia,
-  Telefone,
-  nomeCompletoNoTexto,
-  type TipoDeDocumento,
-} from '@produdoc/dominio';
+import { Cpf, ErroDeDominio, FichaFamilia, Telefone, nomeCompletoNoTexto } from '@produdoc/dominio';
+import type { MontadorDeChecklist } from '../montador-de-checklist';
 import { SEM_LEITOR, type LeitorDeDocumento } from '../portas/leitor-de-documento';
 import { SEM_DOWNLOAD, type ArmazemDeMidia } from '../portas/armazem-de-midia';
 import type { DescarteDeAudio } from '../portas/descarte-de-audio';
@@ -25,8 +19,8 @@ import {
   FORMATO_NAO_ACEITO,
   PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO,
   saudacaoPeloNome,
-  NOME_SIMPLES,
-  PERGUNTA_QUAL_DOCUMENTO,
+  textoDeArquivoRecebido,
+  textoParaClassificarArquivo,
   TIPOS_POR_NUMERO,
   ORIENTACAO_SEM_CONSENTIMENTO,
   PEDIDO_DE_CONSENTIMENTO,
@@ -84,17 +78,17 @@ const CHAMAR_PESSOA = 'Certo. Vou chamar uma pessoa para falar com você por aqu
 const PEDIU_AJUDA_SEM_ACEITE = '[pediu ajuda antes do consentimento]';
 const NOME_PROVISORIO = 'Agricultor(a)';
 
-const temArquivo = (ficha: FichaFamilia, tipo: TipoDeDocumento) =>
-  !!ficha.documentos.find((d) => d.tipo === tipo)?.anexos?.length;
+const temArquivo = (ficha: FichaFamilia, itemId: string) =>
+  !!ficha.checklist.item(itemId)?.anexos?.length;
 
 /**
  * Só lê um número como CPF se ele ainda falta e é o próximo passo, ou se a pessoa disse "CPF":
  * outros números longos (telefone, por exemplo) não são tomados por CPF.
  */
 function cpfNaMensagem(ficha: FichaFamilia, texto: string) {
-  const { situacao } = ficha.documentos.find((d) => d.tipo === 'cpf')!;
+  const situacao = ficha.checklist.item('cpf')?.situacao;
   if (situacao !== 'pendente' && situacao !== 'irregular') return undefined;
-  if (ficha.proximoPasso()?.tipo !== 'cpf' && !/\bcpf\b/i.test(texto)) return undefined;
+  if (ficha.proximoPasso()?.id !== 'cpf' && !/\bcpf\b/i.test(texto)) return undefined;
   return Cpf.procurarEmTexto(texto);
 }
 
@@ -145,6 +139,7 @@ export class AtenderMensagemWhatsApp {
      * Sem ele, ou sem `id` na mensagem (debug), o envio é direto e uma falha não tem nova tentativa.
      */
     private readonly respostas?: EnviarRespostas,
+    private readonly montador?: MontadorDeChecklist,
   ) {}
 
   async executar(mensagem: MensagemRecebida): Promise<ResultadoDoAtendimento> {
@@ -185,6 +180,7 @@ export class AtenderMensagemWhatsApp {
         origem: 'whatsapp',
         agora: agora(),
       });
+      await this.montador?.aplicar(ficha, agora(), 'sistema');
       await this.repositorio.salvar(ficha);
       if (mensagem.tipo === 'audio') await this.descarte.descartar(mensagem.referenciaDoAudio);
       const falha = await this.pedirConsentimento(ficha, responder);
@@ -214,8 +210,14 @@ export class AtenderMensagemWhatsApp {
       primeira;
     if (!naoEntendido && PEDIDO_DE_EXCLUSAO.test(texto))
       return this.registrarExclusao(existente, responder);
-    const escolhido = TIPOS_POR_NUMERO[Number(/^\s*([1-9])[\s.)]*$/.exec(texto)?.[1]) - 1];
-    if (existente.arquivosSemTipo.length && escolhido) {
+    const numero = /^\s*([1-9]\d*)[\s.)]*$/.exec(texto)?.[1];
+    const opcoes = existente.opcoesDosArquivos ?? TIPOS_POR_NUMERO;
+    const escolhido = numero ? opcoes[Number(numero) - 1] : undefined;
+    if (
+      existente.arquivosSemTipo.length &&
+      escolhido &&
+      existente.checklist.ativos.some((i) => i.id === escolhido)
+    ) {
       const primeiros = !temArquivo(existente, escolhido);
       existente.classificarArquivosSemTipo(escolhido, agora());
       return this.confirmarRecebimento(existente, escolhido, primeiros, responder);
@@ -273,7 +275,14 @@ export class AtenderMensagemWhatsApp {
     }
     await this.guardar(existente.id, mensagem, transcricao);
     // Pedido de ajuda vai para uma pessoa; nos demais casos o relato vira rascunho antes da resposta.
-    if (!encaminhada) await this.registrarRelato(existente.id, texto, mensagem.tipo);
+    if (!encaminhada) {
+      await this.registrarRelato(
+        existente.id,
+        texto,
+        mensagem.tipo,
+        mensagem.tipo === 'audio' ? mensagem.referenciaDoAudio : undefined,
+      );
+    }
     const atual = (await this.repositorio.buscarPorId(existente.id)) ?? existente;
     const falha = await responder(atual, encaminhada ? CHAMAR_PESSOA : textoDoProximoPasso(atual));
     if (falha) return { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha };
@@ -387,21 +396,28 @@ export class AtenderMensagemWhatsApp {
       return recusar(ARQUIVO_NAO_RECEBIDO);
     }
     const tipo = await this.leitor.identificar(referencia).catch(() => undefined);
-    if (tipo && tipo !== 'consulta-embargo') {
+    if (tipo && tipo !== 'consulta-embargo' && ficha.checklist.ativos.some((i) => i.id === tipo)) {
       const primeiro = !temArquivo(ficha, tipo);
       ficha.anexarDocumento(tipo, referencia, this.relogio.agora());
       return this.confirmarRecebimento(ficha, tipo, primeiro, responder);
     }
 
     ficha.guardarArquivoSemTipo(referencia, this.relogio.agora());
+    const itens = ficha.checklist.ativos.filter((i) => i.id !== 'consulta-embargo');
+    const ids = ficha.opcoesDosArquivos ?? itens.map((i) => i.id);
+    ficha.registrarOpcoesDosArquivos(ids);
+    const opcoes = ids.flatMap((id, indice) => {
+      const item = itens.find((i) => i.id === id);
+      return item ? [{ numero: indice + 1, nome: item.nomeSimples }] : [];
+    });
     await this.repositorio.salvar(ficha);
-    await responder(ficha, PERGUNTA_QUAL_DOCUMENTO);
+    await responder(ficha, textoParaClassificarArquivo(opcoes));
     return { acao: 'documento-a-identificar', fichaId: ficha.id };
   }
 
   private async confirmarRecebimento(
     ficha: FichaFamilia,
-    tipo: TipoDeDocumento,
+    tipo: string,
     primeiro: boolean,
     responder: Responder,
   ): Promise<ResultadoDoAtendimento> {
@@ -409,7 +425,7 @@ export class AtenderMensagemWhatsApp {
     const outroLado = tipo === 'identidade' && primeiro ? ` ${CONVITE_AO_OUTRO_LADO}` : '';
     await responder(
       ficha,
-      `Recebi ${NOME_SIMPLES[tipo]}. Um técnico vai conferir.${outroLado} ${textoDoProximoPasso(ficha)}`,
+      textoDeArquivoRecebido(ficha.checklist.item(tipo)!.nomeSimples, outroLado, ficha),
     );
     return { acao: 'documento-recebido', fichaId: ficha.id };
   }
@@ -526,8 +542,18 @@ export class AtenderMensagemWhatsApp {
     });
   }
 
-  private async registrarRelato(fichaId: string, texto: string, tipo: 'audio' | 'texto') {
-    await this.relato.executar({ fichaId, texto, origem: tipo });
+  private async registrarRelato(
+    fichaId: string,
+    texto: string,
+    tipo: 'audio' | 'texto',
+    referenciaDoAudio?: string,
+  ) {
+    await this.relato.executar({
+      fichaId,
+      texto,
+      origem: tipo,
+      ...(referenciaDoAudio ? { referenciaDoAudio } : {}),
+    });
     // A validação nunca derruba o atendimento: sem ela a ficha só fica em coleta até a próxima mensagem.
     try {
       await this.validar?.executar(fichaId);

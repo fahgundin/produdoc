@@ -45,6 +45,7 @@ export const NomeDoCampoSchema = z
     'tipoDePosse',
     'atividades',
     'rendaAnualEstimada',
+    'linhaDeCredito',
     'membros',
   ])
   .openapi('NomeDoCampo');
@@ -71,7 +72,15 @@ export const VALOR_DE_ENTRADA_POR_CAMPO = {
   tipoDePosse: TipoDePosseSchema,
   atividades: z.array(AtividadeProdutivaSchema).min(1),
   rendaAnualEstimada: z.number().min(0).openapi({ description: 'Reais por ano' }),
-  membros: z.array(MembroEntradaSchema),
+  linhaDeCredito: z.string().trim().min(1).openapi({
+    description: 'Linha de crédito pretendida (kebab-case); ajuda a escolher o modelo de checklist',
+    example: 'pronaf-custeio',
+  }),
+  membros: z.array(
+    MembroEntradaSchema.extend({
+      preservarCpfDaPosicao: z.number().int().nonnegative().optional(),
+    }),
+  ),
 } as const;
 
 const VALOR_DE_SAIDA_POR_CAMPO = {
@@ -93,6 +102,10 @@ const registro = <V extends z.ZodType>(valor: V) =>
 
 const campo = <V extends z.ZodType>(valor: V) =>
   registro(valor).extend({
+    evidenciaDeAudio: z
+      .object({ transcricao: z.string(), audioDisponivel: z.boolean() })
+      .optional(),
+    perguntarNovamente: z.boolean().optional(),
     historico: z.array(registro(valor).extend({ substituidoEm: z.iso.datetime() })),
   });
 
@@ -103,6 +116,7 @@ export const DadosCadastraisSchema = z
     tipoDePosse: campo(VALOR_DE_SAIDA_POR_CAMPO.tipoDePosse).optional(),
     atividades: campo(VALOR_DE_SAIDA_POR_CAMPO.atividades).optional(),
     rendaAnualEstimada: campo(VALOR_DE_SAIDA_POR_CAMPO.rendaAnualEstimada).optional(),
+    linhaDeCredito: campo(VALOR_DE_SAIDA_POR_CAMPO.linhaDeCredito).optional(),
     membros: campo(VALOR_DE_SAIDA_POR_CAMPO.membros).optional(),
   })
   .openapi('DadosCadastrais', {
@@ -112,10 +126,12 @@ export const DadosCadastraisSchema = z
 
 export const RegistrarDadoEntradaSchema = z
   .object({
+    versaoDosMembros: z.iso.datetime().optional(),
     valor: z.union([
       VALOR_DE_ENTRADA_POR_CAMPO.comunidade,
       VALOR_DE_ENTRADA_POR_CAMPO.areaHectares,
       VALOR_DE_ENTRADA_POR_CAMPO.rendaAnualEstimada,
+      VALOR_DE_ENTRADA_POR_CAMPO.linhaDeCredito,
       VALOR_DE_ENTRADA_POR_CAMPO.tipoDePosse,
       VALOR_DE_ENTRADA_POR_CAMPO.atividades,
       VALOR_DE_ENTRADA_POR_CAMPO.membros,
@@ -128,7 +144,11 @@ export const RegistrarDadoEntradaSchema = z
 /** Schema do corpo para um campo específico (validação de execução). */
 export const registrarDadoEntradaDoCampo = <C extends keyof typeof VALOR_DE_ENTRADA_POR_CAMPO>(
   nome: C,
-) => z.object({ valor: VALOR_DE_ENTRADA_POR_CAMPO[nome] });
+) =>
+  z.object({
+    valor: VALOR_DE_ENTRADA_POR_CAMPO[nome],
+    versaoDosMembros: z.iso.datetime().optional(),
+  });
 
 export type NomeDoCampoDto = z.infer<typeof NomeDoCampoSchema>;
 export type DadosCadastraisDto = z.infer<typeof DadosCadastraisSchema>;
@@ -136,3 +156,5 @@ export type MembroDto = z.infer<typeof MembroSchema>;
 export type MembroEntradaDto = z.infer<typeof MembroEntradaSchema>;
 export type OrigemDoDadoDto = z.infer<typeof OrigemDoDadoSchema>;
 export type ConfirmacaoDto = z.infer<typeof ConfirmacaoSchema>;
+
+export type ValorCadastralDto = z.infer<typeof RegistrarDadoEntradaSchema>['valor'];
