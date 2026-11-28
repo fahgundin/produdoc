@@ -1,5 +1,6 @@
 export { ErroDeDominio } from './compartilhado/erro-de-dominio';
 export { Cpf } from './compartilhado/cpf';
+export { nomeCompletoNoTexto } from './ficha/nome-falado';
 export { Telefone } from './compartilhado/telefone';
 export {
   TIPOS_DE_DOCUMENTO,

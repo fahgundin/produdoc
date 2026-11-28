@@ -1,4 +1,4 @@
-import { Cpf, ErroDeDominio, FichaFamilia, Telefone } from '@produdoc/dominio';
+import { Cpf, ErroDeDominio, FichaFamilia, Telefone, nomeCompletoNoTexto } from '@produdoc/dominio';
 import type { MontadorDeChecklist } from '../montador-de-checklist';
 import { SEM_LEITOR, type LeitorDeDocumento } from '../portas/leitor-de-documento';
 import { SEM_DOWNLOAD, type ArmazemDeMidia } from '../portas/armazem-de-midia';
@@ -17,6 +17,8 @@ import {
   CPF_ANOTADO,
   CPF_NAO_CONFERE,
   FORMATO_NAO_ACEITO,
+  PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO,
+  saudacaoPeloNome,
   textoDeArquivoRecebido,
   textoParaClassificarArquivo,
   TIPOS_POR_NUMERO,
@@ -230,8 +232,41 @@ export class AtenderMensagemWhatsApp {
       return this.receberCpf(existente, achado, { formato, ...idExterno }, responder);
     }
 
+    if (!naoEntendido && existente.precisaConfirmarIdentificacao) {
+      const correta = ACEITE.test(texto);
+      if (correta || RECUSA.test(texto)) {
+        existente.registrarMensagemRecebida({ texto, formato, encaminhada, ...idExterno }, agora());
+        existente.responderIdentificacao(correta, agora());
+        await this.repositorio.salvar(existente);
+        await this.guardar(existente.id, mensagem, transcricao);
+        const proximo = textoDoProximoPasso(existente);
+        const falha = await responder(
+          existente,
+          correta ? proximo : `${PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO} ${proximo}`,
+        );
+        return falha
+          ? { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha }
+          : { acao: 'proximo-passo-enviado', fichaId: existente.id };
+      }
+    }
+
+    const nome =
+      !naoEntendido && !encaminhada && existente.precisaInformarNome
+        ? nomeCompletoNoTexto(texto)
+        : undefined;
     existente.registrarMensagemRecebida({ texto, formato, encaminhada, ...idExterno }, agora());
+    if (nome) existente.informarNome(nome, agora());
     await this.repositorio.salvar(existente);
+    if (nome) {
+      await this.guardar(existente.id, mensagem, transcricao);
+      const falha = await responder(
+        existente,
+        `${saudacaoPeloNome(nome)} ${textoDoProximoPasso(existente)}`,
+      );
+      return falha
+        ? { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha }
+        : { acao: 'proximo-passo-enviado', fichaId: existente.id };
+    }
     if (naoEntendido) {
       const falha = await responder(existente, PEDIDO_PARA_REPETIR);
       return falha
