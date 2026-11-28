@@ -14,18 +14,17 @@ export interface MensagemDaConversa {
   correlacao?: string;
 }
 
-/** Conversas simuladas: o que o "agricultor" mandou e o que o sistema respondeu. */
+/** Conversas simuladas: o que o "agricultor" mandou e o que o sistema respondeu (últimas `limite`). */
 export class Conversas {
   private readonly mensagens: MensagemDaConversa[] = [];
 
+  constructor(private readonly limite = 500) {}
+
   registrar(m: MensagemDaConversa): MensagemDaConversa {
     this.mensagens.push(m);
+    if (this.mensagens.length > this.limite)
+      this.mensagens.splice(0, this.mensagens.length - this.limite);
     return m;
-  }
-
-  /** Marca com a correlação as mensagens registradas a partir de `desde` (índice). */
-  correlacionar(desde: number, correlacao: string) {
-    for (const m of this.mensagens.slice(desde)) m.correlacao ??= correlacao;
   }
 
   get tamanho() {

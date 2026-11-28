@@ -3,6 +3,7 @@ import type {
   AtenderMensagemWhatsApp,
   Ator,
   AtualizarDocumento,
+  Relogio,
   RepositorioDeFichas,
 } from '@produdoc/aplicacao';
 import {
@@ -20,6 +21,12 @@ import {
 import { Telefone } from '@produdoc/dominio';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import {
+  FAIXA_SIMULADA,
+  ehFichaFicticia,
+  ehTelefoneFicticio,
+  telefoneSimulado,
+} from '../../../dados-ficticios';
 import type { Diagnostico } from '../../../desenvolvimento/diagnostico';
 import type {
   Conversas,
@@ -40,11 +47,21 @@ export interface DependenciasDoDebug {
   conversas: Conversas;
   audios: RegistroDeAudioSimulado;
   painelUrl: string;
+  relogio: Relogio;
+  /** Porta da API: o `Host` das requisições locais tem de bater com ela (ou vir sem porta). */
+  porta: number;
+  /** Origens que podem mudar estado sem o cabeçalho `x-produdoc-debug` (padrão: o app de debug em :5174). */
+  origensPermitidas?: string[];
   /** Com token, o acesso vale de qualquer máquina com `x-debug-token`; sem ele, só local. */
   token?: string;
 }
 
 const LOCAIS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const ORIGENS_DO_APP_DE_DEBUG = ['http://127.0.0.1:5174', 'http://localhost:5174'];
+/** Cabeçalho que o app de debug envia nas chamadas; navegador de outro site não consegue enviá-lo sem CORS. */
+const CABECALHO_DO_APP = 'x-produdoc-debug';
+/** Sinais de que a requisição passou por um proxy: sem token, não vale como "máquina local". */
+const CABECALHOS_DE_PROXY = ['x-forwarded-for', 'x-forwarded-host', 'forwarded'];
 /** Ficha fictícia usada pelos cenários de "produtor conhecido" (ver dados-ficticios.ts). */
 const TELEFONE_DE_DEMONSTRACAO = '5565999990001';
 /** Quem aparece na trilha quando o debug simula uma ação do painel. */
@@ -53,14 +70,38 @@ const DESENVOLVEDOR = 'debug-desenvolvedor';
 const negar = (resposta: FastifyReply) =>
   resposta.status(403).send({
     codigo: 'DEBUG_RESTRITO',
-    mensagem: 'Painel de debug só pela máquina local ou com x-debug-token',
+    mensagem: 'Painel de debug só pela máquina local (sem proxy) ou com x-debug-token',
   });
 
-function liberado(req: FastifyRequest, token: string | undefined): boolean {
-  if (!token) return LOCAIS.has(req.ip);
-  const recebido = Buffer.from(String(req.headers['x-debug-token'] ?? ''));
-  const esperado = Buffer.from(token);
-  return recebido.length === esperado.length && timingSafeEqual(recebido, esperado);
+const recusarNaoFicticio = (resposta: FastifyReply) =>
+  resposta.status(403).send({
+    codigo: 'DEBUG_SO_FICTICIO',
+    mensagem: 'O debug só lida com famílias fictícias (demo-* e telefones 5565999990900..999)',
+  });
+
+/** `Host` de loopback, sem porta ou com a porta da API (contra DNS rebinding). */
+function hostLocal(host: string | undefined, porta: number): boolean {
+  const m = /^(localhost|127\.0\.0\.1|\[::1\])(?::(\d+))?$/i.exec((host ?? '').trim());
+  return !!m && (m[2] === undefined || Number(m[2]) === porta);
+}
+
+function liberado(req: FastifyRequest, d: DependenciasDoDebug): boolean {
+  if (d.token) {
+    const recebido = Buffer.from(String(req.headers['x-debug-token'] ?? ''));
+    const esperado = Buffer.from(d.token);
+    return recebido.length === esperado.length && timingSafeEqual(recebido, esperado);
+  }
+  if (!LOCAIS.has(req.ip)) return false;
+  if (!hostLocal(req.headers.host, d.porta)) return false;
+  if (CABECALHOS_DE_PROXY.some((c) => req.headers[c] !== undefined)) return false;
+  // Contra CSRF: quem muda estado precisa do cabeçalho próprio ou de uma origem permitida.
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    const origem = req.headers.origin;
+    const origemOk =
+      origem !== undefined && (d.origensPermitidas ?? ORIGENS_DO_APP_DE_DEBUG).includes(origem);
+    if (req.headers[CABECALHO_DO_APP] !== '1' && !origemOk) return false;
+  }
+  return true;
 }
 
 const normalizar = (telefone: string) => {
@@ -80,7 +121,7 @@ const paraExecucao = (e: Execucao): ExecucaoDto => ({ ...e, inicio: e.inicio.toI
 export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
   void app.register(async (escopo) => {
     escopo.addHook('onRequest', async (req, resposta) => {
-      if (!liberado(req, d.token)) return negar(resposta);
+      if (!liberado(req, d)) return negar(resposta);
     });
 
     const conversa = async (telefone: string): Promise<ConversaDto> => {
@@ -94,7 +135,7 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
           em: m.em.toISOString(),
           ...(m.correlacao ? { correlacao: m.correlacao } : {}),
         })),
-        ficha: ficha ? paraDetalhe(ficha) : null,
+        ficha: ficha && ehFichaFicticia(ficha) ? paraDetalhe(ficha) : null,
       };
     };
 
@@ -113,16 +154,10 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
     });
 
     /** Simula uma mensagem do agricultor montando o payload da Meta e passando pelo processamento do webhook. */
+    let contador = 0;
     const simularMensagem = async (bruta: MensagemSimuladaEntradaDto) => {
       const entrada = MensagemSimuladaEntradaSchema.parse(bruta);
       const telefone = normalizar(entrada.telefone);
-      const antes = d.conversas.tamanho;
-      d.conversas.registrar({
-        telefone,
-        direcao: 'recebida',
-        texto: entrada.tipo === 'audio' ? `🎤 ${entrada.texto}` : entrada.texto,
-        em: new Date(),
-      });
       const mensagem =
         entrada.tipo === 'audio'
           ? { type: 'audio', audio: { id: d.audios.registrarAudio(entrada.texto) } }
@@ -143,8 +178,8 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
                   messages: [
                     {
                       from: telefone,
-                      id: `debug-${Date.now()}`,
-                      timestamp: String(Date.now()),
+                      id: `debug-${(contador += 1)}`,
+                      timestamp: String(Math.floor(d.relogio.agora().getTime() / 1000)),
                       ...mensagem,
                     },
                   ],
@@ -156,7 +191,17 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
       };
       const { execucao } = await d.rastreador.executar(
         `mensagem de ${entrada.tipo} simulada`,
-        () => processarWebhook(payload, d.atender),
+        async () => {
+          const correlacao = d.rastreador.correlacaoAtual();
+          d.conversas.registrar({
+            telefone,
+            direcao: 'recebida',
+            texto: entrada.tipo === 'audio' ? `🎤 ${entrada.texto}` : entrada.texto,
+            em: d.relogio.agora(),
+            ...(correlacao ? { correlacao } : {}),
+          });
+          return processarWebhook(payload, d.atender);
+        },
         (r) => {
           if (!r.valido) return { ok: false, erro: 'Payload fora do contrato do webhook' };
           const primeiro = r.resultados[0];
@@ -169,7 +214,6 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
             : { ok: false, erro: primeiro.erro.message };
         },
       );
-      d.conversas.correlacionar(antes, execucao.correlacao);
       return { execucao, telefone };
     };
 
@@ -177,10 +221,10 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
     const conferirProximoDocumento = async (telefone: string) => {
       const ficha = await d.repositorio.buscarPorTelefone(telefone);
       const passo = ficha?.proximoPasso();
-      const antes = d.conversas.tamanho;
       const { execucao } = await d.rastreador.executar(
         'intermediário confere o próximo documento',
         async () => {
+          if (ficha && !ehFichaFicticia(ficha)) throw new Error('A ficha não é fictícia');
           if (!ficha?.instituicaoId)
             throw new Error('Ficha fictícia sem instituição; reinicie a API');
           if (!passo)
@@ -201,14 +245,12 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
         },
         (f) => ({ fichaId: f.id, acao: `documento ${passo?.tipo ?? ''} conferido` }),
       );
-      d.conversas.correlacionar(antes, execucao.correlacao);
       return execucao;
     };
 
     const proximoTelefoneLivre = async () => {
-      // Faixa reservada para produtores simulados: 55 65 99999-0900 a 99999-0999.
-      for (let n = 900; n < 1000; n += 1) {
-        const telefone = `556599999${String(n).padStart(4, '0')}`;
+      for (let n = FAIXA_SIMULADA.de; n <= FAIXA_SIMULADA.ate; n += 1) {
+        const telefone = telefoneSimulado(n);
         if (
           !(await d.repositorio.buscarPorTelefone(telefone)) &&
           !d.conversas.doTelefone(telefone).length
@@ -264,7 +306,7 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
     });
 
     escopo.get('/debug/familias', async () => {
-      const fichas = await d.repositorio.listar();
+      const fichas = (await d.repositorio.listar()).filter(ehFichaFicticia);
       const itens: FamiliaDoDebugDto[] = fichas.map((f) => ({
         fichaId: f.id,
         nomeResponsavel: f.nomeResponsavel,
@@ -275,7 +317,9 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
       return { itens };
     });
 
-    escopo.post('/debug/mensagens', async (req) => {
+    escopo.post('/debug/mensagens', async (req, resposta) => {
+      const entrada = MensagemSimuladaEntradaSchema.parse(req.body ?? {});
+      if (!ehTelefoneFicticio(entrada.telefone)) return recusarNaoFicticio(resposta);
       const { execucao, telefone } = await simularMensagem(req.body as MensagemSimuladaEntradaDto);
       return {
         execucoes: [paraExecucao(execucao)],
@@ -283,8 +327,9 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
       } satisfies ResultadoDoDebugDto;
     });
 
-    escopo.get('/debug/conversas/:telefone', async (req) => {
+    escopo.get('/debug/conversas/:telefone', async (req, resposta) => {
       const { telefone } = z.object({ telefone: z.string() }).parse(req.params);
+      if (!ehTelefoneFicticio(telefone)) return recusarNaoFicticio(resposta);
       return conversa(telefone);
     });
 

@@ -1,3 +1,4 @@
+import type { Mensageiro } from '@produdoc/aplicacao';
 import {
   CifradorDeSenhaFalso,
   ConsultaDeEmbargosFixa,
@@ -529,6 +530,43 @@ describe('webhook do WhatsApp', () => {
       payload: { foo: 1 },
     });
     expect(lixo.statusCode).toBe(200);
+  });
+  it('lote com duas mensagens: a primeira falha, a segunda é atendida, e a resposta é 200 (sem debug)', async () => {
+    const enviadas: { telefone: string; texto: string }[] = [];
+    const mensageiro: Mensageiro = {
+      async enviarTexto(telefone, texto) {
+        if (telefone === '5565999990077') throw new Error('Meta fora do ar');
+        enviadas.push({ telefone, texto });
+      },
+    };
+    const { app } = await montar({ mensageiro });
+    const mensagem = (from: string, id: string) => ({
+      from,
+      id,
+      timestamp: '1',
+      type: 'text',
+      text: { body: 'oi' },
+    });
+    const r = await app.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      payload: {
+        object: 'whatsapp_business_account',
+        entry: [
+          {
+            changes: [
+              {
+                value: {
+                  messages: [mensagem('5565999990077', 'a'), mensagem('5565999990001', 'b')],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(enviadas.map((e) => e.telefone)).toEqual(['5565999990001']);
   });
 });
 
