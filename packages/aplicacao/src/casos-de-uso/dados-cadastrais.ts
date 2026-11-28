@@ -2,10 +2,12 @@ import type {
   EntradaDoCampo,
   FichaFamilia,
   NomeDoCampo,
+  EntradaMembro,
   OrigemDoDado,
   QuemConfirma,
 } from '@produdoc/dominio';
 import type { AcessoAFichas, Ator } from '../acesso';
+import { ErroDeAplicacao } from '../erros';
 import type { MontadorDeChecklist } from '../montador-de-checklist';
 import type { Relogio } from '../portas/relogio';
 
@@ -16,12 +18,14 @@ const CAMPOS_DO_PERFIL: readonly NomeDoCampo[] = [
   'areaHectares',
   'linhaDeCredito',
 ];
+type MembroEmRevisao = EntradaMembro & { preservarCpfDaPosicao?: number };
 
 export interface EntradaRegistrarDado<C extends NomeDoCampo = NomeDoCampo> {
   ator: Ator;
   fichaId: string;
   campo: C;
   valor: EntradaDoCampo[C];
+  versaoDosMembros?: string;
 }
 
 /**
@@ -40,14 +44,23 @@ export class RegistrarDadoCadastral {
     const ficha = await this.acesso.abrir(entrada.ator, entrada.fichaId, 'alterou');
     const origem: OrigemDoDado = 'intermediario';
     const agora = this.relogio.agora();
-    ficha.registrarDado(
-      entrada.campo,
-      entrada.valor,
-      origem,
-      agora,
-      undefined,
-      entrada.ator.usuarioId,
-    );
+    const membroAtual = ficha.dados.campo('membros');
+    const valor =
+      entrada.campo === 'membros'
+        ? ((entrada.valor as MembroEmRevisao[]).map((m) => {
+            const { preservarCpfDaPosicao, ...dados } = m;
+            if (preservarCpfDaPosicao === undefined) return dados;
+            const anterior = membroAtual?.valor[preservarCpfDaPosicao];
+            if (!anterior || membroAtual?.registradoEm.toISOString() !== entrada.versaoDosMembros) {
+              throw new ErroDeAplicacao(
+                'DADO_DESATUALIZADO',
+                'A lista foi alterada. Reabra a ficha para tentar novamente.',
+              );
+            }
+            return { ...dados, ...(anterior.cpf ? { cpf: anterior.cpf.valor } : {}) };
+          }) as EntradaDoCampo[C])
+        : entrada.valor;
+    ficha.registrarDado(entrada.campo, valor, origem, agora, undefined, entrada.ator.usuarioId);
     if (CAMPOS_DO_PERFIL.includes(entrada.campo)) {
       await this.montador.aplicar(ficha, agora, entrada.ator.usuarioId);
     }

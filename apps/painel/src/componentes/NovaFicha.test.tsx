@@ -48,6 +48,10 @@ const apiFalsa = (): ClienteApi => {
     usuarioAtual: vi.fn().mockResolvedValue(usuario),
     sair: vi.fn(),
     listarFichas: vi.fn().mockImplementation(async () => [...fila]),
+    registrarDado: vi.fn(),
+    confirmarDado: vi.fn(),
+    marcarParaPerguntar: vi.fn(),
+    ouvirAudio: vi.fn(),
     buscarFicha: vi.fn().mockResolvedValue(detalheDaCriada),
     atualizarDocumento: vi.fn(),
     responderAoAgricultor: vi.fn(),
@@ -209,7 +213,7 @@ describe('Criar ficha manualmente', () => {
     preencherMinimo();
     criar();
     await screen.findByText('CPF inválido');
-    expect(document.activeElement).toBe(screen.getByLabelText(/CPF/));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(/CPF/)));
     expect(screen.getByLabelText(/CPF/).getAttribute('aria-invalid')).toBe('true');
   });
 

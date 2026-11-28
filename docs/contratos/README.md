@@ -28,7 +28,7 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v3.0.0)
+### Rotas (v3.1.0)
 
 | Método | Rota                               | Quem usa       | Descrição                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -76,6 +76,20 @@ mostrar cada erro no campo certo.
 `FichaResumo` traz `etapa`, `instituicaoId`, `intermediarioId` e `aguardandoResposta`; `FichaDetalhe` traz
 `eventos`, a linha do tempo, do mais antigo ao mais novo. O `autor` de cada evento é o usuário da sessão
 (até a v0.3.0 ele vinha no corpo), `sistema` (bot e automações) ou `agricultor` (mensagem recebida).
+
+### Revisão de dados cadastrais (v3.1.0)
+
+- `GET /fichas/{id}` retorna a origem, a confirmação e o histórico de cada campo preenchido.
+  Para rascunhos com evidência de áudio e consentimento ativo, pode trazer `evidenciaDeAudio`,
+  com o trecho associado e a indicação de que existe uma referência para reprodução.
+- `GET /fichas/{id}/dados/{campo}/audio` devolve o áudio original (`audio/ogg`), sem cache.
+  Requer sessão, visibilidade sobre a ficha e consentimento ativo. Áudio expirado ou sem vínculo
+  comprovado com o campo responde 404. Fichas gravadas antes da associação podem não ter esse vínculo.
+- `POST /fichas/{id}/dados/{campo}/perguntar-novamente` registra a marca para o intermediário.
+  A confirmação ou correção encerra a marca. O botão não envia mensagem.
+- `PUT /fichas/{id}/dados/membros` aceita `preservarCpfDaPosicao` (índice a partir de zero)
+  em um membro editado, junto com `versaoDosMembros` igual a `registradoEm` da lista exibida.
+  Caso a versão esteja desatualizada, responde 409 `DADO_DESATUALIZADO`. O CPF sai sempre mascarado.
 
 ### Linha do tempo (v2.2.0, #21)
 
