@@ -1,15 +1,19 @@
 import type {
+  AtribuirFicha,
   AtualizarDocumento,
   ConfirmarDadoCadastral,
   ConsultarFicha,
   CriarFicha,
   ListarFichas,
+  MudarEtapa,
   RegistrarDadoCadastral,
 } from '@produdoc/aplicacao';
 import {
+  AtribuirFichaEntradaSchema,
   AtualizarDocumentoEntradaSchema,
   CriarFichaEntradaSchema,
   FiltroDeFichasSchema,
+  MudarEtapaEntradaSchema,
   NomeDoCampoSchema,
   registrarDadoEntradaDoCampo,
   TipoDeDocumentoSchema,
@@ -26,7 +30,15 @@ export interface CasosDeUsoDoPainel {
   atualizarDocumento: AtualizarDocumento;
   registrarDado: RegistrarDadoCadastral;
   confirmarDado: ConfirmarDadoCadastral;
+  mudarEtapa: MudarEtapa;
+  atribuirFicha: AtribuirFicha;
 }
+
+/** Remove chaves com `undefined` (exactOptionalPropertyTypes). */
+const semVazios = <T extends object>(o: T) =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as {
+    [K in keyof T]: Exclude<T[K], undefined>;
+  };
 
 const ParamsDoCampo = z.object({ id: z.string(), campo: NomeDoCampoSchema });
 
@@ -34,10 +46,7 @@ const ParamsDoCampo = z.object({ id: z.string(), campo: NomeDoCampoSchema });
 export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
   app.get('/fichas', async (req) => {
     const filtro = FiltroDeFichasSchema.parse(req.query);
-    const fichas = await casos.listarFichas.executar({
-      ...(filtro.uf ? { uf: filtro.uf } : {}),
-      ...(filtro.municipio ? { municipio: filtro.municipio } : {}),
-    });
+    const fichas = await casos.listarFichas.executar(semVazios(filtro));
     return { itens: fichas.map(paraResumo) } satisfies ListaDeFichasDto;
   });
 
@@ -88,5 +97,17 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
     return paraDetalhe(
       await casos.confirmarDado.executar({ fichaId: id, campo, por: 'intermediario' }),
     );
+  });
+
+  app.put('/fichas/:id/etapa', async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const entrada = MudarEtapaEntradaSchema.parse(req.body);
+    return paraDetalhe(await casos.mudarEtapa.executar({ fichaId: id, ...semVazios(entrada) }));
+  });
+
+  app.put('/fichas/:id/atribuicao', async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const entrada = AtribuirFichaEntradaSchema.parse(req.body);
+    return paraDetalhe(await casos.atribuirFicha.executar({ fichaId: id, ...semVazios(entrada) }));
   });
 }

@@ -7,6 +7,7 @@ import {
 import {
   AtividadeProdutivaSchema,
   ConfirmacaoSchema,
+  EtapaSchema,
   ErroSchema,
   FichaDetalheSchema,
   ListaDeFichasSchema,
@@ -20,6 +21,7 @@ import {
 import {
   ATIVIDADES_PRODUTIVAS,
   CONFIRMACOES,
+  ETAPAS,
   NOMES_DOS_CAMPOS,
   ORIGENS_DO_DADO,
   PARENTESCOS,
@@ -60,6 +62,7 @@ describe('contrato × domínio', () => {
     expect(AtividadeProdutivaSchema.options).toEqual([...ATIVIDADES_PRODUTIVAS]);
     expect(ParentescoSchema.options).toEqual([...PARENTESCOS]);
     expect(NomeDoCampoSchema.options).toEqual([...NOMES_DOS_CAMPOS]);
+    expect(EtapaSchema.options).toEqual([...ETAPAS]);
   });
 });
 
@@ -200,6 +203,87 @@ describe('dados cadastrais', () => {
     });
     expect(vazio.statusCode).toBe(422);
     expect(ErroSchema.parse(vazio.json()).codigo).toBe('CAMPO_VAZIO');
+  });
+});
+
+describe('acompanhamento do cadastro', () => {
+  it('fila filtra por etapa e por instituição e traz etapa e atribuição no resumo', async () => {
+    const { app } = await montar();
+    const leads = ListaDeFichasSchema.parse(
+      (await app.inject({ url: '/fichas?etapa=novo-lead' })).json(),
+    );
+    expect(leads.itens.map((f) => f.id)).toEqual(['demo-3']);
+    expect(leads.itens[0]).toMatchObject({
+      etapa: 'novo-lead',
+      instituicaoId: null,
+      intermediarioId: null,
+    });
+    const coop = ListaDeFichasSchema.parse(
+      (await app.inject({ url: '/fichas?instituicaoId=cooperativa-exemplo' })).json(),
+    );
+    expect(coop.itens.map((f) => f.id)).toEqual(['demo-1']);
+  });
+
+  it('PUT etapa move a ficha e registra o evento na linha do tempo', async () => {
+    const { app } = await montar();
+    const r = await app.inject({
+      method: 'PUT',
+      url: '/fichas/demo-3/etapa',
+      payload: { etapa: 'em-conferencia', autor: 'tecnico-exemplo', observacao: 'Vou visitar' },
+    });
+    expect(r.statusCode).toBe(200);
+    const ficha = FichaDetalheSchema.parse(r.json());
+    expect(ficha.etapa).toBe('em-conferencia');
+    expect(ficha.eventos.at(-1)).toMatchObject({
+      tipo: 'etapa-alterada',
+      de: 'novo-lead',
+      observacao: 'Vou visitar',
+    });
+  });
+
+  it.each([
+    [{ etapa: 'pronto-para-proposta', autor: 't' }, 'TRANSICAO_INVALIDA'],
+    [{ etapa: 'encerrado', autor: 't' }, 'MOTIVO_OBRIGATORIO'],
+    [{ etapa: 'aprovado', autor: 't' }, 'ENTRADA_INVALIDA'],
+    [{ etapa: 'encerrado' }, 'ENTRADA_INVALIDA'],
+  ])('PUT etapa %o → 422 %s', async (payload, codigo) => {
+    const { app } = await montar();
+    const r = await app.inject({ method: 'PUT', url: '/fichas/demo-3/etapa', payload });
+    expect(r.statusCode).toBe(422);
+    expect(ErroSchema.parse(r.json()).codigo).toBe(codigo);
+  });
+
+  it('pronto para proposta com documento pendente → PENDENCIAS_ABERTAS', async () => {
+    const { app } = await montar();
+    const r = await app.inject({
+      method: 'PUT',
+      url: '/fichas/demo-1/etapa',
+      payload: { etapa: 'pronto-para-proposta', autor: 'tecnico-exemplo' },
+    });
+    expect(ErroSchema.parse(r.json()).codigo).toBe('PENDENCIAS_ABERTAS');
+  });
+
+  it('PUT atribuicao atribui e responde 404 para ficha inexistente', async () => {
+    const { app } = await montar();
+    const r = await app.inject({
+      method: 'PUT',
+      url: '/fichas/demo-3/atribuicao',
+      payload: {
+        instituicaoId: 'cooperativa-exemplo',
+        intermediarioId: 'tecnico-exemplo',
+        autor: 'sistema',
+      },
+    });
+    expect(FichaDetalheSchema.parse(r.json())).toMatchObject({
+      instituicaoId: 'cooperativa-exemplo',
+      intermediarioId: 'tecnico-exemplo',
+    });
+    const nada = await app.inject({
+      method: 'PUT',
+      url: '/fichas/nada/atribuicao',
+      payload: { instituicaoId: 'c', autor: 's' },
+    });
+    expect(nada.statusCode).toBe(404);
   });
 });
 
