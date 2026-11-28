@@ -118,6 +118,12 @@ describe('webhook da Evolution API', () => {
     expect(mensageiro.enviadas.map((m) => m.telefone)).toEqual(['556599990077', '556599990066']);
   });
 
+  it('áudio sem transcrição configurada: pede para repetir ou escrever, sem derrubar', async () => {
+    const { entregar, mensageiro } = montar();
+    expect((await entregar(upsert({}, { audioMessage: { ptt: true } }))).statusCode).toBe(200);
+    expect(mensageiro.enviadas[0]?.texto).toMatch(/mensagem de texto/);
+  });
+
   it('não atende duas vezes o mesmo key.id', async () => {
     const { entregar, mensageiro } = montar();
     const payload = upsert();

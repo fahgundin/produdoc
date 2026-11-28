@@ -1,3 +1,4 @@
+import { apagarAudiosVencidos } from './adaptadores/saida/retencao-de-audios';
 import { conectarPostgres } from './adaptadores/saida/postgres';
 import { ConsultaDeEmbargosEmArquivo } from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
 import {
@@ -97,6 +98,18 @@ if (!process.env.SESSAO_SEGREDO) {
 
 for (const sinal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(sinal, () => void app.close().then(() => process.exit(0)));
+}
+
+const pastaDeAudios = process.env.AUDIO_PASTA;
+if (pastaDeAudios) {
+  const dias = Number(process.env.AUDIO_RETENCAO_DIAS || 7);
+  if (!Number.isFinite(dias) || dias < 0) throw new Error('AUDIO_RETENCAO_DIAS inválido');
+  const limpar = () =>
+    apagarAudiosVencidos(pastaDeAudios, dias, new Date()).catch((erro: unknown) =>
+      app.log.error({ erro }, 'falha ao apagar áudios vencidos'),
+    );
+  await limpar();
+  setInterval(limpar, 3_600_000).unref();
 }
 
 await app.listen({ port: Number(process.env.PORTA ?? 3333), host: '0.0.0.0' });

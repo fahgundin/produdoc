@@ -36,6 +36,7 @@ import {
   type Sessoes,
   type Transcritor,
   type TrilhaDeAuditoria,
+  type RegistroDeTranscricoes,
 } from '@produdoc/aplicacao';
 import Fastify, { type FastifyBaseLogger } from 'fastify';
 import { rotasDeDebug } from './adaptadores/entrada/http/rotas-debug';
@@ -46,6 +47,7 @@ import { tratarErro } from './adaptadores/entrada/http/tratador-de-erros';
 import { CifradorScrypt } from './adaptadores/saida/cifrador-scrypt';
 import {
   GeradorDeUuid,
+  RegistroDeTranscricoesEmMemoria,
   RelogioDoSistema,
   RepositorioDeFichasEmMemoria,
   RepositorioDeUsuariosEmMemoria,
@@ -66,6 +68,7 @@ import { MensageiroEvolution } from './adaptadores/saida/mensageiro-evolution';
 import { MensageiroRestrito } from './adaptadores/saida/mensageiro-restrito';
 import { numerosPermitidosDoAmbiente, type NumeroPermitido } from './numeros-permitidos';
 import { SessoesAssinadas } from './adaptadores/saida/sessoes-assinadas';
+import { TranscritorFasterWhisper } from './adaptadores/saida/transcritor-faster-whisper';
 import { criarClienteAnthropic } from './adaptadores/saida/cliente-anthropic';
 import {
   ExtratorComClaude,
@@ -160,6 +163,16 @@ export function mensageiroDoAmbiente(
   return new MensageiroRestrito(evolution, numerosPermitidosDoAmbiente(env));
 }
 
+const SCRIPT_DE_TRANSCRICAO = fileURLToPath(
+  new URL('../transcricao/transcrever.py', import.meta.url),
+);
+
+export function transcritorDoAmbiente(env: Record<string, string | undefined>): Transcritor {
+  const { TRANSCRICAO_PYTHON: python, AUDIO_PASTA: pastaDeAudios } = env;
+  if (!python || !pastaDeAudios) return new TranscritorIndisponivel();
+  return new TranscritorFasterWhisper({ python, pastaDeAudios, script: SCRIPT_DE_TRANSCRICAO });
+}
+
 export interface Dependencias {
   repositorio: RepositorioDeFichas;
   usuarios: RepositorioDeUsuarios;
@@ -173,6 +186,7 @@ export interface Dependencias {
   /** Config dos embargos, lida uma vez (o servidor também a usa para montar a consulta e a recarga). */
   embargos: ConfigDosEmbargos;
   transcritor: Transcritor;
+  transcricoes: RegistroDeTranscricoes;
   /** Extrator local (regras): vale para toda ficha. */
   extrator: ExtratorDeDados;
   validador: ValidadorDeCadastro;
@@ -334,7 +348,8 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     consentimento: new SemConsentimentoRegistrado(),
     politicaDeEmbargo: new PoliticaDeEmbargoDeDemonstracao(configEmbargos.checagemLigada),
     embargos: configEmbargos,
-    transcritor: new TranscritorIndisponivel(),
+    transcritor: transcritorDoAmbiente(process.env),
+    transcricoes: new RegistroDeTranscricoesEmMemoria(),
     relogio,
     ids: new GeradorDeUuid(),
     segredoDoWebhookWhatsApp: process.env.EVOLUTION_WEBHOOK_SECRET ?? '',
@@ -369,6 +384,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     d.repositorio,
     d.mensageiro,
     d.transcritor,
+    d.transcricoes,
     d.ids,
     d.relogio,
     new RegistrarRelatoDoAgricultor(
@@ -466,7 +482,7 @@ function prepararDebug(d: Dependencias) {
         porta: 'transcritor de áudio',
         adaptador: 'desenvolvimento: devolve o texto informado no debug',
         tipo: 'simulado',
-        observacao: 'Serviço real ainda não implementado (#10)',
+        observacao: 'O adaptador real (faster-whisper) não é usado com o debug ligado',
       },
       {
         porta: 'extrator de dados do relato',

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Mensageiro, Transcritor } from '@produdoc/aplicacao';
+import type { Mensageiro, Transcricao, Transcritor } from '@produdoc/aplicacao';
 import { ehTelefoneFicticio } from '../../../dados-ficticios';
 import type { Conversas, Simulacoes } from '../../../desenvolvimento/estado';
 
@@ -49,9 +49,10 @@ export class TranscritorDeDesenvolvimento implements Transcritor {
     return referencia;
   }
 
-  async transcrever(referenciaDoAudio: string): Promise<string> {
+  async transcrever(referenciaDoAudio: string): Promise<Transcricao> {
     if (this.simulacoes.transcricaoIndisponivel)
       throw new Error('Transcrição indisponível (simulada)');
-    return this.falas.get(referenciaDoAudio) ?? '[áudio simulado sem texto]';
+    const texto = this.falas.get(referenciaDoAudio) ?? '[áudio simulado sem texto]';
+    return { texto, confianca: 1 };
   }
 }

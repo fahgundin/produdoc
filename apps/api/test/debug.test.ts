@@ -550,7 +550,7 @@ describe('falhas simuladas', () => {
     expect(voltou.execucoes[0]?.ok).toBe(true);
   });
 
-  it('transcrição indisponível falha o áudio, mas o texto continua funcionando', async () => {
+  it('transcrição indisponível: pede outro áudio, e o texto continua funcionando', async () => {
     const { pedir } = await montar();
     await pedir(EstadoDoDebugSchema, {
       method: 'PUT',
@@ -563,8 +563,8 @@ describe('falhas simuladas', () => {
       payload: { telefone: '5565999990001', tipo: 'audio', texto: 'quero saber do CAR' },
     });
     expect(audio.execucoes[0]).toMatchObject({
-      ok: false,
-      erro: 'Transcrição indisponível (simulada)',
+      ok: false, // a etapa da transcrição falhou, mas o agricultor foi respondido
+      acao: 'audio-nao-entendido',
     });
     const texto = await pedir(ResultadoDoDebugSchema, {
       method: 'POST',

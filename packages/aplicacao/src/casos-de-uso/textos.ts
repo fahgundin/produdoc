@@ -14,6 +14,10 @@ export const NOME_SIMPLES: Record<TipoDeDocumento, string> = {
   'consulta-embargo': 'a consulta de embargo, que o técnico faz para você',
 };
 
+export const PEDIDO_PARA_REPETIR =
+  'Não consegui entender o seu áudio. Pode mandar outro, falando com clareza, ' +
+  'num lugar com menos barulho? Se preferir, mande uma mensagem de texto.';
+
 export function textoDoProximoPasso(ficha: FichaFamilia): string {
   const passo = ficha.proximoPasso();
   const primeiroNome = ficha.nomeResponsavel.split(' ')[0];
