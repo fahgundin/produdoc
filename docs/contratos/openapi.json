@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -10,6 +10,12 @@
       "sessao": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "debug": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-debug-token",
+        "description": "Só desenvolvimento. Sem DEBUG_TOKEN configurado, o acesso é apenas pela máquina local. Login de intermediário não vale aqui."
       }
     },
     "schemas": {
@@ -1098,6 +1104,303 @@
           "itens"
         ]
       },
+      "EstadoDoDebug": {
+        "type": "object",
+        "properties": {
+          "adaptadores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdaptadorDoDebug"
+            }
+          },
+          "simulacoes": {
+            "$ref": "#/components/schemas/SimulacoesDoDebug"
+          },
+          "painelUrl": {
+            "type": "string",
+            "description": "Endereço do painel do intermediário, para abrir a ficha"
+          }
+        },
+        "required": [
+          "adaptadores",
+          "simulacoes",
+          "painelUrl"
+        ]
+      },
+      "AdaptadorDoDebug": {
+        "type": "object",
+        "properties": {
+          "porta": {
+            "type": "string"
+          },
+          "adaptador": {
+            "type": "string"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDoAdaptador"
+          },
+          "observacao": {
+            "type": "string"
+          },
+          "ultimaVerificacao": {
+            "type": "object",
+            "properties": {
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "detalhe": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "em",
+              "ok",
+              "detalhe"
+            ],
+            "description": "Ausente = nunca verificado. Configurado não é o mesmo que funcionando."
+          }
+        },
+        "required": [
+          "porta",
+          "adaptador",
+          "estado"
+        ]
+      },
+      "EstadoDoAdaptador": {
+        "type": "string",
+        "enum": [
+          "real",
+          "simulado",
+          "nao-configurado",
+          "erro"
+        ]
+      },
+      "SimulacoesDoDebug": {
+        "type": "object",
+        "properties": {
+          "falhaNoEnvio": {
+            "type": "boolean"
+          },
+          "transcricaoIndisponivel": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "falhaNoEnvio",
+          "transcricaoIndisponivel"
+        ]
+      },
+      "SimulacoesEntrada": {
+        "type": "object",
+        "properties": {
+          "falhaNoEnvio": {
+            "type": "boolean"
+          },
+          "transcricaoIndisponivel": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FamiliaDoDebug": {
+        "type": "object",
+        "properties": {
+          "fichaId": {
+            "type": "string"
+          },
+          "nomeResponsavel": {
+            "type": "string"
+          },
+          "telefone": {
+            "type": "string"
+          },
+          "municipio": {
+            "type": "string"
+          },
+          "etapa": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fichaId",
+          "nomeResponsavel",
+          "telefone",
+          "municipio",
+          "etapa"
+        ]
+      },
+      "ResultadoDoDebug": {
+        "type": "object",
+        "properties": {
+          "execucoes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Execucao"
+            }
+          },
+          "conversa": {
+            "$ref": "#/components/schemas/ConversaDoDebug"
+          }
+        },
+        "required": [
+          "execucoes",
+          "conversa"
+        ]
+      },
+      "Execucao": {
+        "type": "object",
+        "properties": {
+          "correlacao": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "inicio": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duracaoMs": {
+            "type": "number"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "etapas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EtapaDaExecucao"
+            }
+          },
+          "erro": {
+            "type": "string"
+          },
+          "fichaId": {
+            "type": "string"
+          },
+          "acao": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "correlacao",
+          "descricao",
+          "inicio",
+          "duracaoMs",
+          "ok",
+          "etapas"
+        ],
+        "description": "Sem argumentos das portas: nunca traz telefone, CPF ou falas."
+      },
+      "EtapaDaExecucao": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "duracaoMs": {
+            "type": "number"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "erro": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nome",
+          "duracaoMs",
+          "ok"
+        ]
+      },
+      "ConversaDoDebug": {
+        "type": "object",
+        "properties": {
+          "telefone": {
+            "type": "string"
+          },
+          "mensagens": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "direcao": {
+                  "type": "string",
+                  "enum": [
+                    "recebida",
+                    "enviada"
+                  ]
+                },
+                "texto": {
+                  "type": "string"
+                },
+                "em": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "correlacao": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "direcao",
+                "texto",
+                "em"
+              ]
+            }
+          },
+          "ficha": {
+            "$ref": "#/components/schemas/FichaDetalhe"
+          }
+        },
+        "required": [
+          "telefone",
+          "mensagens",
+          "ficha"
+        ]
+      },
+      "MensagemSimuladaEntrada": {
+        "type": "object",
+        "properties": {
+          "telefone": {
+            "type": "string",
+            "example": "5565999990001"
+          },
+          "nomePerfil": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "texto",
+              "audio"
+            ],
+            "default": "texto"
+          },
+          "texto": {
+            "type": "string",
+            "minLength": 1,
+            "description": "No áudio simulado, é o que a transcrição devolveria"
+          }
+        },
+        "required": [
+          "telefone",
+          "texto"
+        ]
+      },
+      "CenarioDoDebug": {
+        "type": "string",
+        "enum": [
+          "primeiro-contato",
+          "produtor-conhecido",
+          "pedido-de-ajuda",
+          "mudanca-do-proximo-documento"
+        ]
+      },
       "WebhookWhatsApp": {
         "type": "object",
         "properties": {
@@ -1924,6 +2227,346 @@
           },
           "404": {
             "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/debug/estado": {
+      "get": {
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Adaptadores ativos e simulações",
+        "security": [
+          {
+            "debug": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoDoDebug"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/debug/adaptadores/verificacao": {
+      "post": {
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Verifica agora a conexão de cada adaptador",
+        "security": [
+          {
+            "debug": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoDoDebug"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/debug/simulacoes": {
+      "put": {
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Liga/desliga falha de envio e indisponibilidade da transcrição",
+        "security": [
+          {
+            "debug": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulacoesEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoDoDebug"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/debug/familias": {
+      "get": {
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Famílias fictícias disponíveis",
+        "security": [
+          {
+            "debug": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "itens": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FamiliaDoDebug"
+                      }
+                    }
+                  },
+                  "required": [
+                    "itens"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/debug/mensagens": {
+      "post": {
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Simula uma mensagem do agricultor pelo MESMO processamento do webhook",
+        "security": [
+          {
+            "debug": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MensagemSimuladaEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDoDebug"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/debug/conversas/{telefone}": {
+      "get": {
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Conversa simulada e ficha vinculada",
+        "security": [
+          {
+            "debug": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "telefone",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversaDoDebug"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/debug/execucoes": {
+      "get": {
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Últimas execuções rastreadas",
+        "security": [
+          {
+            "debug": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "itens": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Execucao"
+                      }
+                    }
+                  },
+                  "required": [
+                    "itens"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/debug/cenarios/{cenario}": {
+      "post": {
+        "tags": [
+          "Debug"
+        ],
+        "summary": "Roda um cenário reproduzível de ponta a ponta",
+        "security": [
+          {
+            "debug": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/CenarioDoDebug"
+            },
+            "required": true,
+            "name": "cenario",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDoDebug"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN",
             "content": {
               "application/json": {
                 "schema": {

@@ -13,3 +13,4 @@ contrato incompatível ou tecnologia central.
 | [0004](0004-tdd-e-cobertura.md)             | TDD com dublês e cobertura mínima por camada                                             |
 | [0005](0005-autenticacao-e-visibilidade.md) | Login do intermediário, visibilidade por instituição e trilha de acesso (contrato 1.0.0) |
 | [0006](0006-postgresql-com-pg-e-sql.md)     | PostgreSQL com `pg` e SQL à mão; ficha como documento JSONB                              |
+| [0007](0007-painel-de-debug.md)             | Painel de debug só para desenvolvimento (`apps/debug`, rotas `/debug`)                   |

@@ -11,11 +11,21 @@ import {
 import { AtribuirFichaEntradaSchema, MudarEtapaEntradaSchema } from './acompanhamento';
 import { NomeDoCampoSchema, RegistrarDadoEntradaSchema } from './dados-cadastrais';
 import { AcessosDaFichaSchema, EntrarEntradaSchema, SessaoSchema, UsuarioSchema } from './sessao';
+import {
+  CenarioSchema,
+  ConversaSchema,
+  EstadoDoDebugSchema,
+  ExecucaoSchema,
+  FamiliaDoDebugSchema,
+  MensagemSimuladaEntradaSchema,
+  ResultadoDoDebugSchema,
+  SimulacoesEntradaSchema,
+} from './debug';
 import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '1.0.0';
+export const VERSAO_DO_CONTRATO = '1.1.0';
 
 const erro = (description: string) => ({
   description,
@@ -27,21 +37,37 @@ export type DocumentoOpenApi = ReturnType<OpenApiGeneratorV31['generateDocument'
 export function gerarDocumentoOpenApi(): DocumentoOpenApi {
   const registro = new OpenAPIRegistry();
   registro.registerComponent('securitySchemes', 'sessao', { type: 'http', scheme: 'bearer' });
+  registro.registerComponent('securitySchemes', 'debug', {
+    type: 'apiKey',
+    in: 'header',
+    name: 'x-debug-token',
+    description:
+      'Só desenvolvimento. Sem DEBUG_TOKEN configurado, o acesso é apenas pela máquina local. Login de intermediário não vale aqui.',
+  });
 
   /** Rotas do painel exigem sessão e podem responder 401. */
   const r = {
     registerPath: (rota: Parameters<OpenAPIRegistry['registerPath']>[0]) =>
       registro.registerPath(
-        rota.tags?.includes('Painel')
+        rota.tags?.includes('Debug')
           ? {
               ...rota,
-              security: [{ sessao: [] }],
+              security: [{ debug: [] }],
               responses: {
                 ...rota.responses,
-                401: erro('SESSAO_INVALIDA: sem sessão ou sessão vencida'),
+                403: erro('DEBUG_RESTRITO: fora da máquina local ou sem DEBUG_TOKEN'),
               },
             }
-          : rota,
+          : rota.tags?.includes('Painel')
+            ? {
+                ...rota,
+                security: [{ sessao: [] }],
+                responses: {
+                  ...rota.responses,
+                  401: erro('SESSAO_INVALIDA: sem sessão ou sessão vencida'),
+                },
+              }
+            : rota,
       ),
   };
   const IdDaFicha = z.object({ id: z.string() });
@@ -224,6 +250,74 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       403: erro('ACESSO_NEGADO'),
       404: erro('Não encontrada'),
     },
+  });
+
+  const json = <T>(schema: T, description = 'OK') => ({
+    description,
+    content: { 'application/json': { schema } },
+  });
+  const debug = 'Debug';
+  r.registerPath({
+    method: 'get',
+    path: '/debug/estado',
+    tags: [debug],
+    summary: 'Adaptadores ativos e simulações',
+    responses: { 200: json(EstadoDoDebugSchema) },
+  });
+  r.registerPath({
+    method: 'post',
+    path: '/debug/adaptadores/verificacao',
+    tags: [debug],
+    summary: 'Verifica agora a conexão de cada adaptador',
+    responses: { 200: json(EstadoDoDebugSchema) },
+  });
+  r.registerPath({
+    method: 'put',
+    path: '/debug/simulacoes',
+    tags: [debug],
+    summary: 'Liga/desliga falha de envio e indisponibilidade da transcrição',
+    request: { body: { content: { 'application/json': { schema: SimulacoesEntradaSchema } } } },
+    responses: { 200: json(EstadoDoDebugSchema) },
+  });
+  r.registerPath({
+    method: 'get',
+    path: '/debug/familias',
+    tags: [debug],
+    summary: 'Famílias fictícias disponíveis',
+    responses: { 200: json(z.object({ itens: z.array(FamiliaDoDebugSchema) })) },
+  });
+  r.registerPath({
+    method: 'post',
+    path: '/debug/mensagens',
+    tags: [debug],
+    summary: 'Simula uma mensagem do agricultor pelo MESMO processamento do webhook',
+    request: {
+      body: { content: { 'application/json': { schema: MensagemSimuladaEntradaSchema } } },
+    },
+    responses: { 200: json(ResultadoDoDebugSchema) },
+  });
+  r.registerPath({
+    method: 'get',
+    path: '/debug/conversas/{telefone}',
+    tags: [debug],
+    summary: 'Conversa simulada e ficha vinculada',
+    request: { params: z.object({ telefone: z.string() }) },
+    responses: { 200: json(ConversaSchema) },
+  });
+  r.registerPath({
+    method: 'get',
+    path: '/debug/execucoes',
+    tags: [debug],
+    summary: 'Últimas execuções rastreadas',
+    responses: { 200: json(z.object({ itens: z.array(ExecucaoSchema) })) },
+  });
+  r.registerPath({
+    method: 'post',
+    path: '/debug/cenarios/{cenario}',
+    tags: [debug],
+    summary: 'Roda um cenário reproduzível de ponta a ponta',
+    request: { params: z.object({ cenario: CenarioSchema }) },
+    responses: { 200: json(ResultadoDoDebugSchema) },
   });
 
   r.registerPath({

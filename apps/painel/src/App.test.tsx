@@ -92,6 +92,13 @@ describe('Login', () => {
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeTruthy();
   });
 
+  it('link ?ficha= abre a ficha depois de entrar', async () => {
+    const api = apiFalsa();
+    render(<App api={api} fichaInicial="f1" />);
+    expect(await screen.findByLabelText('Situação de CPF')).toBeTruthy();
+    expect(api.buscarFicha).toHaveBeenCalledWith('f1');
+  });
+
   it('sair limpa a sessão', async () => {
     const api = apiFalsa();
     render(<App api={api} />);

@@ -18,6 +18,7 @@ createRoot(document.getElementById('raiz')!).render(
     <App
       api={criarClienteHttp({ armazenamento: window.sessionStorage })}
       loginsDeDemonstracao={LOGINS_DE_DEMONSTRACAO}
+      fichaInicial={new URLSearchParams(window.location.search).get('ficha')}
     />
   </StrictMode>,
 );

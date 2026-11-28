@@ -8,9 +8,11 @@ import { sessaoExpirou, type ClienteApi } from './servicos/cliente-api';
 interface Props {
   api: ClienteApi;
   loginsDeDemonstracao?: readonly string[];
+  /** Ficha a abrir assim que houver sessão (link `?ficha=<id>`, usado pelo painel de debug). */
+  fichaInicial?: string | null;
 }
 
-export function App({ api, loginsDeDemonstracao }: Props) {
+export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
   const [usuario, setUsuario] = useState<UsuarioDto | null | undefined>(undefined);
   const [fichas, setFichas] = useState<FichaResumoDto[]>([]);
   const [aberta, setAberta] = useState<FichaDetalheDto | null>(null);
@@ -38,6 +40,10 @@ export function App({ api, loginsDeDemonstracao }: Props) {
   useEffect(() => {
     if (usuario) void recarregar();
   }, [usuario, recarregar]);
+
+  useEffect(() => {
+    if (usuario && fichaInicial) api.buscarFicha(fichaInicial).then(setAberta).catch(tratar);
+  }, [api, usuario, fichaInicial, tratar]);
 
   if (usuario === undefined) return <main aria-busy="true" />;
 
