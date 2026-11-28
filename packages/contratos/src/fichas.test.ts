@@ -51,32 +51,18 @@ describe('contratos', () => {
     }
   });
 
-  it('aceita payload real da Meta com campos extras', () => {
+  it('aceita payload da Evolution com campos extras', () => {
     const payload = {
-      object: 'whatsapp_business_account',
-      entry: [
-        {
-          id: '123',
-          changes: [
-            {
-              field: 'messages',
-              value: {
-                messaging_product: 'whatsapp',
-                contacts: [{ wa_id: '5565999990001', profile: { name: 'Zé' } }],
-                messages: [
-                  {
-                    from: '5565999990001',
-                    id: 'wamid.x',
-                    timestamp: '1',
-                    type: 'text',
-                    text: { body: 'oi' },
-                  },
-                ],
-              },
-            },
-          ],
-        },
-      ],
+      event: 'messages.upsert',
+      instance: 'produdoc',
+      data: {
+        key: { remoteJid: '556599990001@s.whatsapp.net', fromMe: false, id: 'ABC' },
+        pushName: 'Zé',
+        messageType: 'conversation',
+        message: { conversation: 'oi' },
+        messageTimestamp: 1_764_350_000,
+      },
+      apikey: 'chave-ficticia',
     };
     expect(WebhookWhatsAppSchema.safeParse(payload).success).toBe(true);
   });

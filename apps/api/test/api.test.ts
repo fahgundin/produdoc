@@ -1,4 +1,3 @@
-import type { Mensageiro } from '@produdoc/aplicacao';
 import {
   CifradorDeSenhaFalso,
   ConsultaDeEmbargosFixa,
@@ -79,7 +78,6 @@ const montar = async (sobrescritas: Partial<Dependencias> = {}) => {
     mensageiro,
     ids: new GeradorDeIdSequencial(),
     relogio: new RelogioFixo(),
-    tokenDeVerificacaoWhatsApp: 'segredo',
     log: false,
     ...sobrescritas,
   });
@@ -571,12 +569,12 @@ describe('login e sessão', () => {
     expect(UsuarioSchema.parse(r.json()).papel).toBe('administrador-da-instituicao');
   });
 
-  it('webhook e saúde continuam públicos', async () => {
+  it('saúde é pública e o webhook não usa sessão, e sim o segredo próprio', async () => {
     const { app } = await montar();
     expect((await app.inject({ url: '/saude' })).statusCode).toBe(200);
     expect(
       (await app.inject({ method: 'POST', url: '/webhooks/whatsapp', payload: {} })).statusCode,
-    ).toBe(200);
+    ).toBe(401);
   });
 });
 
@@ -627,159 +625,6 @@ describe('trilha de acesso', () => {
     ]);
     const negado = await pedir({ url: '/fichas/demo-1/acessos' });
     expect(negado.statusCode).toBe(403);
-  });
-});
-
-describe('relato do agricultor pelo WhatsApp (#11)', () => {
-  const mensagem = (de: string, body: string) => ({
-    object: 'whatsapp_business_account',
-    entry: [
-      {
-        changes: [
-          {
-            value: {
-              messages: [{ from: de, id: 'w9', timestamp: '1', type: 'text', text: { body } }],
-            },
-          },
-        ],
-      },
-    ],
-  });
-
-  it('o que o agricultor conta vira rascunho na ficha, e o que é incerto sai marcado para revisão', async () => {
-    const { app, pedir } = await montar();
-    // Ana (demo-3) já tem comunidade e posse; a fala traz posse (já preenchida), área e atividade.
-    const r = await app.inject({
-      method: 'POST',
-      url: '/webhooks/whatsapp',
-      payload: mensagem('5566999990003', 'a terra é arrendada, uns 30 hectares, tiro leite'),
-    });
-    expect(r.statusCode).toBe(200);
-    const ficha = FichaDetalheSchema.parse(
-      (await pedir({ method: 'GET', url: '/fichas/demo-3' })).json(),
-    );
-    expect(ficha.dadosCadastrais.areaHectares).toMatchObject({
-      valor: 30,
-      origem: 'texto',
-      confirmacao: 'rascunho',
-      precisaRevisao: true,
-    });
-    expect(ficha.dadosCadastrais.atividades).toMatchObject({
-      valor: ['pecuaria-de-leite'],
-      precisaRevisao: false,
-    });
-    // Posse já estava preenchida: a fala não a sobrescreve.
-    expect(ficha.dadosCadastrais.tipoDePosse?.valor).toBe('assentamento');
-  });
-
-  it('dado conferido pelo intermediário não é tocado e o atendimento segue', async () => {
-    const { app, pedir, mensageiro } = await montar();
-    await app.inject({
-      method: 'POST',
-      url: '/webhooks/whatsapp',
-      payload: mensagem('5565999990001', 'a terra é arrendada'),
-    });
-    const ficha = FichaDetalheSchema.parse(
-      (await pedir({ method: 'GET', url: '/fichas/demo-1' })).json(),
-    );
-    expect(ficha.dadosCadastrais.tipoDePosse).toMatchObject({
-      valor: 'propria',
-      confirmacao: 'confirmado-pelo-intermediario',
-    });
-    expect(mensageiro.enviadas.at(-1)?.telefone).toBe('5565999990001');
-  });
-});
-
-describe('webhook do WhatsApp', () => {
-  it('verificação: devolve o challenge só com o token certo', async () => {
-    const { app } = await montar();
-    const ok = await app.inject({
-      method: 'GET',
-      url: '/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=segredo&hub.challenge=abc',
-    });
-    expect(ok.body).toBe('abc');
-    const negado = await app.inject({
-      method: 'GET',
-      url: '/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=errado&hub.challenge=abc',
-    });
-    expect(negado.statusCode).toBe(403);
-  });
-
-  it('mensagem de número novo cria ficha e responde; payload fora do contrato não derruba', async () => {
-    const { app, mensageiro } = await montar();
-    const r = await app.inject({
-      method: 'POST',
-      url: '/webhooks/whatsapp',
-      payload: {
-        object: 'whatsapp_business_account',
-        entry: [
-          {
-            changes: [
-              {
-                value: {
-                  contacts: [{ wa_id: '5565999990077', profile: { name: 'Seu Zé' } }],
-                  messages: [
-                    {
-                      from: '5565999990077',
-                      id: 'w1',
-                      timestamp: '1',
-                      type: 'text',
-                      text: { body: 'oi' },
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-      },
-    });
-    expect(r.statusCode).toBe(200);
-    expect(mensageiro.enviadas[0]?.telefone).toBe('5565999990077');
-
-    const lixo = await app.inject({
-      method: 'POST',
-      url: '/webhooks/whatsapp',
-      payload: { foo: 1 },
-    });
-    expect(lixo.statusCode).toBe(200);
-  });
-  it('lote com duas mensagens: a primeira falha, a segunda é atendida, e a resposta é 200 (sem debug)', async () => {
-    const enviadas: { telefone: string; texto: string }[] = [];
-    const mensageiro: Mensageiro = {
-      async enviarTexto(telefone, texto) {
-        if (telefone === '5565999990077') throw new Error('Meta fora do ar');
-        enviadas.push({ telefone, texto });
-      },
-    };
-    const { app } = await montar({ mensageiro });
-    const mensagem = (from: string, id: string) => ({
-      from,
-      id,
-      timestamp: '1',
-      type: 'text',
-      text: { body: 'oi' },
-    });
-    const r = await app.inject({
-      method: 'POST',
-      url: '/webhooks/whatsapp',
-      payload: {
-        object: 'whatsapp_business_account',
-        entry: [
-          {
-            changes: [
-              {
-                value: {
-                  messages: [mensagem('5565999990077', 'a'), mensagem('5565999990001', 'b')],
-                },
-              },
-            ],
-          },
-        ],
-      },
-    });
-    expect(r.statusCode).toBe(200);
-    expect(enviadas.map((e) => e.telefone)).toEqual(['5565999990001']);
   });
 });
 

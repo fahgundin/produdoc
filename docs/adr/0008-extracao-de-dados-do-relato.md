@@ -21,7 +21,7 @@ tratar o que foi dito como dado conferido (AGENTS.md, seção 6) e sem mandar da
    atendimento.
 3. **Confiança baixa** (`LIMIAR_DE_CONFIANCA = 0.7`) grava o campo com `precisaRevisao: true`, marca
    guardada no próprio campo cadastral (domínio), exposta no contrato (`precisaRevisao`, contrato
-   1.3.0). Sai quando o intermediário confirma ou corrige o campo; confirmação do agricultor não tira.
+   2.1.0). Sai quando o intermediário confirma ou corrige o campo; confirmação do agricultor não tira.
    Fichas antigas, sem a marca, valem como `false`.
 4. **Dois adaptadores** atrás da mesma porta (`apps/api/src/adaptadores/saida/`):
    - `ExtratorPorRegras`: determinístico, **padrão e usado nos testes**. Expressões e listas em

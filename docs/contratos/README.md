@@ -2,7 +2,7 @@
 
 Há dois tipos de contrato no projeto, e os dois são documentados e testados.
 
-## 1. Contrato HTTP (API ↔ painel, API ↔ Meta)
+## 1. Contrato HTTP (API ↔ painel, API ↔ Evolution API)
 
 - **Fonte da verdade:** schemas Zod em [`packages/contratos/src`](../../packages/contratos/src).
 - **Documento gerado:** [`openapi.json`](openapi.json) (OpenAPI 3.1), gerado por `pnpm contratos:gerar`.
@@ -17,7 +17,8 @@ Há dois tipos de contrato no projeto, e os dois são documentados e testados.
 ### Autenticação (desde a v1.0.0)
 
 Todas as rotas do painel exigem `Authorization: Bearer <token>`, obtido em `POST /sessoes`. Sem sessão
-válida: **401 `SESSAO_INVALIDA`**. Públicas: `POST /sessoes`, `/webhooks/whatsapp` e `/saude`.
+válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/webhooks/whatsapp`
+(este exige o cabeçalho `x-webhook-secret`).
 
 - Cada intermediário vê as fichas da **própria instituição** e os **leads da fila geral** (fichas sem
   instituição que já passaram da validação). Ficha de outra instituição responde **404**, para não revelar
@@ -27,7 +28,7 @@ válida: **401 `SESSAO_INVALIDA`**. Públicas: `POST /sessoes`, `/webhooks/whats
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v1.2.0)
+### Rotas (v2.0.0)
 
 | Método | Rota                             | Quem usa       | Descrição                                                                                                                                                      |
 | ------ | -------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -37,8 +38,7 @@ válida: **401 `SESSAO_INVALIDA`**. Públicas: `POST /sessoes`, `/webhooks/whats
 | GET    | `/fichas/{id}`                   | painel         | ficha completa (404)                                                                                                                                           |
 | PUT    | `/fichas/{id}/documentos/{tipo}` | painel         | muda situação; avisa o agricultor se o próximo passo mudar                                                                                                     |
 | POST   | `/fichas/{id}/checagens/embargo` | painel         | checa o embargo do Ibama pelo CPF da ficha e grava `consulta-embargo` (200, 404, 422 `CPF_NAO_INFORMADO`, 503 `BASE_DE_EMBARGOS_INDISPONIVEL`); desde a v1.1.0 |
-| GET    | `/webhooks/whatsapp`             | Meta           | verificação (`hub.challenge`)                                                                                                                                  |
-| POST   | `/webhooks/whatsapp`             | Meta           | mensagens recebidas; responde sempre 200                                                                                                                       |
+| POST   | `/webhooks/whatsapp`             | Evolution      | eventos da instância; 200 antes de atender, 401 sem o segredo; desde a v2.0.0                                                                                  |
 | GET    | `/saude`                         | infraestrutura | `{ ok: true }`                                                                                                                                                 |
 
 Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis: `FICHA_NAO_ENCONTRADA`,
@@ -76,7 +76,7 @@ Campos: `comunidade`, `areaHectares`, `tipoDePosse`, `atividades`, `rendaAnualEs
 Só aparecem os já informados. Cada um tem `valor`, `origem` (`audio`, `texto`, `foto`, `intermediario`),
 `confirmacao` (`rascunho`, `confirmado-pelo-agricultor`, `confirmado-pelo-intermediario`),
 `registradoEm`, `confirmadoEm`, `precisaRevisao` e `historico` (versões anteriores, com `substituidoEm`).
-`precisaRevisao` (desde a v1.3.0) é `true` quando o dado veio da fala do agricultor com confiança baixa e o intermediário deve conferir; some quando ele confirma ou corrige (ADR 0008).
+`precisaRevisao` (desde a v2.1.0) é `true` quando o dado veio da fala do agricultor com confiança baixa e o intermediário deve conferir; some quando ele confirma ou corrige (ADR 0008).
 Membros saem com `cpfMascarado`; o CPF aberto só é aceito na entrada.
 
 **Dados pessoais:** CPF (do responsável e dos membros) só sai mascarado (`cpfMascarado`). Nunca acrescente CPF aberto a um contrato.
@@ -98,8 +98,8 @@ entre o núcleo e a infraestrutura. Cada porta tem um comentário com o que gara
 
 | Porta                     | Garante                                                                                                                                           | Adaptadores                                                               |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `RepositorioDeFichas`     | salvar/buscar por id e telefone/listar com filtro; devolve cópias (sem referência compartilhada)                                                  | em memória (MVP)                                                          |
-| `Mensageiro`              | envia texto a um telefone no formato `55DDDNÚMERO`                                                                                                | console (dev), espião (teste)                                             |
+| `RepositorioDeFichas`     | salvar/buscar por id e telefone (com ou sem o nono dígito)/listar com filtro; devolve cópias (sem referência compartilhada)                       | em memória (MVP)                                                          |
+| `Mensageiro`              | envia texto a um telefone no formato `55DDDNÚMERO` (com ou sem o nono dígito)                                                                     | Evolution API, console (dev), espião (teste)                              |
 | `ConsultaDeEmbargos`      | embargos ativos do Ibama por CPF sobre base já carregada, com a data da base; base ausente = erro, nunca "sem embargo"                            | arquivo indexado (`embargos:atualizar`), fixo (teste)                     |
 | `ConsentimentoDeConsulta` | se a ficha consentiu com consultas automáticas (#9)                                                                                               | nenhum consentimento (até a #9), fixo (teste)                             |
 | `Transcritor`             | devolve texto de um áudio; o resultado é **rascunho**                                                                                             | indisponível (MVP), fixo (teste)                                          |
