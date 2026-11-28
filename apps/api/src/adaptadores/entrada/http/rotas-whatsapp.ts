@@ -5,6 +5,7 @@ import type {
 } from '@produdoc/aplicacao';
 import { WebhookWhatsAppSchema, type WebhookWhatsAppDto } from '@produdoc/contratos';
 import type { FastifyInstance } from 'fastify';
+import { resumoDoErro } from '../../../privacidade';
 
 /** Converte o payload da Meta em mensagens do nosso caso de uso. Tipos não suportados são descartados. */
 export function extrairMensagens(payload: WebhookWhatsAppDto): MensagemRecebida[] {
@@ -84,10 +85,25 @@ export function rotasDoWhatsApp(
       req.log.warn({ problemas: processado.problemas }, 'webhook do WhatsApp fora do contrato');
       return resposta.status(200).send();
     }
+    // Logs sem dado pessoal: nada de fala do produtor (`resultado.texto`) nem `detail` do pg (traz o telefone).
+    let falhas = 0;
     for (const r of processado.resultados) {
-      if (r.ok) req.log.info({ resultado: r.resultado }, 'mensagem do WhatsApp atendida');
-      else req.log.error({ err: r.erro }, 'falha ao atender mensagem do WhatsApp');
+      if (r.ok) {
+        const { acao } = r.resultado;
+        req.log.info(
+          { acao, ...('fichaId' in r.resultado ? { fichaId: r.resultado.fichaId } : {}) },
+          'mensagem do WhatsApp atendida',
+        );
+      } else {
+        falhas += 1;
+        req.log.error({ erro: resumoDoErro(r.erro) }, 'falha ao atender mensagem do WhatsApp');
+      }
     }
+    if (falhas > 0)
+      req.log.warn(
+        { falhas, total: processado.resultados.length },
+        'mensagens do WhatsApp perdidas neste lote (sem nova tentativa)',
+      );
     return resposta.status(200).send();
   });
 }

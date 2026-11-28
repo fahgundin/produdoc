@@ -58,22 +58,39 @@ export interface ConfigDoDebug {
   habilitado: boolean;
   token?: string;
   painelUrl: string;
+  /** Porta da API: o cabeçalho `Host` das requisições locais precisa bater com ela (padrão 3333). */
+  porta?: number;
   /** Por que está desligado (para o log), quando estiver. */
   motivo?: string;
 }
 
+/** Valores de `NODE_ENV` em que o debug pode ligar. Ausente (ou qualquer outro valor) = desligado. */
+export const AMBIENTES_COM_DEBUG = ['development', 'test'] as const;
+
 /**
- * O painel de debug só liga com DEBUG_PAINEL=sim, fora de produção e com os dados fictícios ligados.
- * Em produção ele não existe, mesmo pedindo.
+ * O painel de debug só liga com DEBUG_PAINEL=sim, `NODE_ENV` na lista de permissão (`development` ou `test`;
+ * `pnpm dev` define `development`), dados fictícios ligados e, havendo DATABASE_URL, a permissão explícita
+ * DEBUG_PERMITIR_BANCO=sim. Em produção ele não existe, mesmo pedindo.
  */
 export function configDoDebug(env: Record<string, string | undefined>): ConfigDoDebug {
   const painelUrl = env.DEBUG_PAINEL_URL ?? 'http://localhost:5173';
+  const porta = Number(env.PORTA ?? 3333);
   const desligado = (motivo: string): ConfigDoDebug => ({ habilitado: false, painelUrl, motivo });
   if (env.DEBUG_PAINEL !== 'sim') return desligado('DEBUG_PAINEL diferente de "sim"');
-  if (env.NODE_ENV === 'production') return desligado('NODE_ENV=production');
+  if (!(AMBIENTES_COM_DEBUG as readonly (string | undefined)[]).includes(env.NODE_ENV))
+    return desligado(
+      `NODE_ENV=${env.NODE_ENV ?? '(ausente)'}: o debug só liga com NODE_ENV=development ou test`,
+    );
   if (env.DADOS_FICTICIOS === 'nao')
     return desligado('debug exige os dados fictícios (DADOS_FICTICIOS)');
-  return { habilitado: true, painelUrl, ...(env.DEBUG_TOKEN ? { token: env.DEBUG_TOKEN } : {}) };
+  if (env.DATABASE_URL && env.DEBUG_PERMITIR_BANCO !== 'sim')
+    return desligado('com DATABASE_URL o debug exige DEBUG_PERMITIR_BANCO=sim');
+  return {
+    habilitado: true,
+    painelUrl,
+    porta,
+    ...(env.DEBUG_TOKEN ? { token: env.DEBUG_TOKEN } : {}),
+  };
 }
 
 export interface Dependencias {
@@ -186,6 +203,8 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       atualizarDocumento,
       repositorio: d.repositorio,
       painelUrl: d.debug.painelUrl,
+      relogio: d.relogio,
+      porta: d.debug.porta ?? 3333,
       ...(d.debug.token ? { token: d.debug.token } : {}),
     });
   }
@@ -196,67 +215,71 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
 function prepararDebug(d: Dependencias) {
   const simulacoes = new Simulacoes();
   const conversas = new Conversas();
-  const rastreador = new Rastreador();
+  const agora = () => d.relogio.agora();
+  const rastreador = new Rastreador(agora);
   const transcritor = new TranscritorDeDesenvolvimento(simulacoes);
-  const diagnostico = new Diagnostico([
-    d.diagnosticoDaPersistencia,
-    {
-      porta: 'mensageiro (WhatsApp)',
-      adaptador: 'desenvolvimento: guarda as respostas, não envia',
-      tipo: 'simulado',
-      observacao:
-        'Adaptador real de WhatsApp (Evolution API, #8) ainda não implementado; nada é enviado de verdade',
-    },
-    {
-      porta: 'transcritor de áudio',
-      adaptador: 'desenvolvimento: devolve o texto informado no debug',
-      tipo: 'simulado',
-      observacao: 'Serviço real ainda não implementado (#10)',
-    },
-    {
-      porta: 'consulta de embargos (Ibama)',
-      adaptador: 'base aberta em arquivo, indexada em memória',
-      tipo: 'real',
-      observacao:
-        'Precisa de "pnpm --filter @produdoc/api embargos:atualizar" (docs/integracoes/embargos-ibama.md)',
-      verificar: async () => {
-        const { dataDaBase } = await d.consultaDeEmbargos.consultarPorCpf('00000000000');
-        return `base de ${dataDaBase} carregada`;
+  const diagnostico = new Diagnostico(
+    [
+      d.diagnosticoDaPersistencia,
+      {
+        porta: 'mensageiro (WhatsApp)',
+        adaptador: 'desenvolvimento: guarda as respostas, não envia',
+        tipo: 'simulado',
+        observacao:
+          'Adaptador real de WhatsApp (Evolution API, #8) ainda não implementado; nada é enviado de verdade',
       },
-    },
-    {
-      porta: 'consentimento para consulta automática',
-      adaptador: 'nenhum consentimento registrado',
-      tipo: 'nao-configurado',
-      observacao:
-        'Registro de consentimento (#9) ainda não implementado: só a checagem acionada pelo intermediário roda',
-    },
-    {
-      porta: 'sessões do painel',
-      adaptador: 'token assinado (HMAC)',
-      tipo: 'real',
-      ...(process.env.SESSAO_SEGREDO
-        ? {}
-        : { observacao: 'SESSAO_SEGREDO ausente: segredo temporário' }),
-      verificar: async () => {
-        const { token } = await d.sessoes.emitir('verificacao-debug');
-        if ((await d.sessoes.validar(token)) !== 'verificacao-debug')
-          throw new Error('token emitido não validou');
-        return 'emite e valida tokens';
+      {
+        porta: 'transcritor de áudio',
+        adaptador: 'desenvolvimento: devolve o texto informado no debug',
+        tipo: 'simulado',
+        observacao: 'Serviço real ainda não implementado (#10)',
       },
-    },
-    {
-      porta: 'cifrador de senha',
-      adaptador: 'scrypt',
-      tipo: 'real',
-      verificar: async () => {
-        const cifrada = await d.cifrador.cifrar('verificacao');
-        if (!(await d.cifrador.conferir('verificacao', cifrada)))
-          throw new Error('senha cifrada não conferiu');
-        return 'cifra e confere';
+      {
+        porta: 'consulta de embargos (Ibama)',
+        adaptador: 'base aberta em arquivo, indexada em memória',
+        tipo: 'real',
+        observacao:
+          'Precisa de "pnpm --filter @produdoc/api embargos:atualizar" (docs/integracoes/embargos-ibama.md)',
+        verificar: async () => {
+          const { dataDaBase } = await d.consultaDeEmbargos.consultarPorCpf('00000000000');
+          return `base de ${dataDaBase} carregada`;
+        },
       },
-    },
-  ]);
+      {
+        porta: 'consentimento para consulta automática',
+        adaptador: 'nenhum consentimento registrado',
+        tipo: 'nao-configurado',
+        observacao:
+          'Registro de consentimento (#9) ainda não implementado: só a checagem acionada pelo intermediário roda',
+      },
+      {
+        porta: 'sessões do painel',
+        adaptador: 'token assinado (HMAC)',
+        tipo: 'real',
+        ...(process.env.SESSAO_SEGREDO
+          ? {}
+          : { observacao: 'SESSAO_SEGREDO ausente: segredo temporário' }),
+        verificar: async () => {
+          const { token } = await d.sessoes.emitir('verificacao-debug');
+          if ((await d.sessoes.validar(token)) !== 'verificacao-debug')
+            throw new Error('token emitido não validou');
+          return 'emite e valida tokens';
+        },
+      },
+      {
+        porta: 'cifrador de senha',
+        adaptador: 'scrypt',
+        tipo: 'real',
+        verificar: async () => {
+          const cifrada = await d.cifrador.cifrar('verificacao');
+          if (!(await d.cifrador.conferir('verificacao', cifrada)))
+            throw new Error('senha cifrada não conferiu');
+          return 'cifra e confere';
+        },
+      },
+    ],
+    agora,
+  );
   return {
     estado: { simulacoes, conversas, rastreador, diagnostico, audios: transcritor },
     portas: {
@@ -265,7 +288,9 @@ function prepararDebug(d: Dependencias) {
       trilha: rastreador.rastrear('trilha', d.trilha),
       mensageiro: rastreador.rastrear(
         'mensageiro',
-        new MensageiroDeDesenvolvimento(simulacoes, conversas),
+        new MensageiroDeDesenvolvimento(simulacoes, conversas, agora, () =>
+          rastreador.correlacaoAtual(),
+        ),
       ),
       transcritor: rastreador.rastrear('transcritor', transcritor),
       consultaDeEmbargos: rastreador.rastrear('embargos', d.consultaDeEmbargos),

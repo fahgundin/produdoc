@@ -5,7 +5,7 @@
   "description": "API HTTP: adaptadores de entrada (painel, webhook WhatsApp), adaptadores de saída e raiz de composição.",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=../../.env src/servidor.ts",
+    "dev": "NODE_ENV=development tsx watch --env-file-if-exists=../../.env src/servidor.ts",
     "start": "tsx src/servidor.ts",
     "embargos:atualizar": "tsx --env-file-if-exists=../../.env src/embargos-atualizar.ts",
     "typecheck": "tsc --noEmit"
