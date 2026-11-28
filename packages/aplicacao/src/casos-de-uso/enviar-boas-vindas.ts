@@ -12,9 +12,13 @@ export interface EntradaEnviarBoasVindas {
 }
 
 /**
- * Convida para o WhatsApp uma família cadastrada pelo painel.
- * Só envia com o consentimento confirmado por quem atende; sem ele, nada é enviado.
- * A ficha precisa ser visível ao ator (instituição dele) e o envio entra na trilha de acesso.
+ * Convida para o WhatsApp uma família que o próprio intermediário cadastrou no painel.
+ * - Sem consentimento confirmado por quem atende, nada é enviado.
+ * - Só vale para ficha de origem `painel` da instituição do ator: fila geral e fichas do WhatsApp
+ *   não recebem o convite (o texto diz que alguém atendeu a família pessoalmente).
+ * - Uma vez por ficha: o envio fica registrado na ficha (evento `boas-vindas-enviada`, com quem
+ *   confirmou o consentimento e o telefone) e um segundo pedido é recusado sem enviar nada.
+ *   Se o envio falhar, nada é registrado e o pedido pode ser repetido.
  */
 export class EnviarBoasVindas {
   constructor(
@@ -30,8 +34,24 @@ export class EnviarBoasVindas {
         'Só é possível enviar mensagem se a família autorizou',
       );
     }
-    const ficha = await this.acesso.abrir(entrada.ator, entrada.fichaId, 'alterou');
+    const { ator } = entrada;
+    const ficha = await this.acesso.abrir(ator, entrada.fichaId, 'alterou');
+    if (ficha.origem !== 'painel' || ficha.instituicaoId !== ator.instituicaoId) {
+      throw new ErroDeAplicacao(
+        'BOAS_VINDAS_NAO_PERMITIDA',
+        'Só a instituição que cadastrou a família pelo painel pode enviar as boas-vindas',
+      );
+    }
+    if (ficha.boasVindasEnviadasEm) {
+      throw new ErroDeAplicacao(
+        'BOAS_VINDAS_JA_ENVIADAS',
+        'As boas-vindas já foram enviadas para esta ficha',
+      );
+    }
     await this.mensageiro.enviarTexto(ficha.telefone.valor, textoDeBoasVindasDoPainel(ficha));
-    return { enviadaEm: this.relogio.agora() };
+    const enviadaEm = this.relogio.agora();
+    ficha.registrarBoasVindas(ator.usuarioId, enviadaEm);
+    await this.acesso.salvar(ficha);
+    return { enviadaEm };
   }
 }
