@@ -1,0 +1,37 @@
+{
+  "name": "produdoc",
+  "private": true,
+  "description": "Ficha única da família agricultora: atendimento por WhatsApp e painel para intermediários",
+  "packageManager": "pnpm@11.26.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r run build",
+    "dev": "pnpm -r --parallel run dev",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:cobertura": "vitest run --coverage",
+    "arquitetura": "depcruise packages apps --config .dependency-cruiser.cjs",
+    "contratos:gerar": "pnpm --filter @produdoc/contratos run gerar",
+    "contratos:verificar": "pnpm contratos:gerar && git diff --exit-code -- docs/contratos/openapi.json",
+    "verificar": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm arquitetura && pnpm test:cobertura && pnpm contratos:verificar"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "dependency-cruiser": "^18.9.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

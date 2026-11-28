@@ -1,0 +1,4 @@
+pnpm-lock.yaml
+coverage
+dist
+docs/contratos/openapi.json
