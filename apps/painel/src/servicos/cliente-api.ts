@@ -1,9 +1,12 @@
 import {
+  BoasVindasEnviadasSchema,
   ErroSchema,
   FichaDetalheSchema,
   ListaDeFichasSchema,
   SessaoSchema,
   UsuarioSchema,
+  type BoasVindasEnviadasDto,
+  type CriarFichaEntradaDto,
   type FichaDetalheDto,
   type FichaResumoDto,
   type SituacaoDeDocumentoDto,
@@ -36,6 +39,10 @@ export interface ClienteApi {
   sair(): void;
   listarFichas(): Promise<FichaResumoDto[]>;
   buscarFicha(id: string): Promise<FichaDetalheDto>;
+  /** Cria uma ficha para uma família atendida pessoalmente (origem `painel`, na instituição de quem está logado). */
+  criarFicha(entrada: CriarFichaEntradaDto): Promise<FichaDetalheDto>;
+  /** Convida a família ao WhatsApp. A API recusa se `consentimentoConfirmado` não for `true`. */
+  enviarBoasVindas(id: string, consentimentoConfirmado: boolean): Promise<BoasVindasEnviadasDto>;
   atualizarDocumento(
     id: string,
     tipo: TipoDeDocumentoDto,
@@ -101,6 +108,17 @@ export function criarClienteHttp(
     listarFichas: async () => ListaDeFichasSchema.parse(await pedir('/fichas')).itens,
     buscarFicha: async (id) =>
       FichaDetalheSchema.parse(await pedir(`/fichas/${encodeURIComponent(id)}`)),
+    criarFicha: async (entrada) =>
+      FichaDetalheSchema.parse(
+        await pedir('/fichas', { method: 'POST', body: JSON.stringify(entrada) }),
+      ),
+    enviarBoasVindas: async (id, consentimentoConfirmado) =>
+      BoasVindasEnviadasSchema.parse(
+        await pedir(`/fichas/${encodeURIComponent(id)}/boas-vindas`, {
+          method: 'POST',
+          body: JSON.stringify({ consentimentoConfirmado }),
+        }),
+      ),
     atualizarDocumento: async (id, tipo, situacao, observacao) =>
       FichaDetalheSchema.parse(
         await pedir(`/fichas/${encodeURIComponent(id)}/documentos/${tipo}`, {

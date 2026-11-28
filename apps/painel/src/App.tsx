@@ -2,6 +2,7 @@ import type { FichaDetalheDto, FichaResumoDto, UsuarioDto } from '@produdoc/cont
 import { useCallback, useEffect, useState } from 'react';
 import { FichaDaFamilia } from './componentes/FichaDaFamilia';
 import { FilaDeFichas } from './componentes/FilaDeFichas';
+import { mensagemDeConclusao, NovaFicha } from './componentes/NovaFicha';
 import { TelaDeEntrada } from './componentes/TelaDeEntrada';
 import { sessaoExpirou, type ClienteApi } from './servicos/cliente-api';
 
@@ -17,11 +18,15 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
   const [fichas, setFichas] = useState<FichaResumoDto[]>([]);
   const [aberta, setAberta] = useState<FichaDetalheDto | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [criando, setCriando] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   const tratar = useCallback((e: unknown) => {
     if (sessaoExpirou(e)) {
       setUsuario(null);
       setAberta(null);
+      setCriando(false);
+      setAviso(null);
       setErro('Sua sessão terminou. Entre novamente.');
       return;
     }
@@ -75,6 +80,8 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
               api.sair();
               setUsuario(null);
               setAberta(null);
+              setCriando(false);
+              setAviso(null);
             }}
           >
             Sair
@@ -82,6 +89,7 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
         </p>
       </header>
       {erro && <p role="alert">{erro}</p>}
+      {aviso && <p role="status">{aviso}</p>}
       {aberta ? (
         <FichaDaFamilia
           ficha={aberta}
@@ -94,10 +102,36 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
           }
         />
       ) : (
-        <FilaDeFichas
-          fichas={fichas}
-          aoSelecionar={(id) => api.buscarFicha(id).then(setAberta).catch(tratar)}
-        />
+        <>
+          {criando ? (
+            <NovaFicha
+              api={api}
+              aoCancelar={() => setCriando(false)}
+              aoFalhar={tratar}
+              aoConcluir={(criada) => {
+                setCriando(false);
+                setAviso(mensagemDeConclusao(criada));
+                void recarregar();
+              }}
+            />
+          ) : (
+            <p>
+              <button
+                type="button"
+                onClick={() => {
+                  setAviso(null);
+                  setCriando(true);
+                }}
+              >
+                Nova família
+              </button>
+            </p>
+          )}
+          <FilaDeFichas
+            fichas={fichas}
+            aoSelecionar={(id) => api.buscarFicha(id).then(setAberta).catch(tratar)}
+          />
+        </>
       )}
     </main>
   );
