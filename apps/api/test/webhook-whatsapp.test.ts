@@ -94,7 +94,7 @@ describe('webhook da Evolution API', () => {
     ['de grupo', upsert({ remoteJid: '120363000000000000@g.us' })],
     ['de status', upsert({ remoteJid: 'status@broadcast' })],
     ['só com LID, sem telefone', upsert({ remoteJid: '123456789012345@lid' })],
-    ['de tipo não suportado', upsert({}, { imageMessage: { mimetype: 'image/jpeg' } })],
+    ['de tipo não suportado', upsert({}, { stickerMessage: {} })],
     [
       'de outro evento',
       { event: 'connection.update', instance: 'produdoc', data: { state: 'open' } },
@@ -245,4 +245,17 @@ describe('relato do agricultor pelo webhook (#11)', () => {
     expect(depois?.dados.campo('tipoDePosse')?.valor).toBe('propria');
     expect(mensageiro.enviadas).toHaveLength(3);
   });
+});
+
+describe('foto e PDF pelo webhook (#14)', () => {
+  it.each(['imageMessage', 'documentMessage'])(
+    '%s vira arquivo do próximo documento',
+    async (campo) => {
+      const { entregar, mensageiro } = montar();
+      await entregar(upsert());
+      await entregar(upsert({}, { conversation: 'sim' }));
+      await entregar(upsert({}, { [campo]: {} }));
+      expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/Isso é o quê/);
+    },
+  );
 });

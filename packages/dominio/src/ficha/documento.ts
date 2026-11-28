@@ -37,6 +37,8 @@ export interface Documento {
   readonly tipo: TipoDeDocumento;
   readonly situacao: SituacaoDeDocumento;
   readonly observacao?: string;
+  /** Referência do arquivo que a família mandou. */
+  readonly anexo?: string;
   readonly atualizadoEm: Date;
 }
 

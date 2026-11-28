@@ -73,3 +73,33 @@ describe('ArmazemDeMidiaEvolution', () => {
     expect(armazemDoAmbiente(env())).toBeInstanceOf(ArmazemDeMidiaEvolution);
   });
 });
+
+describe('ArmazemDeMidiaEvolution: foto e PDF', () => {
+  const comConteudo = (dados: Buffer) => {
+    resposta = { status: 201, corpo: JSON.stringify({ base64: dados.toString('base64') }) };
+    return armazemDoAmbiente({ ...env(), DOCUMENTOS_PASTA: pasta });
+  };
+  const jpeg = (bytes: number) =>
+    Buffer.concat([Buffer.from('ffd8ff', 'hex'), Buffer.alloc(bytes - 3)]);
+  const DEZ_MB = 10 * 1024 * 1024;
+
+  it('salva com a extensão do conteúdo, até 10 MB', async () => {
+    expect(await comConteudo(jpeg(DEZ_MB)).baixarArquivo('F1')).toEqual({ referencia: 'F1.jpg' });
+    expect(await comConteudo(Buffer.from('%PDF-1.7')).baixarArquivo('F2')).toEqual({
+      referencia: 'F2.pdf',
+    });
+  });
+
+  it('recusa acima de 10 MB e formato desconhecido', async () => {
+    expect(await comConteudo(jpeg(DEZ_MB + 1)).baixarArquivo('F3')).toEqual({
+      recusado: 'grande-demais',
+    });
+    expect(await comConteudo(Buffer.from('MZ')).baixarArquivo('F4')).toEqual({
+      recusado: 'formato-nao-aceito',
+    });
+  });
+
+  it('sem pasta de documentos, não recebe', async () => {
+    await expect(armazemDoAmbiente(env()).baixarArquivo('F5')).rejects.toThrow();
+  });
+});

@@ -41,6 +41,9 @@ export function extrairMensagens(payload: WebhookWhatsAppDto): MensagemDoWebhook
     const audio = { ...base, tipo: 'audio' as const, referenciaDoAudio: key.id, duracaoSegundos };
     return [{ id: key.id, mensagem: audio }];
   }
+  if (message.imageMessage || message.documentMessage) {
+    return [{ id: key.id, mensagem: { ...base, tipo: 'arquivo', referencia: key.id } }];
+  }
   return [];
 }
 

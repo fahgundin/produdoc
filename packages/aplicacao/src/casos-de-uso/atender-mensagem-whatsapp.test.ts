@@ -13,6 +13,7 @@ import {
   TranscritorFixo,
   ValidadorFixo,
 } from '../testes/dubles';
+import type { ArquivoRecebido } from '../portas/armazem-de-midia';
 import type { Transcritor } from '../portas/transcritor';
 import { AtenderMensagemWhatsApp } from './atender-mensagem-whatsapp';
 import { RegistrarRelatoDoAgricultor } from './registrar-relato-do-agricultor';
@@ -89,7 +90,7 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     expect(ficha?.consentimento).toEqual({
       aceito: true,
       em: new Date('2026-11-28T12:00:00Z'),
-      versao: '2026-11-28.4',
+      versao: '2026-11-28.5',
       canal: 'whatsapp',
     });
     expect(ficha?.nomeResponsavel).toBe('Zé');
@@ -505,7 +506,7 @@ describe('AtenderMensagemWhatsApp: download da mídia', () => {
       relogio,
       new RegistrarRelatoDoAgricultor(repositorio, new ExtratorFixo(), relogio),
       undefined,
-      { baixarAudio },
+      { baixarAudio, baixarArquivo: async (id) => ({ referencia: id }) },
     );
     return { caso, descarte, transcricoes };
   };
@@ -542,5 +543,67 @@ describe('AtenderMensagemWhatsApp: download da mídia', () => {
     });
     await caso.executar(texto('oi'));
     expect((await caso.executar(audio)).acao).toBe('consentimento-registrado');
+  });
+});
+
+describe('AtenderMensagemWhatsApp: foto de documento', () => {
+  const foto = { tipo: 'arquivo', telefone, referencia: 'MSG9' } as const;
+  const preparar = async (recebido: ArquivoRecebido, tipo?: 'cpf', aceitar = true) => {
+    const repositorio = new RepositorioDeFichasEmMemoria();
+    const mensageiro = new MensageiroEspiao();
+    const relogio = new RelogioFixo();
+    const baixados: string[] = [];
+    const caso = new AtenderMensagemWhatsApp(
+      repositorio,
+      mensageiro,
+      new TranscritorFixo(),
+      new RegistroDeTranscricoesEmMemoria(),
+      new DescarteDeAudioEspiao(),
+      new GeradorDeIdSequencial(),
+      relogio,
+      new RegistrarRelatoDoAgricultor(repositorio, new ExtratorFixo(), relogio),
+      undefined,
+      {
+        baixarAudio: async (id) => id,
+        baixarArquivo: async (id) => (baixados.push(id), recebido),
+      },
+      { identificar: async () => tipo },
+    );
+    await caso.executar(texto('oi'));
+    if (aceitar) await caso.executar(texto('sim'));
+    const documento = async (t: string) =>
+      (await repositorio.buscarPorId('ficha-1'))?.documentos.find((d) => d.tipo === t);
+    return { caso, mensageiro, baixados, documento };
+  };
+
+  it('sem aceite, o arquivo nem é baixado', async () => {
+    const { caso, baixados } = await preparar({ referencia: 'a.jpg' }, 'cpf', false);
+    expect((await caso.executar(foto)).acao).toBe('aguardando-consentimento');
+    expect(baixados).toEqual([]);
+  });
+
+  it('reconhecido: vira enviado (nunca conferido) e recebe o próximo passo', async () => {
+    const { caso, mensageiro, documento } = await preparar({ referencia: 'a.jpg' }, 'cpf');
+    expect((await caso.executar(foto)).acao).toBe('documento-recebido');
+    expect(await documento('cpf')).toMatchObject({ situacao: 'enviado', anexo: 'a.jpg' });
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/Recebi o CPF.*RG/);
+  });
+
+  it('não reconhecido: pergunta com opções e anexa pelo número', async () => {
+    const { caso, mensageiro, documento } = await preparar({ referencia: 'a.pdf' });
+    expect((await caso.executar(foto)).acao).toBe('documento-a-identificar');
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/1\) o CPF.*6\) o CAR/);
+    expect(mensageiro.enviadas.at(-1)?.texto).not.toMatch(/embargo/);
+    expect((await caso.executar(texto('6'))).acao).toBe('documento-recebido');
+    expect(await documento('car')).toMatchObject({ situacao: 'enviado', anexo: 'a.pdf' });
+  });
+
+  it.each([
+    ['grande-demais', /até 10 MB/],
+    ['formato-nao-aceito', /foto ou PDF/],
+  ] as const)('recusado (%s): avisa', async (recusado, aviso) => {
+    const { caso, mensageiro } = await preparar({ recusado });
+    expect((await caso.executar(foto)).acao).toBe('arquivo-recusado');
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(aviso);
   });
 });
