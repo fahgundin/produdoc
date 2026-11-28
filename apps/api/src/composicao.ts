@@ -116,7 +116,7 @@ const segredoDaSessao = () => process.env.SESSAO_SEGREDO ?? randomBytes(48).toSt
 
 /**
  * Extrator padrão: por regras (determinístico). Com ANTHROPIC_API_KEY, tenta o Claude e, se ele
- * falhar ou estourar o teto de custo, cai nas regras (docs/adr/0007).
+ * falhar ou estourar o teto de custo, cai nas regras (docs/adr/0008).
  */
 function extratorPadrao(relogio: Relogio, aoFalhar: (erro: unknown) => void): ExtratorDeDados {
   const regras = new ExtratorPorRegras();

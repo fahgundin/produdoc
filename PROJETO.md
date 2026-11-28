@@ -51,6 +51,7 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
 - [ ] Adaptador da Evolution API (webhook de entrada e envio no lugar do `MensageiroConsole`), ver
       [docs/integracoes/whatsapp.md](docs/integracoes/whatsapp.md)
 - [ ] Receber foto de documento e marcar como `enviado`
+- [x] Dados cadastrais extraídos do que o agricultor conta (rascunho; confiança baixa marcada para revisão; texto hoje, áudio quando houver transcrição)
 - [ ] Transcrição de áudio (adaptador da porta `Transcritor`)
 - [ ] Fila de atendimento humano para mensagens encaminhadas
 

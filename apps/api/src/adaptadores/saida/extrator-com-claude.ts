@@ -14,7 +14,7 @@ import {
   type NomeDoCampo,
 } from '@produdoc/dominio';
 
-/** Troque ao mexer em `PROMPT_DO_SISTEMA` ou no esquema; a versão vale como registro (docs/adr/0007). */
+/** Troque ao mexer em `PROMPT_DO_SISTEMA` ou no esquema; a versão vale como registro (docs/adr/0008). */
 export const VERSAO_DO_PROMPT = 'extracao-de-dados-v1';
 export const MODELO_PADRAO = 'claude-opus-5-5';
 
@@ -147,7 +147,7 @@ const valorValido = (campo: NomeDoCampo, valor: unknown): SugestaoDeCampo['valor
 
 /**
  * Extrator com modelo de linguagem (Claude), opcional: só entra na composição com ANTHROPIC_API_KEY.
- * Escolha do modelo, prompt versionado e limites de custo: docs/adr/0007.
+ * Escolha do modelo, prompt versionado e limites de custo: docs/adr/0008.
  * Envia ao provedor apenas a fala (sem números longos) e os nomes dos campos vazios: nunca CPF,
  * telefone nem nome do agricultor. Qualquer falha (rede, recusa, corte, JSON ruim, teto de custo)
  * vira exceção; quem compõe decide a reserva (ExtratorComReserva).
