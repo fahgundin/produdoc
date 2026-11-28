@@ -114,6 +114,9 @@ export async function carregarDadosFicticios(repo: RepositorioDeFichas, agora = 
   ].map((d) => FichaFamilia.criar({ ...d, uf: 'MT', agora }));
 
   const [maria, jose, ana] = fichas as [FichaFamilia, FichaFamilia, FichaFamilia];
+  // As fichas do WhatsApp já passaram da pergunta do nome.
+  maria.informarNome(maria.nomeResponsavel, agora);
+  ana.informarNome(ana.nomeResponsavel, agora);
   for (const tipo of ['cpf', 'identidade', 'comprovante-residencia', 'caf'] as const) {
     maria.atualizarDocumento(tipo, 'conferido', agora);
   }

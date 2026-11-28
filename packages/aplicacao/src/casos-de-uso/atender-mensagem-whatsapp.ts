@@ -3,6 +3,7 @@ import {
   ErroDeDominio,
   FichaFamilia,
   Telefone,
+  nomeCompletoNoTexto,
   type TipoDeDocumento,
 } from '@produdoc/dominio';
 import { SEM_LEITOR, type LeitorDeDocumento } from '../portas/leitor-de-documento';
@@ -22,6 +23,7 @@ import {
   CPF_ANOTADO,
   CPF_NAO_CONFERE,
   FORMATO_NAO_ACEITO,
+  NOME_ANOTADO,
   NOME_SIMPLES,
   PERGUNTA_QUAL_DOCUMENTO,
   TIPOS_POR_NUMERO,
@@ -227,8 +229,20 @@ export class AtenderMensagemWhatsApp {
       return this.receberCpf(existente, achado, { formato, ...idExterno }, responder);
     }
 
+    const nome =
+      !naoEntendido && !encaminhada && existente.precisaInformarNome
+        ? nomeCompletoNoTexto(texto)
+        : undefined;
     existente.registrarMensagemRecebida({ texto, formato, encaminhada, ...idExterno }, agora());
+    if (nome) existente.informarNome(nome, agora());
     await this.repositorio.salvar(existente);
+    if (nome) {
+      await this.guardar(existente.id, mensagem, transcricao);
+      const falha = await responder(existente, `${NOME_ANOTADO} ${textoDoProximoPasso(existente)}`);
+      return falha
+        ? { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha }
+        : { acao: 'proximo-passo-enviado', fichaId: existente.id };
+    }
     if (naoEntendido) {
       const falha = await responder(existente, PEDIDO_PARA_REPETIR);
       return falha

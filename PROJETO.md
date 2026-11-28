@@ -88,6 +88,7 @@ a base legal da LGPD (ver "Perguntas em aberto").
       [docs/integracoes/whatsapp.md](docs/integracoes/whatsapp.md)
 - [ ] Baixar a mídia recebida (áudio e foto) (#42) — áudio pronto; foto entra com a #14
 - [ ] Receber foto de documento e marcar como `enviado`
+- [x] Perguntar o nome completo antes dos documentos (#89)
 - [x] Receber o número do CPF por texto ou áudio (sem foto) e marcar como `enviado` (#73)
 - [x] Dados cadastrais extraídos do que o agricultor conta (rascunho; confiança baixa marcada para revisão; texto hoje, áudio quando houver transcrição)
 - [ ] Transcrição de áudio (adaptador da porta `Transcritor`)

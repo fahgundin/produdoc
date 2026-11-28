@@ -50,6 +50,10 @@ const COMO_MANDAR_A_IDENTIDADE =
 /** O bot não sabe se os dois lados aparecem: convida, sem exigir (#80). */
 export const CONVITE_AO_OUTRO_LADO = 'Se faltou algum lado, pode mandar também.';
 
+/** Fonte: fluxo da #89 (identificar a família antes dos documentos). */
+export const PEDIDO_DO_NOME = 'Qual é o seu nome completo? Pode escrever ou falar num áudio.';
+export const NOME_ANOTADO = 'Anotei o seu nome.';
+
 export const PEDIDO_PARA_REPETIR =
   'Não consegui entender o seu áudio. Pode mandar outro, falando com clareza, ' +
   'num lugar com menos barulho? Se preferir, mande uma mensagem de texto.';
@@ -57,6 +61,7 @@ export const PEDIDO_PARA_REPETIR =
 export function textoDoProximoPasso(ficha: FichaFamilia): string {
   const passo = ficha.proximoPasso();
   const primeiroNome = ficha.nomeResponsavel.split(' ')[0];
+  if (ficha.precisaInformarNome) return PEDIDO_DO_NOME;
   if (!passo) {
     // Fonte (#53): PROJETO.md, "um passo por vez" e situações do documento (enviado não é conferido).
     return ficha.situacaoDoChecklist() === 'aguardando-conferencia'

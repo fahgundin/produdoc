@@ -68,6 +68,7 @@ const semearComAceite = async (repositorio: RepositorioDeFichasEmMemoria, numero
   });
   ficha.marcarConsentimentoPedido(agora);
   ficha.registrarConsentimento({ aceito: true, em: agora, versao: 'teste', canal: 'whatsapp' });
+  ficha.informarNome('Zé Exemplo', agora);
   await repositorio.salvar(ficha);
 };
 
@@ -94,10 +95,7 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
       canal: 'whatsapp',
     });
     expect(ficha?.nomeResponsavel).toBe('Zé');
-    expect(mensageiro.enviadas[1]?.texto).toMatch(
-      /próximo passo é o número do seu CPF.*escrito ou falado/,
-    );
-    expect(mensageiro.enviadas[1]?.texto).not.toMatch(/foto/);
+    expect(mensageiro.enviadas[1]?.texto).toMatch(/nome completo/);
   });
 
   it('NÃO registra a recusa e passa a dar só a orientação geral', async () => {
@@ -580,7 +578,10 @@ describe('AtenderMensagemWhatsApp: foto de documento', () => {
       { identificar: async () => tipo },
     );
     await caso.executar(texto('oi'));
-    if (aceitar) await caso.executar(texto('sim'));
+    if (aceitar) {
+      await caso.executar(texto('sim'));
+      await caso.executar(texto('José Exemplo'));
+    }
     const documento = async (t: string) =>
       (await repositorio.buscarPorId('ficha-1'))?.documentos.find((d) => d.tipo === t);
     return { caso, mensageiro, baixados, documento };
@@ -693,5 +694,45 @@ describe('AtenderMensagemWhatsApp: CPF por texto ou áudio (#73)', () => {
     await caso.executar(texto(CPF));
     expect((await caso.executar(texto('11144477735'))).acao).toBe('proximo-passo-enviado');
     expect((await ficha()).cpf?.valor).toBe(CPF);
+  });
+});
+
+describe('AtenderMensagemWhatsApp: nome completo (#89)', () => {
+  const preparar = async (transcricao = 'Meu nome é José da Silva.') => {
+    const m = await comAceite(transcricao);
+    const ficha = async () => (await m.repositorio.buscarPorId('ficha-1'))!;
+    return { ...m, ficha };
+  };
+
+  it('depois do aceite pergunta o nome, e o do perfil é só provisório', async () => {
+    const { mensageiro, ficha } = await preparar();
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/nome completo/);
+    expect((await ficha()).precisaInformarNome).toBe(true);
+  });
+
+  it.each([
+    ['texto', texto('josé da silva'), 'José da Silva'],
+    ['áudio', audio, 'José da Silva'],
+    ['frase', texto('me chamo Maria Exemplo'), 'Maria Exemplo'],
+  ])('por %s: guarda o nome e passa ao CPF', async (_tipo, mensagem, nome) => {
+    const { caso, mensageiro, ficha } = await preparar();
+    await caso.executar(mensagem);
+    expect((await ficha()).nomeResponsavel).toBe(nome);
+    expect((await ficha()).precisaInformarNome).toBe(false);
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/Anotei o seu nome.*CPF/);
+  });
+
+  it.each([
+    'bom dia',
+    'oi tudo bem',
+    'Zé',
+    'tenho 20 hectares',
+    'não quero falar',
+    'como faz isso?',
+  ])('"%s" não vira nome', async (fala) => {
+    const { caso, mensageiro, ficha } = await preparar();
+    await caso.executar(texto(fala));
+    expect((await ficha()).precisaInformarNome).toBe(true);
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/nome completo/);
   });
 });

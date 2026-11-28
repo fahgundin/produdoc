@@ -71,6 +71,8 @@ export interface FotoDaFicha {
   consentimentoPedidoEm?: Date;
   consentimento?: Consentimento;
   arquivosSemTipo?: string[];
+  /** A própria família disse o nome (ficha do WhatsApp). */
+  nomeInformado?: boolean;
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
   criadaEm: Date;
@@ -104,6 +106,7 @@ export class FichaFamilia {
     private _consentimento?: Consentimento,
     private _arquivosSemTipo: string[] = [],
     private _validacao: RelatorioDeValidacao | undefined = undefined,
+    private _nomeInformado = false,
   ) {}
 
   static criar(dados: DadosNovaFicha): FichaFamilia {
@@ -173,6 +176,7 @@ export class FichaFamilia {
       foto.validacao
         ? { ...foto.validacao, itens: foto.validacao.itens.map((i) => ({ ...i })) }
         : undefined,
+      foto.nomeInformado ?? false,
     );
   }
 
@@ -239,6 +243,20 @@ export class FichaFamilia {
   /** O nome do perfil só é guardado depois do aceite. */
   identificar(nome: string): void {
     if (nome.trim().length >= 2) this._nomeResponsavel = nome.trim();
+  }
+
+  /** No WhatsApp, o nome do perfil é provisório até a família dizer o nome completo. */
+  get precisaInformarNome(): boolean {
+    return this.origem === 'whatsapp' && !this._nomeInformado;
+  }
+
+  informarNome(nome: string, agora: Date): void {
+    if (nome.trim().length < 2) {
+      throw new ErroDeDominio('NOME_INVALIDO', 'Nome do responsável é obrigatório');
+    }
+    this._nomeResponsavel = nome.trim();
+    this._nomeInformado = true;
+    this._atualizadaEm = agora;
   }
 
   /** Relatório do validador anexado à ficha, se já foi validada. */
@@ -614,6 +632,7 @@ export class FichaFamilia {
             },
           }
         : {}),
+      ...(this._nomeInformado ? { nomeInformado: true } : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,
     };
