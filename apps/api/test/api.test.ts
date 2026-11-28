@@ -74,7 +74,8 @@ const montar = async (sobrescritas: Partial<Dependencias> = {}) => {
   const mensageiro = new MensageiroEspiao();
   await carregarDadosFicticios(repositorio, new Date('2026-11-28T12:00:00Z'));
   await carregarLoginsDeDemonstracao(usuarios, cifrador);
-  const { app } = montarApp({
+  const { app, webhookOcioso } = montarApp({
+    segredoDoWebhookWhatsApp: SEGREDO_DO_WEBHOOK,
     repositorio,
     usuarios,
     trilha,
@@ -108,7 +109,13 @@ const montar = async (sobrescritas: Partial<Dependencias> = {}) => {
       ...opcoes,
       headers: { ...opcoes.headers, authorization: `Bearer ${await entrar(quem)}` },
     });
-  return { app, pedir, mensageiro, trilha };
+  /** Entrega uma mensagem pelo webhook e espera o atendimento, que acontece depois do 200. */
+  const entregar = async (id: string, texto?: string) => {
+    const resposta = await app.inject(webhookDe('5565999990001', id, texto));
+    await webhookOcioso();
+    return resposta;
+  };
+  return { app, pedir, entregar, mensageiro, trilha };
 };
 
 describe('contrato × domínio', () => {
@@ -751,6 +758,196 @@ describe('POST /fichas/:id/checagens/embargo', () => {
     const { SemConsentimentoRegistrado } =
       await import('../src/adaptadores/saida/sem-consentimento-registrado');
     expect(await new SemConsentimentoRegistrado().registrado()).toBe(false);
+  });
+});
+
+const SEGREDO_DO_WEBHOOK = 'segredo-de-teste';
+
+/** Requisição do webhook da Evolution com uma mensagem de texto ou de áudio. */
+const webhookDe = (telefone: string, id: string, texto?: string): InjectOptions => ({
+  method: 'POST',
+  url: '/webhooks/whatsapp',
+  headers: { 'x-webhook-secret': SEGREDO_DO_WEBHOOK },
+  payload: {
+    event: 'messages.upsert',
+    instance: 'produdoc',
+    data: {
+      key: { remoteJid: `${telefone}@s.whatsapp.net`, fromMe: false, id },
+      message: texto === undefined ? { audioMessage: {} } : { conversation: texto },
+    },
+  },
+});
+
+describe('linha do tempo da ficha (#21)', () => {
+  it('traz mensagens recebidas (texto e transcrição) e enviadas, mudanças de documento e de campo, com autor e data', async () => {
+    const { pedir, entregar } = await montar();
+    await entregar('MSG1', 'Bom dia');
+    await entregar('MSG2');
+    await pedir({
+      method: 'PUT',
+      url: '/fichas/demo-1/documentos/car',
+      payload: { situacao: 'irregular', observacao: 'CAR suspenso' },
+    });
+    await pedir({
+      method: 'PUT',
+      url: '/fichas/demo-1/dados/areaHectares',
+      payload: { valor: 20 },
+    });
+    await pedir({ method: 'POST', url: '/fichas/demo-1/mensagens', payload: { texto: 'Oi!' } });
+
+    const r = await pedir({ url: '/fichas/demo-1' });
+    expect(r.statusCode).toBe(200);
+    const eventos = FichaDetalheSchema.parse(r.json()).eventos;
+    const resumo = eventos.map((e) => [
+      e.tipo,
+      e.autor,
+      'formato' in e ? e.formato : undefined,
+      'automatica' in e ? e.automatica : undefined,
+    ]);
+    expect(resumo.slice(-8)).toEqual([
+      ['mensagem-recebida', 'agricultor', 'texto', undefined],
+      ['mensagem-enviada', 'sistema', undefined, true],
+      ['mensagem-recebida', 'agricultor', 'transcricao', undefined],
+      ['mensagem-enviada', 'sistema', undefined, true],
+      ['documento-alterado', 'tecnico-exemplo', undefined, undefined],
+      ['mensagem-enviada', 'sistema', undefined, true],
+      ['dado-alterado', 'tecnico-exemplo', undefined, undefined],
+      ['mensagem-enviada', 'tecnico-exemplo', undefined, false],
+    ]);
+    expect(eventos.every((e) => !Number.isNaN(Date.parse(e.em)))).toBe(true);
+    expect(eventos).toContainEqual(
+      expect.objectContaining({ tipo: 'mensagem-recebida', texto: 'Bom dia' }) as never,
+    );
+  });
+
+  it('mensagem encaminhada fica em destaque na fila e na ficha até uma pessoa responder', async () => {
+    const { pedir, entregar } = await montar();
+    const antes = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+    expect(antes.aguardandoResposta).toBe(false);
+
+    await entregar('MSG3', 'socorro');
+    const fila = ListaDeFichasSchema.parse((await pedir({ url: '/fichas' })).json());
+    expect(fila.itens.filter((f) => f.aguardandoResposta).map((f) => f.id)).toEqual([
+      'demo-3',
+      'demo-1',
+    ]);
+    expect(fila.itens[0]?.aguardandoResposta).toBe(true);
+    expect(fila.itens[1]?.aguardandoResposta).toBe(true);
+
+    await pedir({ method: 'POST', url: '/fichas/demo-1/mensagens', payload: { texto: 'Já vou' } });
+    const depois = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+    expect(depois.aguardandoResposta).toBe(false);
+    const filaDepois = ListaDeFichasSchema.parse((await pedir({ url: '/fichas' })).json());
+    expect(filaDepois.itens.find((f) => f.id === 'demo-3')?.aguardandoResposta).toBe(true);
+    expect(filaDepois.itens.find((f) => f.id === 'demo-1')?.aguardandoResposta).toBe(false);
+  });
+
+  it('POST /fichas/:id/mensagens envia pelo mesmo número do WhatsApp e devolve a ficha (201)', async () => {
+    const { pedir, mensageiro } = await montar();
+    const r = await pedir({
+      method: 'POST',
+      url: '/fichas/demo-1/mensagens',
+      payload: { texto: 'Bom dia, Maria! Sou da cooperativa.' },
+    });
+    expect(r.statusCode).toBe(201);
+    const ficha = FichaDetalheSchema.parse(r.json());
+    expect(ficha.eventos.at(-1)).toMatchObject({
+      tipo: 'mensagem-enviada',
+      autor: 'tecnico-exemplo',
+      automatica: false,
+      texto: 'Bom dia, Maria! Sou da cooperativa.',
+    });
+    expect(mensageiro.enviadas).toEqual([
+      { telefone: '5565999990001', texto: 'Bom dia, Maria! Sou da cooperativa.' },
+    ]);
+  });
+
+  it('respeita a instituição: outra instituição recebe 404 e nada é enviado; sem sessão, 401', async () => {
+    const { app, pedir, mensageiro } = await montar();
+    const r = await pedir(
+      { method: 'POST', url: '/fichas/demo-1/mensagens', payload: { texto: 'Oi' } },
+      'empaer',
+    );
+    expect(r.statusCode).toBe(404);
+    expect(ErroSchema.parse(r.json()).codigo).toBe('FICHA_NAO_ENCONTRADA');
+    const semSessao = await app.inject({
+      method: 'POST',
+      url: '/fichas/demo-1/mensagens',
+      payload: { texto: 'Oi' },
+    });
+    expect(semSessao.statusCode).toBe(401);
+    expect(mensageiro.enviadas).toEqual([]);
+  });
+
+  it('mensagem vazia, longa demais ou sem texto → 422 com o código exato', async () => {
+    const { pedir, mensageiro } = await montar();
+    const casos: [Record<string, unknown>, string][] = [
+      [{ texto: '' }, 'MENSAGEM_VAZIA'],
+      [{ texto: '   ' }, 'MENSAGEM_VAZIA'],
+      [{ texto: 'x'.repeat(4097) }, 'MENSAGEM_LONGA_DEMAIS'],
+      [{}, 'ENTRADA_INVALIDA'],
+    ];
+    for (const [payload, codigo] of casos) {
+      const r = await pedir({ method: 'POST', url: '/fichas/demo-1/mensagens', payload });
+      expect([r.statusCode, ErroSchema.parse(r.json()).codigo]).toEqual([422, codigo]);
+    }
+    expect(mensageiro.enviadas).toEqual([]);
+  });
+
+  describe('LGPD: CPF digitado em mensagem não volta pela API', () => {
+    it('mensagem recebida do agricultor sai mascarada em GET /fichas/:id', async () => {
+      const { pedir, entregar } = await montar();
+      await entregar('MSG-CPF', 'meu cpf é 529.982.247-25 ou 52998224725');
+      const r = await pedir({ url: '/fichas/demo-1' });
+      const corpo = r.body;
+      expect(corpo).not.toContain('52998224725');
+      expect(corpo).not.toContain('529.982.247-25');
+      const eventos = FichaDetalheSchema.parse(r.json()).eventos;
+      expect(
+        eventos.some(
+          (e) =>
+            e.tipo === 'mensagem-recebida' &&
+            e.texto === 'meu cpf é ***.982.247-** ou ***.982.247-**',
+        ),
+      ).toBe(true);
+    });
+
+    it('resposta do intermediário sai mascarada na ficha, mas inteira para o agricultor', async () => {
+      const { pedir, mensageiro } = await montar();
+      const r = await pedir({
+        method: 'POST',
+        url: '/fichas/demo-1/mensagens',
+        payload: { texto: 'Confirme o CPF 529.982.247-25' },
+      });
+      expect(r.statusCode).toBe(201);
+      expect(r.body).not.toContain('529.982.247-25');
+      expect(r.body).toContain('Confirme o CPF ***.982.247-**');
+      expect(mensageiro.enviadas[0]?.texto).toBe('Confirme o CPF 529.982.247-25');
+    });
+  });
+});
+
+describe('webhook: entrega repetida e falha do bot (#21)', () => {
+  it('a mesma entrega duas vezes não duplica a mensagem na linha do tempo', async () => {
+    const { pedir, entregar, mensageiro } = await montar();
+    expect((await entregar('MSG7', 'oi')).statusCode).toBe(200);
+    expect((await entregar('MSG7', 'oi')).statusCode).toBe(200);
+    const eventos = FichaDetalheSchema.parse(
+      (await pedir({ url: '/fichas/demo-1' })).json(),
+    ).eventos;
+    expect(eventos.filter((e) => e.tipo === 'mensagem-recebida' && e.texto === 'oi')).toHaveLength(
+      1,
+    );
+    expect(mensageiro.enviadas).toHaveLength(1);
+  });
+
+  it('se o envio da resposta do bot falhar, a mensagem fica guardada', async () => {
+    const { pedir, entregar, mensageiro } = await montar();
+    mensageiro.enviarTexto = () => Promise.reject(new Error('Evolution fora do ar'));
+    expect((await entregar('MSG8', 'socorro')).statusCode).toBe(200);
+    const ficha = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+    expect(ficha.aguardandoResposta).toBe(true);
+    expect(ficha.eventos.at(-1)).toMatchObject({ tipo: 'mensagem-recebida', texto: 'socorro' });
   });
 });
 

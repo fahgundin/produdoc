@@ -6,7 +6,7 @@ interface Props {
   aoSelecionar: (id: string) => void;
 }
 
-/** Fila do intermediário: quem tem problema aparece primeiro (ordem vem da API). */
+/** Fila do intermediário: quem pediu ajuda e quem tem problema aparece primeiro (ordem vem da API). */
 export function FilaDeFichas({ fichas, aoSelecionar }: Props) {
   if (fichas.length === 0) return <p>Nenhuma família na fila.</p>;
   return (
@@ -25,12 +25,19 @@ export function FilaDeFichas({ fichas, aoSelecionar }: Props) {
           <tr
             key={f.id}
             onClick={() => aoSelecionar(f.id)}
-            className={f.proximoPasso?.situacao === 'irregular' ? 'alerta' : ''}
+            className={
+              f.aguardandoResposta
+                ? 'sem-resposta'
+                : f.proximoPasso?.situacao === 'irregular'
+                  ? 'alerta'
+                  : ''
+            }
           >
             <td>
               <button type="button" onClick={() => aoSelecionar(f.id)}>
                 {f.nomeResponsavel}
               </button>
+              {f.aguardandoResposta && <strong> · Aguardando resposta</strong>}
             </td>
             <td>
               {f.municipio || '—'}/{f.uf}

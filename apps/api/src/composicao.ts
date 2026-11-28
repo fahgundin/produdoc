@@ -18,6 +18,7 @@ import {
   MudarEtapa,
   RegistrarDadoCadastral,
   RegistrarRelatoDoAgricultor,
+  ResponderAoAgricultor,
   type CifradorDeSenha,
   type ConsentimentoDeConsulta,
   type ConsultaDeEmbargos,
@@ -307,6 +308,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       confirmarDado: new ConfirmarDadoCadastral(acesso, d.relogio),
       mudarEtapa: new MudarEtapa(acesso, d.relogio),
       atribuirFicha: new AtribuirFicha(acesso, d.usuarios, d.relogio),
+      responderAoAgricultor: new ResponderAoAgricultor(acesso, d.mensageiro, d.relogio),
       listarAcessos: new ListarAcessosDaFicha(acesso, d.trilha),
       checarEmbargo: new ChecarEmbargoDaFicha(
         acesso,

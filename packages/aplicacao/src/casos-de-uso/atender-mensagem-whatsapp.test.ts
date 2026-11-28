@@ -124,4 +124,125 @@ describe('AtenderMensagemWhatsApp', () => {
     });
     expect(mensageiro.enviadas).toHaveLength(0);
   });
+
+  describe('linha do tempo (#21)', () => {
+    const TEL = '5565999990009';
+
+    it('guarda a primeira mensagem e as boas-vindas na ficha nova', async () => {
+      const { repositorio, caso } = montar();
+      await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'oi' });
+      const eventos = (await repositorio.buscarPorId('ficha-1'))?.eventos.slice(1);
+      expect(eventos).toMatchObject([
+        { tipo: 'mensagem-recebida', formato: 'texto', texto: 'oi', encaminhada: false },
+        { tipo: 'mensagem-enviada', autor: 'sistema', automatica: true },
+      ]);
+    });
+
+    it('guarda texto e transcrição recebidos, e a resposta automática, com a data', async () => {
+      const { repositorio, caso } = montar('tenho o CAR');
+      await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'oi' });
+      await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'e agora?' });
+      await caso.executar({ tipo: 'audio', telefone: TEL, referenciaDoAudio: 'midia-1' });
+      const eventos = (await repositorio.buscarPorId('ficha-1'))?.eventos ?? [];
+      const recebidas = eventos.filter((e) => e.tipo === 'mensagem-recebida');
+      expect(recebidas.map((e) => [e.formato, e.texto, e.autor])).toEqual([
+        ['texto', 'oi', 'agricultor'],
+        ['texto', 'e agora?', 'agricultor'],
+        ['transcricao', 'tenho o CAR', 'agricultor'],
+      ]);
+      expect(eventos.filter((e) => e.tipo === 'mensagem-enviada')).toHaveLength(3);
+      expect(eventos.every((e) => e.em instanceof Date)).toBe(true);
+    });
+
+    it('pedido de ajuda deixa a ficha aguardando resposta; resposta do bot não encerra', async () => {
+      const { repositorio, caso } = montar();
+      await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'oi' });
+      expect((await repositorio.buscarPorId('ficha-1'))?.aguardandoResposta).toBe(false);
+      await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'socorro' });
+      const ficha = await repositorio.buscarPorId('ficha-1');
+      expect(ficha?.aguardandoResposta).toBe(true);
+      expect(ficha?.eventos.at(-2)).toMatchObject({ tipo: 'mensagem-recebida', encaminhada: true });
+      expect(ficha?.eventos.at(-1)).toMatchObject({ tipo: 'mensagem-enviada', automatica: true });
+    });
+
+    it('se o envio da resposta falhar, a mensagem fica guardada e o atendimento não estoura', async () => {
+      const { repositorio, mensageiro, caso } = montar();
+      await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'oi' });
+      mensageiro.enviarTexto = () => Promise.reject(new Error('Evolution fora do ar'));
+      const r = await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'ajuda' });
+      expect(r).toEqual({
+        acao: 'recebida-sem-resposta',
+        fichaId: 'ficha-1',
+        motivo: 'Evolution fora do ar',
+      });
+      const ficha = await repositorio.buscarPorId('ficha-1');
+      expect(ficha?.eventos.at(-1)).toMatchObject({ tipo: 'mensagem-recebida', texto: 'ajuda' });
+      expect(ficha?.aguardandoResposta).toBe(true);
+    });
+
+    it('falha no envio das boas-vindas também mantém a ficha e a primeira mensagem', async () => {
+      const { repositorio, mensageiro, caso } = montar();
+      mensageiro.enviarTexto = () => Promise.reject(new Error('Evolution fora do ar'));
+      const r = await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'oi' });
+      expect(r).toMatchObject({ acao: 'recebida-sem-resposta', fichaId: 'ficha-1' });
+      expect((await repositorio.buscarPorId('ficha-1'))?.eventos.at(-1)).toMatchObject({
+        tipo: 'mensagem-recebida',
+      });
+    });
+
+    it('o WhatsApp repetindo a entrega (mesmo id) não duplica a mensagem nem responde de novo', async () => {
+      const { repositorio, mensageiro, caso } = montar();
+      const mensagem = { tipo: 'texto', id: 'wamid.1', telefone: TEL, texto: 'oi' } as const;
+      expect((await caso.executar(mensagem)).acao).toBe('ficha-criada');
+      expect(await caso.executar(mensagem)).toEqual({
+        acao: 'ignorada',
+        motivo: 'MENSAGEM_JA_PROCESSADA',
+      });
+      const eventos = (await repositorio.buscarPorId('ficha-1'))?.eventos ?? [];
+      expect(eventos.filter((e) => e.tipo === 'mensagem-recebida')).toHaveLength(1);
+      expect(mensageiro.enviadas).toHaveLength(1);
+      await caso.executar({ ...mensagem, id: 'wamid.2' });
+      expect(mensageiro.enviadas).toHaveLength(2);
+    });
+
+    it('o id da mensagem fica guardado no evento', async () => {
+      const { repositorio, caso } = montar();
+      await caso.executar({ tipo: 'texto', id: 'wamid.9', telefone: TEL, texto: 'oi' });
+      expect((await repositorio.buscarPorId('ficha-1'))?.eventos[1]).toMatchObject({
+        tipo: 'mensagem-recebida',
+        idExterno: 'wamid.9',
+      });
+    });
+
+    it('LGPD: CPF digitado pelo agricultor fica mascarado na linha do tempo', async () => {
+      const { repositorio, caso } = montar();
+      await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'oi' });
+      await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'meu cpf é 529.982.247-25' });
+      const ficha = await repositorio.buscarPorId('ficha-1');
+      expect(JSON.stringify(ficha?.foto().eventos)).not.toContain('529.982.247-25');
+      expect(
+        ficha?.eventos.find((e) => e.tipo === 'mensagem-recebida' && e.texto.includes('***')),
+      ).toBeDefined();
+    });
+
+    it('corrida: o que o painel grava durante o envio da resposta do bot não se perde', async () => {
+      const { repositorio, mensageiro, caso } = montar();
+      await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'oi' });
+      mensageiro.enviarTexto = async () => {
+        const f = await repositorio.buscarPorId('ficha-1');
+        f?.responderAoAgricultor(
+          'Resposta do técnico',
+          'tec-coop',
+          new Date('2026-11-30T12:00:00Z'),
+        );
+        if (f) await repositorio.salvar(f);
+      };
+      await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'e agora?' });
+      const eventos = (await repositorio.buscarPorId('ficha-1'))?.eventos ?? [];
+      expect(eventos.map((e) => e.tipo === 'mensagem-enviada' && e.texto)).toContain(
+        'Resposta do técnico',
+      );
+      expect(eventos.filter((e) => e.tipo === 'mensagem-enviada')).toHaveLength(3);
+    });
+  });
 });

@@ -22,6 +22,19 @@ export class Cpf {
     return `***.${this.valor.slice(3, 6)}.${this.valor.slice(6, 9)}-**`;
   }
 
+  /**
+   * Esconde CPF digitado em texto livre (mensagem do agricultor, resposta do intermediário).
+   * Pega qualquer sequência de 11 dígitos, com ou sem pontos, traço ou espaços, sem conferir os
+   * dígitos verificadores: um CPF digitado errado também é dado pessoal. Efeito colateral aceito:
+   * telefone com DDD (11 dígitos) também fica mascarado.
+   */
+  static mascararEmTexto(texto: string): string {
+    return texto.replace(
+      /(?<!\d)(\d{3})[.\s]?(\d{3})[.\s]?(\d{3})[-.\s]?(\d{2})(?!\d)/g,
+      (...g: string[]) => `***.${g[2]}.${g[3]}-**`,
+    );
+  }
+
   private static valido(d: string): boolean {
     if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
     const digito = (base: string, pesoInicial: number) => {
