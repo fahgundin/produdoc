@@ -1,4 +1,4 @@
-import { apagarAudiosVencidos } from './adaptadores/saida/retencao-de-audios';
+import { apagarAudiosVencidos, diasDeRetencao } from './adaptadores/saida/retencao-de-audios';
 
 import { CarregarCatalogoInicial } from '@produdoc/aplicacao';
 import { conectarPostgres } from './adaptadores/saida/postgres';
@@ -127,8 +127,7 @@ for (const sinal of ['SIGINT', 'SIGTERM'] as const) {
 
 const pastaDeAudios = process.env.AUDIO_PASTA;
 if (pastaDeAudios) {
-  const dias = Number(process.env.AUDIO_RETENCAO_DIAS || 7);
-  if (!Number.isFinite(dias) || dias < 0) throw new Error('AUDIO_RETENCAO_DIAS inválido');
+  const dias = diasDeRetencao(process.env.AUDIO_RETENCAO_DIAS);
   const limpar = () =>
     apagarAudiosVencidos(pastaDeAudios, dias, new Date()).catch((erro: unknown) =>
       app.log.error({ erro }, 'falha ao apagar áudios vencidos'),
