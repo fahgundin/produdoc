@@ -9,6 +9,8 @@ describe('contratos', () => {
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
       '/fichas',
       '/fichas/{id}',
+      '/fichas/{id}/dados/{campo}',
+      '/fichas/{id}/dados/{campo}/confirmacao',
       '/fichas/{id}/documentos/{tipo}',
       '/webhooks/whatsapp',
     ]);

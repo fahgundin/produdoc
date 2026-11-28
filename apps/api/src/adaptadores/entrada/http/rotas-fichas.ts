@@ -1,13 +1,17 @@
 import type {
   AtualizarDocumento,
+  ConfirmarDadoCadastral,
   ConsultarFicha,
   CriarFicha,
   ListarFichas,
+  RegistrarDadoCadastral,
 } from '@produdoc/aplicacao';
 import {
   AtualizarDocumentoEntradaSchema,
   CriarFichaEntradaSchema,
   FiltroDeFichasSchema,
+  NomeDoCampoSchema,
+  registrarDadoEntradaDoCampo,
   TipoDeDocumentoSchema,
   type ListaDeFichasDto,
 } from '@produdoc/contratos';
@@ -20,7 +24,11 @@ export interface CasosDeUsoDoPainel {
   consultarFicha: ConsultarFicha;
   listarFichas: ListarFichas;
   atualizarDocumento: AtualizarDocumento;
+  registrarDado: RegistrarDadoCadastral;
+  confirmarDado: ConfirmarDadoCadastral;
 }
+
+const ParamsDoCampo = z.object({ id: z.string(), campo: NomeDoCampoSchema });
 
 /** Adaptador de entrada do painel do intermediário. Valida com os contratos e delega aos casos de uso. */
 export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
@@ -60,5 +68,25 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
       ...(observacao ? { observacao } : {}),
     });
     return paraDetalhe(ficha);
+  });
+
+  // Pelo painel, quem informa é o intermediário: o dado já nasce conferido por ele.
+  app.put('/fichas/:id/dados/:campo', async (req) => {
+    const { id, campo } = ParamsDoCampo.parse(req.params);
+    const { valor } = registrarDadoEntradaDoCampo(campo).parse(req.body);
+    const ficha = await casos.registrarDado.executar({
+      fichaId: id,
+      campo,
+      valor: valor as never,
+      origem: 'intermediario',
+    });
+    return paraDetalhe(ficha);
+  });
+
+  app.post('/fichas/:id/dados/:campo/confirmacao', async (req) => {
+    const { id, campo } = ParamsDoCampo.parse(req.params);
+    return paraDetalhe(
+      await casos.confirmarDado.executar({ fichaId: id, campo, por: 'intermediario' }),
+    );
   });
 }

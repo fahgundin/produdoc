@@ -2,6 +2,14 @@ import { Cpf } from '../compartilhado/cpf';
 import { ErroDeDominio } from '../compartilhado/erro-de-dominio';
 import { Telefone } from '../compartilhado/telefone';
 import {
+  DadosCadastrais,
+  type EntradaDoCampo,
+  type FotoDosDadosCadastrais,
+  type NomeDoCampo,
+  type OrigemDoDado,
+  type QuemConfirma,
+} from './dados-cadastrais';
+import {
   TIPOS_DE_DOCUMENTO,
   type Documento,
   type SituacaoDeDocumento,
@@ -31,6 +39,7 @@ export interface FotoDaFicha {
   uf: string;
   origem: OrigemDaFicha;
   documentos: Documento[];
+  dadosCadastrais: FotoDosDadosCadastrais;
   criadaEm: Date;
   atualizadaEm: Date;
 }
@@ -49,6 +58,8 @@ export class FichaFamilia {
     readonly uf: string,
     readonly origem: OrigemDaFicha,
     private readonly _documentos: Map<TipoDeDocumento, Documento>,
+    /** Dados da família e da propriedade, cada um com origem e confirmação. */
+    readonly dados: DadosCadastrais,
     readonly criadaEm: Date,
     private _atualizadaEm: Date,
   ) {}
@@ -77,6 +88,7 @@ export class FichaFamilia {
       uf,
       dados.origem,
       documentos,
+      DadosCadastrais.vazio(),
       dados.agora,
       dados.agora,
     );
@@ -93,6 +105,7 @@ export class FichaFamilia {
       foto.uf,
       foto.origem,
       new Map(foto.documentos.map((d) => [d.tipo, d])),
+      DadosCadastrais.restaurar(foto.dadosCadastrais ?? {}),
       foto.criadaEm,
       foto.atualizadaEm,
     );
@@ -135,6 +148,21 @@ export class FichaFamilia {
     this._atualizadaEm = agora;
   }
 
+  registrarDado<C extends NomeDoCampo>(
+    campo: C,
+    valor: EntradaDoCampo[C],
+    origem: OrigemDoDado,
+    agora: Date,
+  ): void {
+    this.dados.registrar(campo, valor, origem, agora);
+    this._atualizadaEm = agora;
+  }
+
+  confirmarDado(campo: NomeDoCampo, por: QuemConfirma, agora: Date): void {
+    this.dados.confirmar(campo, por, agora);
+    this._atualizadaEm = agora;
+  }
+
   /**
    * "Um passo por vez": a família vê só o próximo documento a resolver.
    * Irregular vem antes de pendente, porque é o que trava o crédito agora.
@@ -163,6 +191,7 @@ export class FichaFamilia {
       uf: this.uf,
       origem: this.origem,
       documentos: this.documentos,
+      dadosCadastrais: this.dados.foto(),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,
     };

@@ -1,3 +1,4 @@
+import { DadosCadastraisSchema } from './dados-cadastrais';
 import { z } from './zod';
 
 /**
@@ -53,6 +54,7 @@ export const FichaDetalheSchema = FichaResumoSchema.extend({
   telefone: z.string().openapi({ example: '5565999990001' }),
   cpfMascarado: z.string().nullable().openapi({ example: '***.982.247-**' }),
   documentos: z.array(DocumentoSchema),
+  dadosCadastrais: DadosCadastraisSchema,
   criadaEm: z.iso.datetime(),
 }).openapi('FichaDetalhe');
 

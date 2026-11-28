@@ -31,6 +31,7 @@ const detalhe: FichaDetalheDto = {
   telefone: '5565999990001',
   cpfMascarado: null,
   documentos: [doc('cpf'), doc('car', 'irregular')],
+  dadosCadastrais: {},
   criadaEm: '2026-11-28T12:00:00.000Z',
 };
 

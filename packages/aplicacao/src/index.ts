@@ -16,3 +16,9 @@ export {
   type ResultadoDoAtendimento,
 } from './casos-de-uso/atender-mensagem-whatsapp';
 export { textoDoProximoPasso, NOME_SIMPLES } from './casos-de-uso/textos';
+export {
+  RegistrarDadoCadastral,
+  ConfirmarDadoCadastral,
+  type EntradaRegistrarDado,
+  type EntradaConfirmarDado,
+} from './casos-de-uso/dados-cadastrais';

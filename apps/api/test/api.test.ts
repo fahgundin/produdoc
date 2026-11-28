@@ -5,13 +5,28 @@ import {
   RepositorioDeFichasEmMemoria,
 } from '@produdoc/aplicacao/testes';
 import {
+  AtividadeProdutivaSchema,
+  ConfirmacaoSchema,
   ErroSchema,
   FichaDetalheSchema,
   ListaDeFichasSchema,
+  NomeDoCampoSchema,
+  OrigemDoDadoSchema,
+  ParentescoSchema,
   SituacaoDeDocumentoSchema,
   TipoDeDocumentoSchema,
+  TipoDePosseSchema,
 } from '@produdoc/contratos';
-import { SITUACOES_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO } from '@produdoc/dominio';
+import {
+  ATIVIDADES_PRODUTIVAS,
+  CONFIRMACOES,
+  NOMES_DOS_CAMPOS,
+  ORIGENS_DO_DADO,
+  PARENTESCOS,
+  SITUACOES_DE_DOCUMENTO,
+  TIPOS_DE_DOCUMENTO,
+  TIPOS_DE_POSSE,
+} from '@produdoc/dominio';
 import { describe, expect, it } from 'vitest';
 import { montarApp } from '../src/composicao';
 import { carregarDadosFicticios } from '../src/dados-ficticios';
@@ -39,6 +54,12 @@ describe('contrato × domínio', () => {
   it('enums do contrato estão em sincronia com o domínio', () => {
     expect(TipoDeDocumentoSchema.options).toEqual([...TIPOS_DE_DOCUMENTO]);
     expect(SituacaoDeDocumentoSchema.options).toEqual([...SITUACOES_DE_DOCUMENTO]);
+    expect(OrigemDoDadoSchema.options).toEqual([...ORIGENS_DO_DADO]);
+    expect(ConfirmacaoSchema.options).toEqual([...CONFIRMACOES]);
+    expect(TipoDePosseSchema.options).toEqual([...TIPOS_DE_POSSE]);
+    expect(AtividadeProdutivaSchema.options).toEqual([...ATIVIDADES_PRODUTIVAS]);
+    expect(ParentescoSchema.options).toEqual([...PARENTESCOS]);
+    expect(NomeDoCampoSchema.options).toEqual([...NOMES_DOS_CAMPOS]);
   });
 });
 
@@ -108,6 +129,77 @@ describe('API do painel', () => {
     expect(r.statusCode).toBe(200);
     expect(FichaDetalheSchema.parse(r.json()).proximoPasso?.tipo).toBe('comprovante-residencia');
     expect(mensageiro.enviadas).toHaveLength(1);
+  });
+});
+
+describe('dados cadastrais', () => {
+  it('GET /fichas/:id traz os dados com origem e confirmação, sem CPF de membro aberto', async () => {
+    const { app } = await montar();
+    const r = await app.inject({ method: 'GET', url: '/fichas/demo-1' });
+    const ficha = FichaDetalheSchema.parse(r.json());
+    expect(ficha.dadosCadastrais.areaHectares).toMatchObject({
+      valor: 18,
+      origem: 'audio',
+      confirmacao: 'rascunho',
+    });
+    expect(ficha.dadosCadastrais.tipoDePosse?.confirmacao).toBe('confirmado-pelo-intermediario');
+    expect(ficha.dadosCadastrais.membros?.valor[0]?.cpfMascarado).toBe('***.982.247-**');
+    expect(r.body).not.toContain('52998224725');
+  });
+
+  it('PUT /fichas/:id/dados/:campo grava como intermediário e guarda o valor anterior', async () => {
+    const { app } = await montar();
+    const r = await app.inject({
+      method: 'PUT',
+      url: '/fichas/demo-1/dados/areaHectares',
+      payload: { valor: 20 },
+    });
+    expect(r.statusCode).toBe(200);
+    const area = FichaDetalheSchema.parse(r.json()).dadosCadastrais.areaHectares;
+    expect(area).toMatchObject({
+      valor: 20,
+      origem: 'intermediario',
+      confirmacao: 'confirmado-pelo-intermediario',
+    });
+    expect(area?.historico[0]).toMatchObject({ valor: 18, origem: 'audio' });
+  });
+
+  it.each([
+    ['areaHectares', { valor: 'grande' }, 'ENTRADA_INVALIDA'],
+    ['tipoDePosse', { valor: 'grilada' }, 'ENTRADA_INVALIDA'],
+    ['membros', { valor: [{ nome: 'Ana', parentesco: 'conjuge', cpf: '111' }] }, 'CPF_INVALIDO'],
+  ])('PUT dados/%s com %o → 422 %s', async (campo, payload, codigo) => {
+    const { app } = await montar();
+    const r = await app.inject({ method: 'PUT', url: `/fichas/demo-1/dados/${campo}`, payload });
+    expect(r.statusCode).toBe(422);
+    expect(ErroSchema.parse(r.json()).codigo).toBe(codigo);
+  });
+
+  it('PUT em campo desconhecido → 422', async () => {
+    const { app } = await montar();
+    const r = await app.inject({
+      method: 'PUT',
+      url: '/fichas/demo-1/dados/senha',
+      payload: { valor: 'x' },
+    });
+    expect(r.statusCode).toBe(422);
+  });
+
+  it('POST confirmacao confere dado que veio do áudio; campo vazio → 422', async () => {
+    const { app } = await montar();
+    const ok = await app.inject({
+      method: 'POST',
+      url: '/fichas/demo-1/dados/areaHectares/confirmacao',
+    });
+    expect(FichaDetalheSchema.parse(ok.json()).dadosCadastrais.areaHectares?.confirmacao).toBe(
+      'confirmado-pelo-intermediario',
+    );
+    const vazio = await app.inject({
+      method: 'POST',
+      url: '/fichas/demo-1/dados/rendaAnualEstimada/confirmacao',
+    });
+    expect(vazio.statusCode).toBe(422);
+    expect(ErroSchema.parse(vazio.json()).codigo).toBe('CAMPO_VAZIO');
   });
 });
 

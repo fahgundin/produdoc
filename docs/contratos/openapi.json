@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -148,6 +148,9 @@
                   "$ref": "#/components/schemas/Documento"
                 }
               },
+              "dadosCadastrais": {
+                "$ref": "#/components/schemas/DadosCadastrais"
+              },
               "criadaEm": {
                 "type": "string",
                 "format": "date-time"
@@ -157,9 +160,519 @@
               "telefone",
               "cpfMascarado",
               "documentos",
+              "dadosCadastrais",
               "criadaEm"
             ]
           }
+        ]
+      },
+      "DadosCadastrais": {
+        "type": "object",
+        "properties": {
+          "comunidade": {
+            "type": "object",
+            "properties": {
+              "valor": {
+                "type": "string",
+                "minLength": 1
+              },
+              "origem": {
+                "$ref": "#/components/schemas/OrigemDoDado"
+              },
+              "confirmacao": {
+                "$ref": "#/components/schemas/Confirmacao"
+              },
+              "registradoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "confirmadoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "historico": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "valor": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "origem": {
+                      "$ref": "#/components/schemas/OrigemDoDado"
+                    },
+                    "confirmacao": {
+                      "$ref": "#/components/schemas/Confirmacao"
+                    },
+                    "registradoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "confirmadoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "substituidoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "valor",
+                    "origem",
+                    "confirmacao",
+                    "registradoEm",
+                    "substituidoEm"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "valor",
+              "origem",
+              "confirmacao",
+              "registradoEm",
+              "historico"
+            ]
+          },
+          "areaHectares": {
+            "type": "object",
+            "properties": {
+              "valor": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Hectares"
+              },
+              "origem": {
+                "$ref": "#/components/schemas/OrigemDoDado"
+              },
+              "confirmacao": {
+                "$ref": "#/components/schemas/Confirmacao"
+              },
+              "registradoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "confirmadoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "historico": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "valor": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "description": "Hectares"
+                    },
+                    "origem": {
+                      "$ref": "#/components/schemas/OrigemDoDado"
+                    },
+                    "confirmacao": {
+                      "$ref": "#/components/schemas/Confirmacao"
+                    },
+                    "registradoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "confirmadoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "substituidoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "valor",
+                    "origem",
+                    "confirmacao",
+                    "registradoEm",
+                    "substituidoEm"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "valor",
+              "origem",
+              "confirmacao",
+              "registradoEm",
+              "historico"
+            ]
+          },
+          "tipoDePosse": {
+            "type": "object",
+            "properties": {
+              "valor": {
+                "$ref": "#/components/schemas/TipoDePosse"
+              },
+              "origem": {
+                "$ref": "#/components/schemas/OrigemDoDado"
+              },
+              "confirmacao": {
+                "$ref": "#/components/schemas/Confirmacao"
+              },
+              "registradoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "confirmadoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "historico": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "valor": {
+                      "$ref": "#/components/schemas/TipoDePosse"
+                    },
+                    "origem": {
+                      "$ref": "#/components/schemas/OrigemDoDado"
+                    },
+                    "confirmacao": {
+                      "$ref": "#/components/schemas/Confirmacao"
+                    },
+                    "registradoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "confirmadoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "substituidoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "valor",
+                    "origem",
+                    "confirmacao",
+                    "registradoEm",
+                    "substituidoEm"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "valor",
+              "origem",
+              "confirmacao",
+              "registradoEm",
+              "historico"
+            ]
+          },
+          "atividades": {
+            "type": "object",
+            "properties": {
+              "valor": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AtividadeProdutiva"
+                },
+                "minItems": 1
+              },
+              "origem": {
+                "$ref": "#/components/schemas/OrigemDoDado"
+              },
+              "confirmacao": {
+                "$ref": "#/components/schemas/Confirmacao"
+              },
+              "registradoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "confirmadoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "historico": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "valor": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AtividadeProdutiva"
+                      },
+                      "minItems": 1
+                    },
+                    "origem": {
+                      "$ref": "#/components/schemas/OrigemDoDado"
+                    },
+                    "confirmacao": {
+                      "$ref": "#/components/schemas/Confirmacao"
+                    },
+                    "registradoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "confirmadoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "substituidoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "valor",
+                    "origem",
+                    "confirmacao",
+                    "registradoEm",
+                    "substituidoEm"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "valor",
+              "origem",
+              "confirmacao",
+              "registradoEm",
+              "historico"
+            ]
+          },
+          "rendaAnualEstimada": {
+            "type": "object",
+            "properties": {
+              "valor": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Reais por ano"
+              },
+              "origem": {
+                "$ref": "#/components/schemas/OrigemDoDado"
+              },
+              "confirmacao": {
+                "$ref": "#/components/schemas/Confirmacao"
+              },
+              "registradoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "confirmadoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "historico": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "valor": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Reais por ano"
+                    },
+                    "origem": {
+                      "$ref": "#/components/schemas/OrigemDoDado"
+                    },
+                    "confirmacao": {
+                      "$ref": "#/components/schemas/Confirmacao"
+                    },
+                    "registradoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "confirmadoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "substituidoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "valor",
+                    "origem",
+                    "confirmacao",
+                    "registradoEm",
+                    "substituidoEm"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "valor",
+              "origem",
+              "confirmacao",
+              "registradoEm",
+              "historico"
+            ]
+          },
+          "membros": {
+            "type": "object",
+            "properties": {
+              "valor": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Membro"
+                }
+              },
+              "origem": {
+                "$ref": "#/components/schemas/OrigemDoDado"
+              },
+              "confirmacao": {
+                "$ref": "#/components/schemas/Confirmacao"
+              },
+              "registradoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "confirmadoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "historico": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "valor": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Membro"
+                      }
+                    },
+                    "origem": {
+                      "$ref": "#/components/schemas/OrigemDoDado"
+                    },
+                    "confirmacao": {
+                      "$ref": "#/components/schemas/Confirmacao"
+                    },
+                    "registradoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "confirmadoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "substituidoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "valor",
+                    "origem",
+                    "confirmacao",
+                    "registradoEm",
+                    "substituidoEm"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "valor",
+              "origem",
+              "confirmacao",
+              "registradoEm",
+              "historico"
+            ]
+          }
+        },
+        "description": "Só os campos já informados aparecem. Cada campo traz origem, confirmação e versões anteriores."
+      },
+      "OrigemDoDado": {
+        "type": "string",
+        "enum": [
+          "audio",
+          "texto",
+          "foto",
+          "intermediario"
+        ]
+      },
+      "Confirmacao": {
+        "type": "string",
+        "enum": [
+          "rascunho",
+          "confirmado-pelo-agricultor",
+          "confirmado-pelo-intermediario"
+        ]
+      },
+      "TipoDePosse": {
+        "type": "string",
+        "enum": [
+          "propria",
+          "arrendada",
+          "parceria",
+          "comodato",
+          "posse",
+          "assentamento"
+        ]
+      },
+      "AtividadeProdutiva": {
+        "type": "string",
+        "enum": [
+          "lavoura-temporaria",
+          "lavoura-permanente",
+          "horticultura",
+          "fruticultura",
+          "pecuaria-de-leite",
+          "pecuaria-de-corte",
+          "avicultura",
+          "suinocultura",
+          "piscicultura",
+          "apicultura",
+          "extrativismo",
+          "agroindustria",
+          "outra"
+        ]
+      },
+      "Membro": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 2
+          },
+          "parentesco": {
+            "$ref": "#/components/schemas/Parentesco"
+          },
+          "idade": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120
+          },
+          "dataNascimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "cpfMascarado": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "***.982.247-**"
+          }
+        },
+        "required": [
+          "nome",
+          "parentesco",
+          "cpfMascarado"
+        ]
+      },
+      "Parentesco": {
+        "type": "string",
+        "enum": [
+          "responsavel",
+          "conjuge",
+          "filho-ou-filha",
+          "pai-ou-mae",
+          "outro"
         ]
       },
       "Erro": {
@@ -220,6 +733,88 @@
         },
         "required": [
           "situacao"
+        ]
+      },
+      "NomeDoCampo": {
+        "type": "string",
+        "enum": [
+          "comunidade",
+          "areaHectares",
+          "tipoDePosse",
+          "atividades",
+          "rendaAnualEstimada",
+          "membros"
+        ]
+      },
+      "RegistrarDadoEntrada": {
+        "type": "object",
+        "properties": {
+          "valor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Hectares"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "Reais por ano"
+              },
+              {
+                "$ref": "#/components/schemas/TipoDePosse"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AtividadeProdutiva"
+                },
+                "minItems": 1
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MembroEntrada"
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "valor"
+        ],
+        "description": "O tipo de `valor` depende do campo da rota (ver DadosCadastrais)."
+      },
+      "MembroEntrada": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 2
+          },
+          "parentesco": {
+            "$ref": "#/components/schemas/Parentesco"
+          },
+          "idade": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120
+          },
+          "dataNascimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "cpf": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nome",
+          "parentesco"
         ]
       },
       "WebhookWhatsApp": {
@@ -530,6 +1125,131 @@
           },
           "422": {
             "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/dados/{campo}": {
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Intermediário informa ou corrige um dado cadastral (já nasce conferido por ele)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/NomeDoCampo"
+            },
+            "required": true,
+            "name": "campo",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarDadoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Valor inválido para o campo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/dados/{campo}/confirmacao": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Intermediário confere um dado que veio do agricultor (áudio, texto ou foto)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/NomeDoCampo"
+            },
+            "required": true,
+            "name": "campo",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Campo vazio",
             "content": {
               "application/json": {
                 "schema": {

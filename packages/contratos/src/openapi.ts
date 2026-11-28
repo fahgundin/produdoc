@@ -8,11 +8,12 @@ import {
   ListaDeFichasSchema,
   TipoDeDocumentoSchema,
 } from './fichas';
+import { NomeDoCampoSchema, RegistrarDadoEntradaSchema } from './dados-cadastrais';
 import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '0.1.0';
+export const VERSAO_DO_CONTRATO = '0.2.0';
 
 const erro = (description: string) => ({
   description,
@@ -86,6 +87,41 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       },
       404: erro('Não encontrada'),
       422: erro('Dados inválidos'),
+    },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/fichas/{id}/dados/{campo}',
+    tags: ['Painel'],
+    summary: 'Intermediário informa ou corrige um dado cadastral (já nasce conferido por ele)',
+    request: {
+      params: IdDaFicha.extend({ campo: NomeDoCampoSchema }),
+      body: { content: { 'application/json': { schema: RegistrarDadoEntradaSchema } } },
+    },
+    responses: {
+      200: {
+        description: 'Ficha atualizada',
+        content: { 'application/json': { schema: FichaDetalheSchema } },
+      },
+      404: erro('Não encontrada'),
+      422: erro('Valor inválido para o campo'),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/dados/{campo}/confirmacao',
+    tags: ['Painel'],
+    summary: 'Intermediário confere um dado que veio do agricultor (áudio, texto ou foto)',
+    request: { params: IdDaFicha.extend({ campo: NomeDoCampoSchema }) },
+    responses: {
+      200: {
+        description: 'Ficha atualizada',
+        content: { 'application/json': { schema: FichaDetalheSchema } },
+      },
+      404: erro('Não encontrada'),
+      422: erro('Campo vazio'),
     },
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ErroDeDominio } from '../compartilhado/erro-de-dominio';
-import { FichaFamilia, type DadosNovaFicha } from './ficha-familia';
+import { FichaFamilia, type DadosNovaFicha, type FotoDaFicha } from './ficha-familia';
 
 const agora = new Date('2026-11-28T12:00:00Z');
 const depois = new Date('2026-11-29T12:00:00Z');
@@ -83,9 +83,29 @@ describe('FichaFamilia', () => {
     });
   });
 
+  describe('dados cadastrais', () => {
+    it('registrar e confirmar atualizam a data da ficha', () => {
+      const ficha = FichaFamilia.criar(dados());
+      ficha.registrarDado('areaHectares', 8, 'audio', depois);
+      expect(ficha.atualizadaEm).toEqual(depois);
+      const maisTarde = new Date('2026-11-30T12:00:00Z');
+      ficha.confirmarDado('areaHectares', 'agricultor', maisTarde);
+      expect(ficha.atualizadaEm).toEqual(maisTarde);
+      expect(ficha.dados.campo('areaHectares')?.confirmacao).toBe('confirmado-pelo-agricultor');
+    });
+
+    it('ficha gravada antes dos dados cadastrais restaura com dados vazios', () => {
+      const antiga: Partial<FotoDaFicha> = FichaFamilia.criar(dados()).foto();
+      delete antiga.dadosCadastrais;
+      const restaurada = FichaFamilia.restaurar(antiga as FotoDaFicha);
+      expect(restaurada.dados.preenchidos()).toEqual([]);
+    });
+  });
+
   it('foto e restaurar são inversos', () => {
     const ficha = FichaFamilia.criar(dados({ cpf: '52998224725' }));
     ficha.atualizarDocumento('caf', 'conferido', depois);
+    ficha.registrarDado('tipoDePosse', 'posse', 'audio', depois);
     expect(FichaFamilia.restaurar(ficha.foto()).foto()).toEqual(ficha.foto());
   });
 });
