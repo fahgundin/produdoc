@@ -25,6 +25,17 @@ export {
   type EntradaChecarEmbargo,
   type ResultadoDaChecagemDeEmbargo,
 } from './casos-de-uso/checar-embargo';
+export type {
+  ExtratorDeDados,
+  ResultadoDaExtracao,
+  SugestaoDeCampo,
+} from './portas/extrator-de-dados';
+export {
+  RegistrarRelatoDoAgricultor,
+  LIMIAR_DE_CONFIANCA,
+  type EntradaRegistrarRelato,
+  type ResultadoDoRelato,
+} from './casos-de-uso/registrar-relato-do-agricultor';
 export type { Relogio } from './portas/relogio';
 export type { GeradorDeId } from './portas/gerador-de-id';
 export { CriarFicha, type EntradaCriarFicha } from './casos-de-uso/criar-ficha';

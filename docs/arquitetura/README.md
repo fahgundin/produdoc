@@ -58,7 +58,9 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
   e membros da família. Cada campo guarda **origem** e **confirmação** e mantém as versões anteriores.
   Regras: dado do agricultor (áudio, texto, foto) nasce `rascunho`; dado do intermediário nasce
   conferido por ele; fala do agricultor não sobrescreve dado conferido pelo intermediário; a
-  confirmação nunca rebaixa (agricultor não desfaz a conferência do intermediário).
+  confirmação nunca rebaixa (agricultor não desfaz a conferência do intermediário). Dado extraído
+  com confiança baixa leva `precisaRevisao` até o intermediário confirmar ou corrigir. A fala do
+  agricultor chega aos campos por `RegistrarRelatoDoAgricultor` + porta `ExtratorDeDados` (ADR 0008).
 - **`Documento`**: tipo (7 tipos, camadas 1 a 4), situação (`pendente`, `enviado`, `conferido`,
   `irregular`), observação.
 - **Acompanhamento** (`acompanhamento.ts`): etapa da ficha, atribuição (instituição e intermediário) e
