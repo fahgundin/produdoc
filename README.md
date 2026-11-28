@@ -28,6 +28,10 @@ Sem `DATABASE_URL`, os dados ficam em memória; para guardar no PostgreSQL, veja
 A API sobe com três famílias **fictícias** de MT e com os logins de demonstração abaixo. As mensagens que
 iriam para o WhatsApp aparecem no log.
 
+Para testar as frentes de ponta a ponta (conversa simulada, ficha, diagnóstico dos adaptadores), há um
+**painel de debug só para desenvolvimento**: `DEBUG_PAINEL=sim` no `.env` e <http://127.0.0.1:5174>.
+Ver [docs/debug.md](docs/debug.md).
+
 ## Logins de demonstração
 
 Contas **fictícias**, só para desenvolvimento e apresentação. Senha de todas: **`demo-produdoc`**.
@@ -75,5 +79,6 @@ packages/aplicacao    casos de uso + portas (interfaces) + dublês de teste
 packages/contratos    schemas Zod da API → docs/contratos/openapi.json
 apps/api              adaptadores (HTTP do painel, webhook WhatsApp, saídas) + composição
 apps/painel           painel do intermediário (React + Vite)
+apps/debug            painel de debug, SÓ desenvolvimento (docs/debug.md)
 docs/                 arquitetura, contratos, ADRs
 ```

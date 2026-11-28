@@ -6,7 +6,11 @@ describe('contratos', () => {
   it('gera um documento OpenAPI 3.1 com todas as rotas do MVP', () => {
     const doc = gerarDocumentoOpenApi();
     expect(doc.openapi).toBe('3.1.0');
-    expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
+    expect(
+      Object.keys(doc.paths ?? {})
+        .filter((p) => !p.startsWith('/debug/'))
+        .sort(),
+    ).toEqual([
       '/fichas',
       '/fichas/{id}',
       '/fichas/{id}/acessos',
@@ -32,6 +36,17 @@ describe('contratos', () => {
     for (const [rota, exige] of seguranca) {
       const publica = rota.includes('/webhooks/') || rota === 'post /sessoes';
       expect([rota, exige]).toEqual([rota, !publica]);
+    }
+  });
+
+  it('rotas de debug usam o esquema próprio, nunca a sessão do intermediário', () => {
+    const doc = gerarDocumentoOpenApi();
+    const debug = Object.entries(doc.paths ?? {}).filter(([p]) => p.startsWith('/debug/'));
+    expect(debug.length).toBeGreaterThan(0);
+    for (const [, metodos] of debug) {
+      for (const op of Object.values(metodos as Record<string, { security?: unknown[] }>)) {
+        expect(op.security).toEqual([{ debug: [] }]);
+      }
     }
   });
 

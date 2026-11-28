@@ -1,6 +1,6 @@
 import { conectarPostgres } from './adaptadores/saida/postgres';
 import { ConsultaDeEmbargosEmArquivo } from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
-import { caminhoDaBaseDeEmbargos, montarApp, type Dependencias } from './composicao';
+import { caminhoDaBaseDeEmbargos, configDoDebug, montarApp, type Dependencias } from './composicao';
 import { carregarDadosFicticios, carregarLoginsDeDemonstracao } from './dados-ficticios';
 
 /** Com DATABASE_URL, persiste no PostgreSQL (migrations aplicadas ao subir); sem ela, em memória. */
@@ -8,13 +8,27 @@ const postgres = process.env.DATABASE_URL
   ? await conectarPostgres(process.env.DATABASE_URL)
   : undefined;
 const persistencia: Partial<Dependencias> = postgres
-  ? { repositorio: postgres.repositorio, usuarios: postgres.usuarios, trilha: postgres.trilha }
+  ? {
+      repositorio: postgres.repositorio,
+      usuarios: postgres.usuarios,
+      trilha: postgres.trilha,
+      diagnosticoDaPersistencia: {
+        porta: 'persistência (fichas, usuários, trilha)',
+        adaptador: 'PostgreSQL',
+        tipo: 'real',
+        verificar: async () => {
+          await postgres.pool.query('select 1');
+          return 'consulta respondeu';
+        },
+      },
+    }
   : {};
 
+const debug = configDoDebug(process.env);
 // Base de embargos do Ibama: carregada na subida e recarregada quando o arquivo muda (carga periódica,
 // nunca uma consulta externa por requisição).
 const embargos = new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos());
-const { app, dependencias } = montarApp({ ...persistencia, consultaDeEmbargos: embargos });
+const { app, dependencias } = montarApp({ ...persistencia, debug, consultaDeEmbargos: embargos });
 if (await embargos.recarregarSeMudou()) {
   app.log.info('Base de embargos do Ibama carregada.');
 } else {
@@ -41,6 +55,13 @@ if (process.env.DADOS_FICTICIOS !== 'nao') {
   app.log.warn(
     'Dados fictícios e logins de demonstração carregados (DADOS_FICTICIOS=nao desliga).',
   );
+}
+if (debug.habilitado) {
+  app.log.warn(
+    `PAINEL DE DEBUG LIGADO (${debug.token ? 'com DEBUG_TOKEN' : 'só máquina local'}). Mensagens NÃO são enviadas de verdade.`,
+  );
+} else if (process.env.DEBUG_PAINEL === 'sim') {
+  app.log.error(`DEBUG_PAINEL=sim ignorado: ${debug.motivo}`);
 }
 if (!process.env.SESSAO_SEGREDO) {
   app.log.warn('SESSAO_SEGREDO não definido: segredo temporário, as sessões caem ao reiniciar.');

@@ -67,6 +67,12 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
 
 - [x] Consulta de embargo nos dados abertos do Ibama (porta + adaptador), acionada pelo intermediário; automática só após o consentimento (#9), ver [docs/integracoes/embargos-ibama.md](docs/integracoes/embargos-ibama.md)
 
+### Ferramenta de desenvolvimento
+
+- [x] Painel de debug (#32): simula conversas pelo mesmo processamento do webhook, mostra a ficha
+      vinculada, o diagnóstico dos adaptadores e as execuções. **Só para desenvolvedores, nunca em produção**
+      (ver `docs/debug.md`). Não é funcionalidade do produto.
+
 ## Fora do escopo do MVP
 
 Não implementar sem decisão em `DECISOES.md`: outras UFs; camadas 5 a 7 (fiscal, sanitário, projeto de

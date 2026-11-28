@@ -1,4 +1,8 @@
-import type { AtenderMensagemWhatsApp, MensagemRecebida } from '@produdoc/aplicacao';
+import type {
+  AtenderMensagemWhatsApp,
+  MensagemRecebida,
+  ResultadoDoAtendimento,
+} from '@produdoc/aplicacao';
 import { WebhookWhatsAppSchema, type WebhookWhatsAppDto } from '@produdoc/contratos';
 import type { FastifyInstance } from 'fastify';
 
@@ -24,6 +28,42 @@ export function extrairMensagens(payload: WebhookWhatsAppDto): MensagemRecebida[
   return mensagens;
 }
 
+export type ResultadoDaMensagem =
+  | { ok: true; mensagem: MensagemRecebida; resultado: ResultadoDoAtendimento }
+  | { ok: false; mensagem: MensagemRecebida; erro: Error };
+
+/**
+ * Processamento ÚNICO de um corpo de webhook: valida pelo contrato, extrai as mensagens e atende uma a uma.
+ * A falha de uma mensagem não impede as seguintes. Usado pelo webhook real e pelo painel de debug (#32).
+ */
+export async function processarWebhook(
+  corpo: unknown,
+  atender: AtenderMensagemWhatsApp,
+): Promise<
+  { valido: false; problemas: string[] } | { valido: true; resultados: ResultadoDaMensagem[] }
+> {
+  const payload = WebhookWhatsAppSchema.safeParse(corpo);
+  if (!payload.success) {
+    return {
+      valido: false,
+      problemas: payload.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`),
+    };
+  }
+  const resultados: ResultadoDaMensagem[] = [];
+  for (const mensagem of extrairMensagens(payload.data)) {
+    try {
+      resultados.push({ ok: true, mensagem, resultado: await atender.executar(mensagem) });
+    } catch (erro) {
+      resultados.push({
+        ok: false,
+        mensagem,
+        erro: erro instanceof Error ? erro : new Error(String(erro)),
+      });
+    }
+  }
+  return { valido: true, resultados };
+}
+
 /** Adaptador de entrada da frente do agricultor (WhatsApp Cloud API). */
 export function rotasDoWhatsApp(
   app: FastifyInstance,
@@ -38,14 +78,15 @@ export function rotasDoWhatsApp(
   });
 
   app.post('/webhooks/whatsapp', async (req, resposta) => {
-    const payload = WebhookWhatsAppSchema.safeParse(req.body);
-    if (!payload.success) {
-      req.log.warn({ issues: payload.error.issues }, 'webhook do WhatsApp fora do contrato');
+    // Sempre 200: a Meta reenviaria o lote inteiro em caso de erro e duplicaria o atendimento.
+    const processado = await processarWebhook(req.body, deps.atender);
+    if (!processado.valido) {
+      req.log.warn({ problemas: processado.problemas }, 'webhook do WhatsApp fora do contrato');
       return resposta.status(200).send();
     }
-    for (const mensagem of extrairMensagens(payload.data)) {
-      const resultado = await deps.atender.executar(mensagem);
-      req.log.info({ resultado }, 'mensagem do WhatsApp atendida');
+    for (const r of processado.resultados) {
+      if (r.ok) req.log.info({ resultado: r.resultado }, 'mensagem do WhatsApp atendida');
+      else req.log.error({ err: r.erro }, 'falha ao atender mensagem do WhatsApp');
     }
     return resposta.status(200).send();
   });

@@ -1,0 +1,146 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color-scheme: light dark;
+  --borda: #8884;
+}
+body {
+  margin: 0;
+}
+.debug {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(20rem, 1.4fr) minmax(18rem, 1.2fr);
+  gap: 1rem;
+  padding: 1rem;
+}
+.debug > header,
+.debug > .erro {
+  grid-column: 1 / -1;
+}
+header h1 {
+  margin: 0;
+}
+.aviso {
+  margin: 0.25rem 0 0;
+  padding: 0.4rem 0.6rem;
+  background: #f5a62333;
+  border-left: 4px solid #f5a623;
+}
+section {
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  padding: 0.75rem;
+  min-width: 0;
+}
+section h2 {
+  font-size: 1rem;
+  margin: 0.75rem 0 0.5rem;
+}
+section h2:first-child {
+  margin-top: 0;
+}
+.adaptadores ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.adaptadores button {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  text-align: left;
+}
+.adaptadores label {
+  display: block;
+}
+.estado {
+  font-size: 0.75rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+}
+.estado-real {
+  background: #2e7d3233;
+}
+.estado-simulado {
+  background: #1565c033;
+}
+.estado-nao-configurado {
+  background: #8883;
+}
+.estado-erro {
+  background: #c0392b55;
+}
+.conversa label,
+.novo label {
+  display: grid;
+  gap: 0.2rem;
+  margin-bottom: 0.5rem;
+}
+.mensagens {
+  list-style: none;
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-height: 16rem;
+  max-height: 50vh;
+  overflow: auto;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+}
+.mensagens li {
+  max-width: 80%;
+  padding: 0.4rem 0.6rem;
+  border-radius: 10px;
+  display: grid;
+}
+.mensagens li time {
+  font-size: 0.7rem;
+  opacity: 0.7;
+  justify-self: end;
+}
+.mensagens .recebida {
+  align-self: flex-start;
+  background: #8882;
+}
+.mensagens .enviada {
+  align-self: flex-end;
+  background: #25d36633;
+}
+.mensagens .vazio {
+  align-self: center;
+  opacity: 0.7;
+}
+.conversa form {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+.conversa form input[aria-label] {
+  flex: 1;
+}
+.conversa form label {
+  display: flex;
+  margin: 0;
+  white-space: nowrap;
+}
+.execucoes {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+  max-height: 45vh;
+  overflow: auto;
+}
+.execucoes li.falha summary {
+  color: #c0392b;
+}
+.erro {
+  color: #c0392b;
+}
+@media (max-width: 60rem) {
+  .debug {
+    grid-template-columns: 1fr;
+  }
+}
