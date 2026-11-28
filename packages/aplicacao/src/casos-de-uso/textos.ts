@@ -16,12 +16,17 @@ export const NOME_SIMPLES: Record<TipoDeDocumento, string> = {
   'consulta-embargo': 'a consulta de embargo, que o técnico faz para você',
 };
 
+/** Prazo que o consentimento promete ao agricultor (#102); a retenção não pode passar disso. */
+export const DIAS_DE_RETENCAO_DO_AUDIO = 15;
+
 /** Mudou o texto do consentimento? Mude também a versão. */
-export const VERSAO_DO_CONSENTIMENTO = '2026-11-28.5';
+export const VERSAO_DO_CONSENTIMENTO = '2026-11-28.6';
 export const PEDIDO_DE_CONSENTIMENTO =
   'Olá! Esta é uma mensagem automática da Produdoc. Para ajudar com seus documentos, ' +
   'precisamos guardar seus dados e usar nos nossos servidores. Suas fotos e seu áudio não são ' +
-  'enviados a outras empresas para serem lidos ou transcritos. Você aceita? Responda SIM ou NÃO, ' +
+  'enviados a outras empresas para serem lidos ou transcritos. Se você aceitar, seus áudios ficam ' +
+  `guardados por até ${DIAS_DE_RETENCAO_DO_AUDIO} dias e depois são apagados; o que foi dito ` +
+  'continua escrito na sua ficha. Você aceita? Responda SIM ou NÃO, ' +
   'escrevendo ou por áudio. Se responder por áudio, ele só é usado para entender o seu sim ou não.';
 
 export const ORIENTACAO_SEM_CONSENTIMENTO =

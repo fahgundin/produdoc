@@ -18,9 +18,10 @@ existe, ponha o arquivo na pasta e use o nome dele como `audio.id` no webhook.
 
 ## Retenção
 
-O áudio em `AUDIO_PASTA` é apagado depois de `AUDIO_RETENCAO_DIAS` (padrão: 7), na subida da API e a cada
-hora. A idade vem da data de modificação do arquivo. A transcrição fica em memória junto da confiança
-média, e se perde quando a API reinicia.
+O áudio em `AUDIO_PASTA` é apagado depois de `AUDIO_RETENCAO_DIAS` (padrão e máximo: 15, o prazo que o
+texto do consentimento promete), na subida da API e a cada hora. A idade vem da data de modificação do arquivo. A transcrição fica em memória junto da confiança
+média, e se perde quando a API reinicia. O texto também fica na linha do tempo da ficha. A Evolution
+pode guardar a própria cópia da mensagem, que este prazo não apaga (ver [consentimento.md](consentimento.md)).
 
 ## Taxa de acerto
 

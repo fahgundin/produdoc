@@ -88,7 +88,7 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     expect(ficha?.nomeResponsavel).toBe('Agricultor(a)');
     expect(ficha?.consentiu).toBe(false);
     expect(mensageiro.enviadas[0]?.texto).toMatch(
-      /automática da Produdoc.*SIM ou NÃO.*só é usado para entender/,
+      /automática da Produdoc.*até 15 dias.*continua escrito.*SIM ou NÃO.*só é usado para entender/,
     );
   });
 
@@ -98,7 +98,7 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     expect(ficha?.consentimento).toEqual({
       aceito: true,
       em: new Date('2026-11-28T12:00:00Z'),
-      versao: '2026-11-28.5',
+      versao: '2026-11-28.6',
       canal: 'whatsapp',
     });
     expect(ficha?.nomeResponsavel).toBe('Zé');

@@ -115,7 +115,7 @@ export {
   type MensagemRecebida,
   type ResultadoDoAtendimento,
 } from './casos-de-uso/atender-mensagem-whatsapp';
-export { textoDoProximoPasso } from './casos-de-uso/textos';
+export { textoDoProximoPasso, DIAS_DE_RETENCAO_DO_AUDIO } from './casos-de-uso/textos';
 export {
   RegistrarDadoCadastral,
   ConfirmarDadoCadastral,
