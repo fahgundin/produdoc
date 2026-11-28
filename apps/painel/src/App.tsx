@@ -4,7 +4,7 @@ import { FichaDaFamilia } from './componentes/FichaDaFamilia';
 import { FilaDeFichas } from './componentes/FilaDeFichas';
 import { mensagemDeConclusao, NovaFicha } from './componentes/NovaFicha';
 import { TelaDeEntrada } from './componentes/TelaDeEntrada';
-import { sessaoExpirou, type ClienteApi } from './servicos/cliente-api';
+import { ErroDaApi, sessaoExpirou, type ClienteApi } from './servicos/cliente-api';
 
 interface Props {
   api: ClienteApi;
@@ -20,14 +20,20 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
   const [erro, setErro] = useState<string | null>(null);
   const [criando, setCriando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  /** Ficha criada cujo convite ao WhatsApp não saiu; fica até enviar ou sair, mesmo se a sessão vencer. */
+  const [convite, setConvite] = useState<{
+    fichaId: string;
+    nome: string;
+    usuarioId: string;
+  } | null>(null);
 
-  const tratar = useCallback((e: unknown) => {
+  const tratar = useCallback((e: unknown, complemento?: string) => {
     if (sessaoExpirou(e)) {
       setUsuario(null);
       setAberta(null);
       setCriando(false);
       setAviso(null);
-      setErro('Sua sessão terminou. Entre novamente.');
+      setErro(['Sua sessão terminou. Entre novamente.', complemento].filter(Boolean).join(' '));
       return;
     }
     setErro(e instanceof Error ? e.message : String(e));
@@ -49,6 +55,32 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
   useEffect(() => {
     if (usuario && fichaInicial) api.buscarFicha(fichaInicial).then(setAberta).catch(tratar);
   }, [api, usuario, fichaInicial, tratar]);
+
+  const pendente = usuario && convite?.usuarioId === usuario.id ? convite : null;
+  const textoDoAviso =
+    aviso ??
+    (pendente
+      ? `A ficha de ${pendente.nome} foi criada, mas o convite ao WhatsApp não foi enviado.`
+      : null);
+
+  const reenviar = (c: NonNullable<typeof convite>) =>
+    api
+      .enviarBoasVindas(c.fichaId, true)
+      .then(() => {
+        setConvite(null);
+        setAviso(`Boas-vindas enviadas a ${c.nome} pelo WhatsApp.`);
+      })
+      .catch((e: unknown) => {
+        if (e instanceof ErroDaApi && e.codigo === 'BOAS_VINDAS_JA_ENVIADAS') {
+          setConvite(null);
+          setAviso(`As boas-vindas a ${c.nome} já tinham sido enviadas.`);
+        } else if (sessaoExpirou(e)) {
+          tratar(e, 'O convite ao WhatsApp ainda não foi enviado.');
+        } else {
+          const motivo = e instanceof Error ? e.message : String(e);
+          setAviso(`Não foi possível enviar as boas-vindas a ${c.nome}: ${motivo}`);
+        }
+      });
 
   if (usuario === undefined) return <main aria-busy="true" />;
 
@@ -82,6 +114,7 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
               setAberta(null);
               setCriando(false);
               setAviso(null);
+              setConvite(null);
             }}
           >
             Sair
@@ -89,7 +122,14 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
         </p>
       </header>
       {erro && <p role="alert">{erro}</p>}
-      {aviso && <p role="status">{aviso}</p>}
+      {textoDoAviso && <p role="status">{textoDoAviso}</p>}
+      {pendente && (
+        <p>
+          <button type="button" onClick={() => reenviar(pendente)}>
+            Tentar enviar as boas-vindas de novo
+          </button>
+        </p>
+      )}
       {aberta ? (
         <FichaDaFamilia
           ficha={aberta}
@@ -110,6 +150,23 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
               aoFalhar={tratar}
               aoConcluir={(criada) => {
                 setCriando(false);
+                const { ficha, boasVindas } = criada;
+                if (typeof boasVindas !== 'object') {
+                  setConvite(null);
+                } else {
+                  setConvite({
+                    fichaId: ficha.id,
+                    nome: ficha.nomeResponsavel,
+                    usuarioId: usuario.id,
+                  });
+                  if (sessaoExpirou(boasVindas.causa)) {
+                    tratar(
+                      boasVindas.causa,
+                      `A ficha de ${ficha.nomeResponsavel} foi criada, mas o convite ao WhatsApp não foi enviado.`,
+                    );
+                    return;
+                  }
+                }
                 setAviso(mensagemDeConclusao(criada));
                 void recarregar();
               }}

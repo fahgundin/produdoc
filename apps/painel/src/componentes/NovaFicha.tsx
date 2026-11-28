@@ -1,12 +1,18 @@
 import type { CriarFichaEntradaDto, FichaDetalheDto } from '@produdoc/contratos';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ErroDaApi, sessaoExpirou, type ClienteApi } from '../servicos/cliente-api';
 
 type Campo = 'nomeResponsavel' | 'telefone' | 'cpf' | 'municipio' | 'uf' | 'consentimento';
 type Erros = Partial<Record<Campo, string>>;
 
 /** Resultado do envio das boas-vindas, para o aviso mostrado depois de criar a ficha. */
-export type BoasVindas = 'nao-solicitada' | 'enviada' | { falhou: string };
+export type BoasVindas =
+  | 'nao-solicitada'
+  | 'enviada'
+  | {
+      falhou: string;
+      /** O erro original, para o painel tratar sessão vencida. */ causa?: unknown;
+    };
 
 export interface FichaCriada {
   ficha: FichaDetalheDto;
@@ -33,17 +39,31 @@ const TEXTO_DO_CAMPO: Record<Exclude<Campo, 'consentimento'>, string> = {
 
 const CAMPOS_DO_CONTRATO = Object.keys(TEXTO_DO_CAMPO);
 
+/** Ordem do formulário: o primeiro campo com erro recebe o foco. */
+const ORDEM: readonly Campo[] = [
+  'nomeResponsavel',
+  'telefone',
+  'cpf',
+  'municipio',
+  'uf',
+  'consentimento',
+];
+
 /**
- * Traduz o erro da API em erros por campo. ENTRADA_INVALIDA vem como "campo: motivo; campo: motivo".
+ * Traduz o erro da API em erros por campo. Em ENTRADA_INVALIDA usa `campos` (ou, na falta, a mensagem "campo: motivo; ...").
  * Devolve `null` se o erro não é de nenhum campo (o formulário mostra a mensagem geral).
  */
 export function errosPorCampo(e: ErroDaApi): Erros | null {
   const campo = CAMPO_DO_CODIGO[e.codigo];
   if (campo) return { [campo]: e.message };
   if (e.codigo !== 'ENTRADA_INVALIDA') return null;
+  // A API manda `campos` estruturados; a mensagem em texto livre é só o plano B (API mais antiga).
+  const nomes =
+    e.campos.length > 0
+      ? e.campos.map((c) => c.campo.split('.')[0] ?? '')
+      : e.message.split('; ').map((trecho) => trecho.split(':')[0]?.trim() ?? '');
   const erros: Erros = {};
-  for (const trecho of e.message.split('; ')) {
-    const nome = trecho.split(':')[0]?.trim() ?? '';
+  for (const nome of nomes) {
     if (CAMPOS_DO_CONTRATO.includes(nome)) {
       erros[nome as Exclude<Campo, 'consentimento'>] =
         TEXTO_DO_CAMPO[nome as keyof typeof TEXTO_DO_CAMPO];
@@ -82,6 +102,13 @@ export function NovaFicha({ api, aoConcluir, aoCancelar, aoFalhar }: Props) {
   const [erros, setErros] = useState<Erros>({});
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const campos = useRef<Partial<Record<Campo, HTMLInputElement | null>>>({});
+
+  // Depois de uma tentativa com erro, o foco vai para o primeiro campo inválido.
+  useEffect(() => {
+    const primeiro = ORDEM.find((c) => erros[c]);
+    if (primeiro) campos.current[primeiro]?.focus();
+  }, [erros]);
 
   const validarLocalmente = (): Erros => {
     const e: Erros = {};
@@ -129,8 +156,11 @@ export function NovaFicha({ api, aoConcluir, aoCancelar, aoFalhar }: Props) {
           await api.enviarBoasVindas(ficha.id, true);
           boasVindas = 'enviada';
         } catch (falha) {
-          if (sessaoExpirou(falha)) return aoFalhar(falha);
-          boasVindas = { falhou: falha instanceof Error ? falha.message : String(falha) };
+          // A ficha já existe: o painel avisa que o convite não saiu (e oferece tentar de novo), mesmo se a sessão venceu.
+          boasVindas = {
+            falhou: falha instanceof Error ? falha.message : String(falha),
+            causa: falha,
+          };
         }
       }
       aoConcluir({ ficha, boasVindas });
@@ -144,41 +174,54 @@ export function NovaFicha({ api, aoConcluir, aoCancelar, aoFalhar }: Props) {
     rotulo: string,
     valor: string,
     mudar: (v: string) => void,
-    extra: { type?: string; autoComplete?: string; maxLength?: number; dica?: string } = {},
+    extra: {
+      type?: string;
+      autoComplete?: string;
+      maxLength?: number;
+      dica?: string;
+      obrigatorio?: boolean;
+    } = {},
   ) => (
-    <label>
-      {rotulo}
-      <input
-        value={valor}
-        onChange={(e) => mudar(e.target.value)}
-        aria-invalid={erros[id] ? true : undefined}
-        aria-describedby={erros[id] ? `erro-${id}` : undefined}
-        type={extra.type ?? 'text'}
-        autoComplete={extra.autoComplete ?? 'off'}
-        maxLength={extra.maxLength}
-        placeholder={extra.dica}
-      />
+    <div className="campo">
+      <label>
+        {rotulo}
+        <input
+          ref={(el) => {
+            campos.current[id] = el;
+          }}
+          value={valor}
+          aria-required={extra.obrigatorio ? true : undefined}
+          onChange={(e) => mudar(e.target.value)}
+          aria-invalid={erros[id] ? true : undefined}
+          aria-describedby={erros[id] ? `erro-${id}` : undefined}
+          type={extra.type ?? 'text'}
+          autoComplete={extra.autoComplete ?? 'off'}
+          maxLength={extra.maxLength}
+          placeholder={extra.dica}
+        />
+      </label>
       {erros[id] && (
         <span id={`erro-${id}`} role="alert">
           {erros[id]}
         </span>
       )}
-    </label>
+    </div>
   );
 
   return (
     <form onSubmit={(e) => void enviar(e)} className="entrada" noValidate>
       <h2>Nova família</h2>
       <p>Para quem você atendeu pessoalmente. A ficha fica na sua instituição.</p>
-      {campo('nomeResponsavel', 'Nome do responsável', nome, setNome)}
+      {campo('nomeResponsavel', 'Nome do responsável', nome, setNome, { obrigatorio: true })}
       {campo('telefone', 'Celular (WhatsApp)', telefone, setTelefone, {
         type: 'tel',
         autoComplete: 'tel',
+        obrigatorio: true,
         dica: '(65) 99999-0000',
       })}
       {campo('cpf', 'CPF (opcional)', cpf, setCpf)}
-      {campo('municipio', 'Município', municipio, setMunicipio)}
-      {campo('uf', 'UF', uf, setUf, { maxLength: 2 })}
+      {campo('municipio', 'Município', municipio, setMunicipio, { obrigatorio: true })}
+      {campo('uf', 'UF', uf, setUf, { maxLength: 2, obrigatorio: true })}
       <fieldset>
         <legend>WhatsApp</legend>
         <label className="opcao">
@@ -196,6 +239,10 @@ export function NovaFicha({ api, aoConcluir, aoCancelar, aoFalhar }: Props) {
           <label className="opcao">
             <input
               type="checkbox"
+              ref={(el) => {
+                campos.current.consentimento = el;
+              }}
+              aria-required
               checked={consentimento}
               onChange={(e) => setConsentimento(e.target.checked)}
               aria-invalid={erros.consentimento ? true : undefined}

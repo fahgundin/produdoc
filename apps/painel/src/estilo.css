@@ -58,3 +58,7 @@ form.entrada label.opcao {
   align-items: center;
   gap: 0.5rem;
 }
+form.entrada .campo {
+  display: grid;
+  gap: 0.25rem;
+}

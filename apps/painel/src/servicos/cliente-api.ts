@@ -19,6 +19,8 @@ export class ErroDaApi extends Error {
   constructor(
     readonly codigo: string,
     mensagem: string,
+    /** Só em ENTRADA_INVALIDA: cada campo recusado pela API, com o motivo. */
+    readonly campos: readonly { campo: string; motivo: string }[] = [],
   ) {
     super(mensagem);
     this.name = 'ErroDaApi';
@@ -82,7 +84,7 @@ export function criarClienteHttp(
     if (!r.ok) {
       const erro = ErroSchema.parse(corpo);
       if (erro.codigo === 'SESSAO_INVALIDA') armazenamento.removeItem(CHAVE);
-      throw new ErroDaApi(erro.codigo, erro.mensagem);
+      throw new ErroDaApi(erro.codigo, erro.mensagem, erro.campos);
     }
     return corpo;
   };

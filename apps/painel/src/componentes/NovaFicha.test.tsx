@@ -139,13 +139,13 @@ describe('Criar ficha manualmente', () => {
     expect(api.enviarBoasVindas).not.toHaveBeenCalled();
   });
 
-  it('ENTRADA_INVALIDA aponta cada campo citado pelo contrato', async () => {
+  it('ENTRADA_INVALIDA aponta cada campo de `campos`, com o texto do painel', async () => {
     const api = apiFalsa();
     vi.mocked(api.criarFicha).mockRejectedValue(
-      new ErroDaApi(
-        'ENTRADA_INVALIDA',
-        'uf: Too big: expected string to have <=2 characters; nomeResponsavel: Too small',
-      ),
+      new ErroDaApi('ENTRADA_INVALIDA', 'mensagem que não é lida', [
+        { campo: 'uf', motivo: 'Too big' },
+        { campo: 'nomeResponsavel', motivo: 'Too small' },
+      ]),
     );
     await abrirFormulario(api);
     preencherMinimo();
@@ -154,6 +154,17 @@ describe('Criar ficha manualmente', () => {
     expect(screen.getByText('Informe o nome com pelo menos 2 letras').id).toBe(
       'erro-nomeResponsavel',
     );
+  });
+
+  it('sem `campos` (API mais antiga), ENTRADA_INVALIDA ainda é lida da mensagem', async () => {
+    const api = apiFalsa();
+    vi.mocked(api.criarFicha).mockRejectedValue(
+      new ErroDaApi('ENTRADA_INVALIDA', 'uf: Too big: expected string to have <=2 characters'),
+    );
+    await abrirFormulario(api);
+    preencherMinimo();
+    criar();
+    expect((await screen.findByText('Informe a UF com duas letras')).id).toBe('erro-uf');
   });
 
   it('erro que não é de campo aparece como mensagem geral do formulário', async () => {
@@ -172,6 +183,32 @@ describe('Criar ficha manualmente', () => {
     preencherMinimo();
     criar();
     expect(await screen.findByRole('button', { name: 'Entrar' })).toBeTruthy();
+  });
+
+  it('depois de uma tentativa com erro, marca aria-invalid e leva o foco ao primeiro campo inválido', async () => {
+    const api = apiFalsa();
+    await abrirFormulario(api);
+    for (const rotulo of ['Nome do responsável', /Celular/, 'Município', 'UF']) {
+      expect(screen.getByLabelText(rotulo).getAttribute('aria-required')).toBe('true');
+    }
+    expect(screen.getByLabelText(/CPF/).getAttribute('aria-required')).toBeNull();
+    criar();
+    const nome = await screen.findByLabelText('Nome do responsável');
+    expect(nome.getAttribute('aria-invalid')).toBe('true');
+    expect(nome.getAttribute('aria-describedby')).toBe('erro-nomeResponsavel');
+    expect(document.activeElement).toBe(nome);
+    expect(screen.getByLabelText(/CPF/).getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('erro de campo vindo da API também recebe o foco', async () => {
+    const api = apiFalsa();
+    vi.mocked(api.criarFicha).mockRejectedValue(new ErroDaApi('CPF_INVALIDO', 'CPF inválido'));
+    await abrirFormulario(api);
+    preencherMinimo();
+    criar();
+    await screen.findByText('CPF inválido');
+    expect(document.activeElement).toBe(screen.getByLabelText(/CPF/));
+    expect(screen.getByLabelText(/CPF/).getAttribute('aria-invalid')).toBe('true');
   });
 
   it('cancelar fecha o formulário sem criar nada', async () => {
@@ -246,14 +283,70 @@ describe('Boas-vindas pelo WhatsApp', () => {
     expect(await screen.findByText('Maria Souza', { selector: 'button' })).toBeTruthy();
   });
 
-  it('sessão vencida durante o envio volta para a tela de entrada', async () => {
+  it('se a falha foi só do envio, oferece tentar de novo; o reenvio avisa quando dá certo', async () => {
     const api = apiFalsa();
-    vi.mocked(api.enviarBoasVindas).mockRejectedValue(new ErroDaApi('SESSAO_INVALIDA', 'Entre'));
+    vi.mocked(api.enviarBoasVindas).mockRejectedValueOnce(new Error('WhatsApp fora do ar'));
     await abrirFormulario(api);
     preencherMinimo();
     fireEvent.click(screen.getByLabelText(/Enviar mensagem de boas-vindas/));
     fireEvent.click(screen.getByLabelText(/autorizou receber mensagens/));
     criar();
-    expect(await screen.findByRole('button', { name: 'Entrar' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /enviar as boas-vindas de novo/ }));
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'Boas-vindas enviadas a Maria Souza pelo WhatsApp.',
+    );
+    expect(api.enviarBoasVindas).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: /de novo/ })).toBeNull();
+  });
+
+  it('reenvio que falha de novo mantém a opção; se já tinham sido enviadas, encerra o aviso', async () => {
+    const api = apiFalsa();
+    vi.mocked(api.enviarBoasVindas)
+      .mockRejectedValueOnce(new Error('fora do ar'))
+      .mockRejectedValueOnce(new Error('ainda fora do ar'))
+      .mockRejectedValueOnce(new ErroDaApi('BOAS_VINDAS_JA_ENVIADAS', 'Já enviadas'));
+    await abrirFormulario(api);
+    preencherMinimo();
+    fireEvent.click(screen.getByLabelText(/Enviar mensagem de boas-vindas/));
+    fireEvent.click(screen.getByLabelText(/autorizou receber mensagens/));
+    criar();
+    fireEvent.click(await screen.findByRole('button', { name: /de novo/ }));
+    expect((await screen.findByRole('status')).textContent).toContain('ainda fora do ar');
+    fireEvent.click(screen.getByRole('button', { name: /de novo/ }));
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'As boas-vindas a Maria Souza já tinham sido enviadas.',
+    );
+    expect(screen.queryByRole('button', { name: /de novo/ })).toBeNull();
+  });
+
+  it('sessão vencida entre criar e convidar avisa que o convite não saiu e mantém o reenvio após entrar de novo', async () => {
+    const api = apiFalsa();
+    vi.mocked(api.enviarBoasVindas).mockRejectedValueOnce(
+      new ErroDaApi('SESSAO_INVALIDA', 'Entre'),
+    );
+    await abrirFormulario(api);
+    preencherMinimo();
+    fireEvent.click(screen.getByLabelText(/Enviar mensagem de boas-vindas/));
+    fireEvent.click(screen.getByLabelText(/autorizou receber mensagens/));
+    criar();
+    const aviso = await screen.findByRole('status');
+    expect(aviso.textContent).toContain('Sua sessão terminou');
+    expect(aviso.textContent).toContain(
+      'A ficha de Maria Souza foi criada, mas o convite ao WhatsApp não foi enviado.',
+    );
+    // Entra de novo (mesmo usuário): o convite pendente continua à espera.
+    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: usuario.email } });
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'demo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe(
+        'A ficha de Maria Souza foi criada, mas o convite ao WhatsApp não foi enviado.',
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /de novo/ }));
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'Boas-vindas enviadas a Maria Souza pelo WhatsApp.',
+    );
+    expect(api.enviarBoasVindas).toHaveBeenLastCalledWith('nova-1', true);
   });
 });

@@ -39,6 +39,18 @@ describe('cliente da API', () => {
     );
   });
 
+  it('ENTRADA_INVALIDA leva os `campos` estruturados para o ErroDaApi', async () => {
+    const campos = [{ campo: 'uf', motivo: 'Too big' }];
+    const buscar = vi
+      .fn()
+      .mockResolvedValue(
+        resposta(422, { codigo: 'ENTRADA_INVALIDA', mensagem: 'uf: Too big', campos }),
+      );
+    await expect(criarClienteHttp({ buscar }).buscarFicha('x')).rejects.toEqual(
+      new ErroDaApi('ENTRADA_INVALIDA', 'uf: Too big', campos),
+    );
+  });
+
   it('entrar guarda o token e as próximas requisições o enviam', async () => {
     const guarda = armazenamento();
     const buscar = vi
