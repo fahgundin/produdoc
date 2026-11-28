@@ -29,3 +29,4 @@ Append-only. Formato: `- AAAA-MM-DD — decisão — quem decidiu`. Decisões de
 - 2026-11-28 — Transcrição com o modelo `medium` na própria máquina (ADR 0010); áudio bruto apagado após 7 dias — Cuasare
 - 2026-11-28 — Antes do consentimento, o áudio recebido pode ser transcrito na própria máquina só para entender SIM ou NÃO; nada é guardado e o arquivo é apagado em seguida (#9) — Cuasare
 - 2026-11-28 — Webhook do WhatsApp grava a mensagem numa caixa de entrada antes do 200 (500 se não gravar) e a resposta numa caixa de saída antes do envio; novas tentativas com espera crescente, recuperação após reinício, esgotadas ficam guardadas; entrega pelo menos uma vez; contrato 2.7.0 (ADR 0013, #47) — fahgundin
+- 2026-11-28 — CPF é pedido como número, por texto ou áudio; foto só do RG ou da CNH. O número entra na ficha como `enviado`, não fica na conversa nem na transcrição e não vai ao extrator; CPF diferente do já cadastrado vai para uma pessoa (#73) — Cuasare

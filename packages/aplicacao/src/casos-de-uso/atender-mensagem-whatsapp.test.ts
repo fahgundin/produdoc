@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FichaFamilia } from '@produdoc/dominio';
+import { Cpf, FichaFamilia } from '@produdoc/dominio';
 import {
   DescarteDeAudioEspiao,
   ExtratorFixo,
@@ -94,7 +94,10 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
       canal: 'whatsapp',
     });
     expect(ficha?.nomeResponsavel).toBe('Zé');
-    expect(mensageiro.enviadas[1]?.texto).toMatch(/próximo passo é o CPF/);
+    expect(mensageiro.enviadas[1]?.texto).toMatch(
+      /próximo passo é o número do seu CPF.*escrito ou falado/,
+    );
+    expect(mensageiro.enviadas[1]?.texto).not.toMatch(/foto/);
   });
 
   it('NÃO registra a recusa e passa a dar só a orientação geral', async () => {
@@ -605,5 +608,64 @@ describe('AtenderMensagemWhatsApp: foto de documento', () => {
     const { caso, mensageiro } = await preparar({ recusado });
     expect((await caso.executar(foto)).acao).toBe('arquivo-recusado');
     expect(mensageiro.enviadas.at(-1)?.texto).toMatch(aviso);
+  });
+});
+
+describe('AtenderMensagemWhatsApp: CPF por texto ou áudio (#73)', () => {
+  const CPF = '52998224725';
+  const FALADO = 'cinco dois nove nove oito dois dois quatro sete dois cinco';
+  const preparar = async (transcricao = FALADO) => {
+    const extrator = new ExtratorFixo();
+    const extrair = vi.spyOn(extrator, 'extrair');
+    const m = montar(transcricao, extrator);
+    await semearComAceite(m.repositorio);
+    const ficha = async () => (await m.repositorio.buscarPorId('ficha-1'))!;
+    const documentoCpf = async () => (await ficha()).documentos.find((d) => d.tipo === 'cpf');
+    return { ...m, extrair, ficha, documentoCpf };
+  };
+
+  it.each([
+    ['texto', texto('529.982.247-25')],
+    ['áudio', audio],
+  ])('por %s: guarda na ficha, marca como enviado e segue', async (_tipo, mensagem) => {
+    const { caso, mensageiro, transcricoes, extrair, ficha, documentoCpf } = await preparar();
+    expect((await caso.executar(mensagem)).acao).toBe('documento-recebido');
+    expect((await ficha()).cpf?.valor).toBe(CPF);
+    expect(await documentoCpf()).toMatchObject({ situacao: 'enviado' });
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/Anotei o seu CPF.*RG ou a CNH.*foto/);
+    const guardado = JSON.stringify([
+      (await ficha()).eventos,
+      await transcricoes.listarPorFicha('ficha-1'),
+    ]);
+    expect(guardado).not.toMatch(/52998224725|529\.982\.247-25|cinco dois nove/);
+    expect(guardado).toContain('***.982.247-**');
+    expect(extrair).not.toHaveBeenCalled();
+  });
+
+  it('número errado: pede para repetir e não guarda', async () => {
+    const { caso, mensageiro, ficha, documentoCpf } = await preparar();
+    await caso.executar(texto('529.982.247-26'));
+    expect((await ficha()).cpf).toBeUndefined();
+    expect(await documentoCpf()).toMatchObject({ situacao: 'pendente' });
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/não consegui confirmar.*11 números/i);
+    expect(JSON.stringify((await ficha()).eventos)).not.toContain('529.982.247-26');
+  });
+
+  it('CPF diferente do cadastrado não sobrescreve: vai para uma pessoa', async () => {
+    const { caso, repositorio, ficha, documentoCpf } = await preparar();
+    const f = await ficha();
+    f.informarCpf(Cpf.criar('11144477735'), new Date('2026-11-28T12:00:00Z'));
+    f.atualizarDocumento('cpf', 'pendente', new Date('2026-11-28T12:00:00Z'));
+    await repositorio.salvar(f);
+    expect((await caso.executar(texto(CPF))).acao).toBe('encaminhado-para-humano');
+    expect((await ficha()).cpf?.valor).toBe('11144477735');
+    expect(await documentoCpf()).toMatchObject({ situacao: 'pendente' });
+  });
+
+  it('com o CPF já enviado, um número solto não é lido como CPF', async () => {
+    const { caso, ficha } = await preparar();
+    await caso.executar(texto(CPF));
+    expect((await caso.executar(texto('11144477735'))).acao).toBe('proximo-passo-enviado');
+    expect((await ficha()).cpf?.valor).toBe(CPF);
   });
 });

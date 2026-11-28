@@ -1,3 +1,4 @@
+import { Cpf } from '../compartilhado/cpf';
 import { describe, expect, it } from 'vitest';
 import type { ErroDeDominio } from '../compartilhado/erro-de-dominio';
 import { FichaFamilia, type DadosNovaFicha, type FotoDaFicha } from './ficha-familia';
@@ -168,5 +169,41 @@ describe('FichaFamilia: anexos', () => {
     f.atualizarDocumento('cpf', 'conferido', agora);
     f.anexarDocumento('cpf', 'y.jpg', agora);
     expect(cpf(f)).toMatchObject({ situacao: 'conferido', anexo: 'y.jpg' });
+  });
+});
+
+describe('FichaFamilia.informarCpf (#73)', () => {
+  const agora = new Date('2026-11-28T12:00:00Z');
+  const nova = () =>
+    FichaFamilia.criar({
+      id: 'f',
+      nomeResponsavel: 'Família Exemplo',
+      telefone: '5565999990009',
+      municipio: '',
+      uf: 'MT',
+      origem: 'whatsapp',
+      agora,
+    });
+  const cpf = Cpf.criar('52998224725');
+  const outro = Cpf.criar('11144477735');
+  const situacao = (f: FichaFamilia) => f.documentos.find((d) => d.tipo === 'cpf')?.situacao;
+
+  it('guarda o CPF como enviado e não desfaz a conferência', () => {
+    const f = nova();
+    expect(f.informarCpf(cpf, agora)).toBe(true);
+    expect(situacao(f)).toBe('enviado');
+    f.atualizarDocumento('cpf', 'conferido', agora);
+    expect(f.informarCpf(cpf, agora)).toBe(true);
+    expect(situacao(f)).toBe('conferido');
+  });
+
+  it('só troca um CPF diferente se o atual estiver irregular', () => {
+    const f = nova();
+    f.informarCpf(cpf, agora);
+    expect(f.informarCpf(outro, agora)).toBe(false);
+    expect(f.cpf).toEqual(cpf);
+    f.atualizarDocumento('cpf', 'irregular', agora, 'número errado');
+    expect(f.informarCpf(outro, agora)).toBe(true);
+    expect(f.cpf).toEqual(outro);
   });
 });

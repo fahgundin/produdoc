@@ -279,6 +279,21 @@ export class FichaFamilia {
     this._atualizadaEm = agora;
   }
 
+  /**
+   * CPF que a própria família escreveu ou falou: fica `enviado`, para uma pessoa conferir.
+   * Não troca um CPF diferente já cadastrado (a menos que ele esteja irregular): devolve `false`.
+   */
+  informarCpf(cpf: Cpf, agora: Date): boolean {
+    const { situacao } = this._documentos.get('cpf')!;
+    if (this._cpf && this._cpf.valor !== cpf.valor && situacao !== 'irregular') return false;
+    this._cpf = cpf;
+    if (situacao !== 'conferido') {
+      this.atualizarDocumento('cpf', 'enviado', agora, undefined, AUTOR_AGRICULTOR);
+    }
+    this._atualizadaEm = agora;
+    return true;
+  }
+
   /** Arquivo recebido da família. Não desfaz a conferência já feita por uma pessoa. */
   anexarDocumento(tipo: TipoDeDocumento, anexo: string, agora: Date): void {
     const atual = this._documentos.get(tipo)!;
