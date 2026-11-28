@@ -81,7 +81,8 @@ O `autor` de cada evento é o usuário da sessão (até a v0.3.0 ele vinha no co
 Campos: `comunidade`, `areaHectares`, `tipoDePosse`, `atividades`, `rendaAnualEstimada`, `membros`.
 Só aparecem os já informados. Cada um tem `valor`, `origem` (`audio`, `texto`, `foto`, `intermediario`),
 `confirmacao` (`rascunho`, `confirmado-pelo-agricultor`, `confirmado-pelo-intermediario`),
-`registradoEm`, `confirmadoEm` e `historico` (versões anteriores, com `substituidoEm`).
+`registradoEm`, `confirmadoEm`, `precisaRevisao` e `historico` (versões anteriores, com `substituidoEm`).
+`precisaRevisao` (desde a v2.1.0) é `true` quando o dado veio da fala do agricultor com confiança baixa e o intermediário deve conferir; some quando ele confirma ou corrige (ADR 0008).
 Membros saem com `cpfMascarado`; o CPF aberto só é aceito na entrada.
 
 **Dados pessoais:** CPF (do responsável e dos membros) só sai mascarado (`cpfMascarado`). Nunca acrescente CPF aberto a um contrato.
@@ -101,14 +102,15 @@ Membros saem com `cpfMascarado`; o CPF aberto só é aceito na entrada.
 As interfaces em [`packages/aplicacao/src/portas`](../../packages/aplicacao/src/portas) são o contrato
 entre o núcleo e a infraestrutura. Cada porta tem um comentário com o que garante.
 
-| Porta                     | Garante                                                                                                                     | Adaptadores                                           |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `RepositorioDeFichas`     | salvar/buscar por id e telefone (com ou sem o nono dígito)/listar com filtro; devolve cópias (sem referência compartilhada) | em memória (MVP)                                      |
-| `Mensageiro`              | envia texto a um telefone no formato `55DDDNÚMERO` (com ou sem o nono dígito)                                               | Evolution API, console (dev), espião (teste)          |
-| `ConsultaDeEmbargos`      | embargos ativos do Ibama por CPF sobre base já carregada, com a data da base; base ausente = erro, nunca "sem embargo"      | arquivo indexado (`embargos:atualizar`), fixo (teste) |
-| `ConsentimentoDeConsulta` | se a ficha consentiu com consultas automáticas (#9)                                                                         | nenhum consentimento (até a #9), fixo (teste)         |
-| `Transcritor`             | devolve texto de um áudio; o resultado é **rascunho**                                                                       | indisponível (MVP), fixo (teste)                      |
-| `Relogio`, `GeradorDeId`  | tempo e ids injetáveis para testes determinísticos                                                                          | sistema/UUID, fixo/sequencial                         |
+| Porta                     | Garante                                                                                                                                           | Adaptadores                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `RepositorioDeFichas`     | salvar/buscar por id e telefone (com ou sem o nono dígito)/listar com filtro; devolve cópias (sem referência compartilhada)                       | em memória (MVP)                                                          |
+| `Mensageiro`              | envia texto a um telefone no formato `55DDDNÚMERO` (com ou sem o nono dígito)                                                                     | Evolution API, console (dev), espião (teste)                              |
+| `ConsultaDeEmbargos`      | embargos ativos do Ibama por CPF sobre base já carregada, com a data da base; base ausente = erro, nunca "sem embargo"                            | arquivo indexado (`embargos:atualizar`), fixo (teste)                     |
+| `ConsentimentoDeConsulta` | se a ficha consentiu com consultas automáticas (#9)                                                                                               | nenhum consentimento (até a #9), fixo (teste)                             |
+| `Transcritor`             | devolve texto de um áudio; o resultado é **rascunho**                                                                                             | indisponível (MVP), fixo (teste)                                          |
+| `ExtratorDeDados`         | sugere valores para campos vazios a partir da fala, com confiança e trecho; não grava; só recebe a fala e nomes de campos (nunca CPF ou telefone) | por regras (padrão), Claude (opcional, `ANTHROPIC_API_KEY`), fixo (teste) |
+| `Relogio`, `GeradorDeId`  | tempo e ids injetáveis para testes determinísticos                                                                                                | sistema/UUID, fixo/sequencial                                             |
 
 Mudar a assinatura de uma porta exige atualizar todos os adaptadores e dublês no mesmo PR.
 Adaptador novo de persistência tem de passar na bateria `apps/api/test/contratos-das-portas.ts`, que roda contra a memória e o PostgreSQL ([docs/persistencia.md](../persistencia.md)).
