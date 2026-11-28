@@ -49,6 +49,17 @@ export class AcessoAFichas {
     return ficha;
   }
 
+  /**
+   * Relê a ficha sem nova entrada na trilha (o acesso já foi registrado em `abrir`).
+   * Usado depois de uma chamada de rede demorada, para aplicar o evento sobre a versão mais recente
+   * em vez de sobrescrever o que outra pessoa gravou nesse meio-tempo. Não é bloqueio otimista (#15).
+   */
+  async recarregar(fichaId: string): Promise<FichaFamilia> {
+    const ficha = await this.repositorio.buscarPorId(fichaId);
+    if (!ficha) throw new ErroDeAplicacao('FICHA_NAO_ENCONTRADA', 'Ficha não encontrada');
+    return ficha;
+  }
+
   async salvar(ficha: FichaFamilia): Promise<void> {
     await this.repositorio.salvar(ficha);
   }

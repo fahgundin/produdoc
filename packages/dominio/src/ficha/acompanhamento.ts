@@ -1,3 +1,6 @@
+import type { NomeDoCampo } from './dados-cadastrais';
+import type { SituacaoDeDocumento, TipoDeDocumento } from './documento';
+
 /** Por onde a ficha nasceu. A ficha pode ser criada sem WhatsApp, direto pelo intermediário. */
 export type OrigemDaFicha = 'whatsapp' | 'painel';
 
@@ -37,8 +40,13 @@ export const ETAPA_INICIAL: Record<OrigemDaFicha, Etapa> = {
   painel: 'em-conferencia',
 };
 
-/** Quem fez a ação: `sistema` para automações, ou o id do intermediário. */
+/** Quem fez a ação: `sistema` (automações), `agricultor` (mensagem recebida) ou o id do intermediário. */
 export type Autor = string;
+export const AUTOR_SISTEMA: Autor = 'sistema';
+export const AUTOR_AGRICULTOR: Autor = 'agricultor';
+
+/** Mensagem do agricultor: texto digitado ou transcrição de áudio (rascunho, nunca vira dado sem confirmação). */
+export type FormatoDaMensagem = 'texto' | 'transcricao';
 
 export interface Atribuicao {
   instituicaoId: string;
@@ -63,6 +71,44 @@ export type EventoDaFicha =
       instituicaoId: string;
       intermediarioId?: string;
       observacao?: string;
+    }
+  | {
+      tipo: 'mensagem-recebida';
+      em: Date;
+      autor: Autor;
+      formato: FormatoDaMensagem;
+      /** Texto com CPF mascarado (LGPD): o CPF só entra na ficha pelo campo próprio. */
+      texto: string;
+      /** Id da mensagem no WhatsApp: a mesma mensagem pode ser entregue mais de uma vez. */
+      idExterno?: string;
+      /** Foi passada para uma pessoa (pedido de ajuda): fica em destaque até alguém responder. */
+      encaminhada: boolean;
+    }
+  | {
+      tipo: 'mensagem-enviada';
+      em: Date;
+      autor: Autor;
+      /** Texto com CPF mascarado. */
+      texto: string;
+      /** `true` para respostas do bot e avisos; só a resposta de uma pessoa encerra o destaque. */
+      automatica: boolean;
+    }
+  | {
+      tipo: 'documento-alterado';
+      em: Date;
+      autor: Autor;
+      documento: TipoDeDocumento;
+      de: SituacaoDeDocumento;
+      para: SituacaoDeDocumento;
+      observacao?: string;
+    }
+  /** Só o nome do campo: o valor (que pode ter CPF) fica no histórico do dado, não na linha do tempo. */
+  | {
+      tipo: 'dado-alterado';
+      em: Date;
+      autor: Autor;
+      campo: NomeDoCampo;
+      acao: 'registrado' | 'confirmado';
     }
   | {
       /** Convite ao WhatsApp enviado pelo painel, com o consentimento declarado por quem atende (#20). */

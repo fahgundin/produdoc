@@ -92,7 +92,7 @@ a base legal da LGPD (ver "Perguntas em aberto").
 - [ ] Transcrição de áudio (adaptador da porta `Transcritor`)
 - [ ] Coleta por áudio guiada, uma pergunta por vez, com extração dos dados cadastrais (#11, #12)
 - [ ] Devolutiva ao agricultor dos dados extraídos, para confirmar ou corrigir (#13)
-- [ ] Fila de atendimento humano para mensagens encaminhadas
+- [x] Fila de atendimento humano para mensagens encaminhadas (destaque até uma pessoa responder, #21)
 
 ### Frente 2 — Painel do intermediário
 
@@ -105,6 +105,7 @@ a base legal da LGPD (ver "Perguntas em aberto").
 - [ ] Caixa de leads: qualificar, atribuir, descartar (#17)
 - [ ] Cadastro de regulamentações e modelos de checklist; checklist próprio de cada ficha (#5, #25)
 - [ ] Agente de IA validador do lead (#26) e roteamento do lead (#27)
+- [x] Linha do tempo da ficha (mensagens, etapa, documento e campo) e resposta ao agricultor pelo painel
 - [x] Autenticação do intermediário e visibilidade por instituição (logins de demonstração no README)
 - [x] Persistência real (PostgreSQL), com memória como alternativa de desenvolvimento
 

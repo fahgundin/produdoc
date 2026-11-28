@@ -1,5 +1,5 @@
 import type { FichaDetalheDto, FichaResumoDto, UsuarioDto } from '@produdoc/contratos';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FichaDaFamilia } from './componentes/FichaDaFamilia';
 import { FilaDeFichas } from './componentes/FilaDeFichas';
 import { mensagemDeConclusao, NovaFicha } from './componentes/NovaFicha';
@@ -16,7 +16,13 @@ interface Props {
 export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
   const [usuario, setUsuario] = useState<UsuarioDto | null | undefined>(undefined);
   const [fichas, setFichas] = useState<FichaResumoDto[]>([]);
-  const [aberta, setAberta] = useState<FichaDetalheDto | null>(null);
+  const [aberta, setAbertaNoEstado] = useState<FichaDetalheDto | null>(null);
+  // Id da ficha aberta agora: resposta que chega depois de o usuário voltar ou abrir outra ficha é descartada.
+  const abertaId = useRef<string | null>(null);
+  const setAberta = useCallback((ficha: FichaDetalheDto | null) => {
+    abertaId.current = ficha?.id ?? null;
+    setAbertaNoEstado(ficha);
+  }, []);
   const [erro, setErro] = useState<string | null>(null);
   const [criando, setCriando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -27,17 +33,20 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
     usuarioId: string;
   } | null>(null);
 
-  const tratar = useCallback((e: unknown, complemento?: string) => {
-    if (sessaoExpirou(e)) {
-      setUsuario(null);
-      setAberta(null);
-      setCriando(false);
-      setAviso(null);
-      setErro(['Sua sessão terminou. Entre novamente.', complemento].filter(Boolean).join(' '));
-      return;
-    }
-    setErro(e instanceof Error ? e.message : String(e));
-  }, []);
+  const tratar = useCallback(
+    (e: unknown, complemento?: string) => {
+      if (sessaoExpirou(e)) {
+        setUsuario(null);
+        setAberta(null);
+        setCriando(false);
+        setAviso(null);
+        setErro(['Sua sessão terminou. Entre novamente.', complemento].filter(Boolean).join(' '));
+        return;
+      }
+      setErro(e instanceof Error ? e.message : String(e));
+    },
+    [setAberta],
+  );
 
   const recarregar = useCallback(
     () => api.listarFichas().then(setFichas).catch(tratar),
@@ -133,12 +142,32 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
       {aberta ? (
         <FichaDaFamilia
           ficha={aberta}
+          usuarioId={usuario.id}
           aoVoltar={() => {
             setAberta(null);
             void recarregar();
           }}
+          aoResponder={(texto) =>
+            api.responderAoAgricultor(aberta.id, texto).then(
+              (ficha) => {
+                // A mensagem saiu de qualquer jeito; só atualiza a tela se ainda for a mesma ficha.
+                if (abertaId.current === ficha.id) setAberta(ficha);
+                setErro(null);
+                return true;
+              },
+              (e: unknown) => {
+                tratar(e);
+                return false;
+              },
+            )
+          }
           aoAtualizar={(tipo, situacao, obs) =>
-            api.atualizarDocumento(aberta.id, tipo, situacao, obs).then(setAberta).catch(tratar)
+            api
+              .atualizarDocumento(aberta.id, tipo, situacao, obs)
+              .then((ficha) => {
+                if (abertaId.current === ficha.id) setAberta(ficha);
+              })
+              .catch(tratar)
           }
         />
       ) : (

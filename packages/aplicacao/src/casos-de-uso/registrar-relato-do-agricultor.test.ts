@@ -119,6 +119,29 @@ describe('RegistrarRelatoDoAgricultor', () => {
     expect(ficha?.dados.preenchidos()).toEqual([]);
   });
 
+  it('corrida: o que é gravado durante a extração não é apagado pelo relato', async () => {
+    let gravarNoMeio = async () => {};
+    const lento: ExtratorDeDados = {
+      extrair: async () => {
+        await gravarNoMeio();
+        return { sugestoes: [sugestao(0.9)], naoSabe: [] };
+      },
+    };
+    const { repositorio, caso } = await montar({ sugestoes: [], naoSabe: [] }, lento);
+    gravarNoMeio = async () => {
+      const f = (await repositorio.buscarPorId('ficha-1'))!;
+      f.registrarMensagemAutomatica('chegou no meio', new Date('2026-11-28T11:30:00Z'));
+      await repositorio.salvar(f);
+    };
+    await caso.executar({ fichaId: 'ficha-1', texto: 'dez hectares', origem: 'texto' });
+    const salva = await repositorio.buscarPorId('ficha-1');
+    expect(salva?.eventos.map((e) => e.tipo).slice(-2)).toEqual([
+      'mensagem-enviada',
+      'dado-alterado',
+    ]);
+    expect(salva?.dados.campo('areaHectares')?.valor).toBe(10);
+  });
+
   it('falha do extrator não derruba o atendimento', async () => {
     const quebrado: ExtratorDeDados = {
       extrair: async () => {
