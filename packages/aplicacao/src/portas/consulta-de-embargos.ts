@@ -24,6 +24,7 @@ export interface ResultadoDaConsultaDeEmbargos {
  * - consulta uma base já carregada (carga periódica), nunca a rede a cada chamada;
  * - `termos` traz só embargos ativos do CPF informado (11 dígitos), em ordem estável;
  * - `dataDaBase` é a data da base usada, para registrar junto ao resultado;
+ * - base com data inválida ou no futuro conta como não carregada (nunca é "recente");
  * - base não carregada: lança `ErroDeAplicacao('BASE_DE_EMBARGOS_INDISPONIVEL')`. Nunca devolve
  *   "sem embargo" por falta de dados.
  */
@@ -40,7 +41,7 @@ export interface ConsentimentoDeConsulta {
 }
 
 /**
- * Porta de entrada da regra de quando a checagem de embargo pode rodar (decisão do dono em #45: desligada
+ * Porta de saída (consultada pelo caso de uso) da regra de quando a checagem de embargo pode rodar (decisão do dono em #45: desligada
  * até o consentimento da #9; ligada só para demonstração, só com ficha fictícia).
  *
  * Garante:

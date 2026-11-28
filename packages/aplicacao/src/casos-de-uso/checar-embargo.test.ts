@@ -151,12 +151,22 @@ describe('ChecarEmbargoDaFicha (política e observação)', () => {
   });
 
   it('ficha que a política não permite: não consulta nem grava', async () => {
-    const { repositorio, consulta, caso } = await montar({ recusadas: ['limpa'] });
+    const { repositorio, trilha, consulta, caso } = await montar({ recusadas: ['limpa'] });
     await expect(caso.executar({ ator, fichaId: 'limpa' })).rejects.toMatchObject({
       codigo: 'CHECAGEM_SO_FICHA_FICTICIA',
     });
     expect(consulta.consultas).toEqual([]);
+    // Recusada pela política: nada de "alterou" falso na trilha.
+    expect(trilha.registros).toEqual([]);
     expect((await doc(repositorio, 'limpa'))?.situacao).toBe('pendente');
+  });
+
+  it('ficha de outra instituição segue 404 (a política não revela que ela existe) e sem trilha', async () => {
+    const { trilha, caso } = await montar({ recusadas: ['limpa'] });
+    await expect(
+      caso.executar({ ator: ATORES.tecnicoDaEmpaer, fichaId: 'limpa' }),
+    ).rejects.toMatchObject({ codigo: 'FICHA_NAO_ENCONTRADA' });
+    expect(trilha.registros).toEqual([]);
   });
 
   it('observação cita os 5 termos mais recentes, sem repetir, e "e mais N"', async () => {

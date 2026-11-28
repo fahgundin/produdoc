@@ -37,8 +37,12 @@ const configEmbargos = configDosEmbargos(process.env);
 const embargos = new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos(), {
   idadeMaximaDias: configEmbargos.idadeMaximaDias,
 });
-const { app, dependencias } = montarApp({ ...persistencia, debug, consultaDeEmbargos: embargos });
-for (const aviso of configEmbargos.avisos) app.log.warn(aviso);
+const { app, dependencias } = montarApp({
+  ...persistencia,
+  debug,
+  consultaDeEmbargos: embargos,
+  embargos: configEmbargos, // os avisos de valor inválido são logados por montarApp
+});
 app.log.info(
   configEmbargos.checagemLigada
     ? 'Checagem de embargo LIGADA (EMBARGOS_CHECAGEM=sim): só demonstração, só fichas fictícias.'
@@ -50,6 +54,10 @@ const registrarCarga = (motivo: Awaited<ReturnType<typeof embargos.recarregarSeM
   else if (motivo === 'ausente')
     app.log.warn(
       'Base de embargos do Ibama ausente: rode "pnpm --filter @produdoc/api embargos:atualizar".',
+    );
+  else if (motivo === 'ilegivel')
+    app.log.error(
+      'Base de embargos do Ibama ilegível (permissão ou caminho): confira EMBARGOS_BASE_ARQUIVO.',
     );
   else if (motivo === 'corrompida')
     app.log.error('Base de embargos do Ibama corrompida: gere-a de novo com embargos:atualizar.');
