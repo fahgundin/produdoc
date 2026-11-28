@@ -162,13 +162,13 @@ describe('FichaFamilia: anexos', () => {
   it('anexo muda para enviado e sobrevive à conferência; não desfaz o conferido', () => {
     const f = nova();
     f.guardarArquivoSemTipo('x.jpg', agora);
-    expect(FichaFamilia.restaurar(f.foto()).arquivoSemTipo).toBe('x.jpg');
-    f.anexarDocumento('cpf', 'x.jpg', agora);
-    expect(f.arquivoSemTipo).toBeUndefined();
-    expect(cpf(f)).toMatchObject({ situacao: 'enviado', anexo: 'x.jpg' });
+    expect(FichaFamilia.restaurar(f.foto()).arquivosSemTipo).toEqual(['x.jpg']);
+    f.classificarArquivosSemTipo('cpf', agora);
+    expect(f.arquivosSemTipo).toEqual([]);
+    expect(cpf(f)).toMatchObject({ situacao: 'enviado', anexos: ['x.jpg'] });
     f.atualizarDocumento('cpf', 'conferido', agora);
     f.anexarDocumento('cpf', 'y.jpg', agora);
-    expect(cpf(f)).toMatchObject({ situacao: 'conferido', anexo: 'y.jpg' });
+    expect(cpf(f)).toMatchObject({ situacao: 'conferido', anexos: ['x.jpg', 'y.jpg'] });
   });
 });
 
@@ -205,5 +205,53 @@ describe('FichaFamilia.informarCpf (#73)', () => {
     f.atualizarDocumento('cpf', 'irregular', agora, 'número errado');
     expect(f.informarCpf(outro, agora)).toBe(true);
     expect(f.cpf).toEqual(outro);
+  });
+});
+
+describe('FichaFamilia: frente e verso (#80)', () => {
+  const agora = new Date('2026-11-28T12:00:00Z');
+  const nova = () =>
+    FichaFamilia.criar({
+      id: 'f',
+      nomeResponsavel: 'Família Exemplo',
+      telefone: '5565999990009',
+      municipio: '',
+      uf: 'MT',
+      origem: 'whatsapp',
+      agora,
+    });
+  const identidade = (f: FichaFamilia) => f.documentos.find((d) => d.tipo === 'identidade');
+
+  it('guarda todos os arquivos, sem repetir o mesmo', () => {
+    const f = nova();
+    for (const a of ['frente.jpg', 'verso.jpg', 'verso.jpg'])
+      f.anexarDocumento('identidade', a, agora);
+    expect(identidade(f)?.anexos).toEqual(['frente.jpg', 'verso.jpg']);
+  });
+
+  it('os pendentes se acumulam e vão todos para o tipo informado', () => {
+    const f = nova();
+    f.guardarArquivoSemTipo('frente.jpg', agora);
+    f.guardarArquivoSemTipo('verso.jpg', agora);
+    f.anexarDocumento('car', 'car.pdf', agora);
+    expect(f.arquivosSemTipo).toEqual(['frente.jpg', 'verso.jpg']);
+    f.classificarArquivosSemTipo('identidade', agora);
+    expect(identidade(f)?.anexos).toEqual(['frente.jpg', 'verso.jpg']);
+    expect(f.arquivosSemTipo).toEqual([]);
+  });
+
+  it('lê a ficha gravada no formato antigo, com um arquivo só', () => {
+    const foto = nova().foto();
+    const antiga = {
+      ...foto,
+      arquivoSemTipo: 'solto.jpg',
+      documentos: foto.documentos.map((d) =>
+        d.tipo === 'identidade' ? { ...d, anexo: 'frente.jpg' } : d,
+      ),
+    };
+    const f = FichaFamilia.restaurar(antiga);
+    expect(identidade(f)).toMatchObject({ anexos: ['frente.jpg'] });
+    expect(identidade(f)).not.toHaveProperty('anexo');
+    expect(f.arquivosSemTipo).toEqual(['solto.jpg']);
   });
 });

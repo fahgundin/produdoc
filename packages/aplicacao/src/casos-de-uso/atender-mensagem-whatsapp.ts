@@ -18,6 +18,7 @@ import type { RegistrarRelatoDoAgricultor } from './registrar-relato-do-agricult
 import {
   ARQUIVO_GRANDE_DEMAIS,
   ARQUIVO_NAO_RECEBIDO,
+  CONVITE_AO_OUTRO_LADO,
   CPF_ANOTADO,
   CPF_NAO_CONFERE,
   FORMATO_NAO_ACEITO,
@@ -79,6 +80,9 @@ const PEDIDO_DE_EXCLUSAO = /(apag|exclu)\S*.*\bdados\b/i;
 const CHAMAR_PESSOA = 'Certo. Vou chamar uma pessoa para falar com você por aqui.';
 const PEDIU_AJUDA_SEM_ACEITE = '[pediu ajuda antes do consentimento]';
 const NOME_PROVISORIO = 'Agricultor(a)';
+
+const temArquivo = (ficha: FichaFamilia, tipo: TipoDeDocumento) =>
+  !!ficha.documentos.find((d) => d.tipo === tipo)?.anexos?.length;
 
 /**
  * Só lê um número como CPF se ele ainda falta e é o próximo passo, ou se a pessoa disse "CPF":
@@ -208,8 +212,10 @@ export class AtenderMensagemWhatsApp {
     if (!naoEntendido && PEDIDO_DE_EXCLUSAO.test(texto))
       return this.registrarExclusao(existente, responder);
     const escolhido = TIPOS_POR_NUMERO[Number(/^\s*([1-9])[\s.)]*$/.exec(texto)?.[1]) - 1];
-    if (existente.arquivoSemTipo && escolhido) {
-      return this.anexar(existente, escolhido, existente.arquivoSemTipo, responder);
+    if (existente.arquivosSemTipo.length && escolhido) {
+      const primeiros = !temArquivo(existente, escolhido);
+      existente.classificarArquivosSemTipo(escolhido, agora());
+      return this.confirmarRecebimento(existente, escolhido, primeiros, responder);
     }
 
     const formato = mensagem.tipo === 'audio' ? 'transcricao' : 'texto';
@@ -345,7 +351,11 @@ export class AtenderMensagemWhatsApp {
       return recusar(ARQUIVO_NAO_RECEBIDO);
     }
     const tipo = await this.leitor.identificar(referencia).catch(() => undefined);
-    if (tipo && tipo !== 'consulta-embargo') return this.anexar(ficha, tipo, referencia, responder);
+    if (tipo && tipo !== 'consulta-embargo') {
+      const primeiro = !temArquivo(ficha, tipo);
+      ficha.anexarDocumento(tipo, referencia, this.relogio.agora());
+      return this.confirmarRecebimento(ficha, tipo, primeiro, responder);
+    }
 
     ficha.guardarArquivoSemTipo(referencia, this.relogio.agora());
     await this.repositorio.salvar(ficha);
@@ -353,17 +363,17 @@ export class AtenderMensagemWhatsApp {
     return { acao: 'documento-a-identificar', fichaId: ficha.id };
   }
 
-  private async anexar(
+  private async confirmarRecebimento(
     ficha: FichaFamilia,
     tipo: TipoDeDocumento,
-    referencia: string,
+    primeiro: boolean,
     responder: Responder,
   ): Promise<ResultadoDoAtendimento> {
-    ficha.anexarDocumento(tipo, referencia, this.relogio.agora());
     await this.repositorio.salvar(ficha);
+    const outroLado = tipo === 'identidade' && primeiro ? ` ${CONVITE_AO_OUTRO_LADO}` : '';
     await responder(
       ficha,
-      `Recebi ${NOME_SIMPLES[tipo]}. Um técnico vai conferir. ${textoDoProximoPasso(ficha)}`,
+      `Recebi ${NOME_SIMPLES[tipo]}. Um técnico vai conferir.${outroLado} ${textoDoProximoPasso(ficha)}`,
     );
     return { acao: 'documento-recebido', fichaId: ficha.id };
   }

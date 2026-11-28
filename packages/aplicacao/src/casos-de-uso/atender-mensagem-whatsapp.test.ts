@@ -551,7 +551,11 @@ describe('AtenderMensagemWhatsApp: download da mídia', () => {
 
 describe('AtenderMensagemWhatsApp: foto de documento', () => {
   const foto = { tipo: 'arquivo', telefone, referencia: 'MSG9' } as const;
-  const preparar = async (recebido: ArquivoRecebido, tipo?: 'cpf', aceitar = true) => {
+  const preparar = async (
+    recebido: ArquivoRecebido,
+    tipo?: 'cpf' | 'identidade',
+    aceitar = true,
+  ) => {
     const repositorio = new RepositorioDeFichasEmMemoria();
     const mensageiro = new MensageiroEspiao();
     const relogio = new RelogioFixo();
@@ -568,7 +572,10 @@ describe('AtenderMensagemWhatsApp: foto de documento', () => {
       undefined,
       {
         baixarAudio: async (id) => id,
-        baixarArquivo: async (id) => (baixados.push(id), recebido),
+        baixarArquivo: async (id) => (
+          baixados.push(id),
+          'referencia' in recebido && id !== 'MSG9' ? { referencia: `${id}.jpg` } : recebido
+        ),
       },
       { identificar: async () => tipo },
     );
@@ -588,7 +595,7 @@ describe('AtenderMensagemWhatsApp: foto de documento', () => {
   it('reconhecido: vira enviado (nunca conferido) e recebe o próximo passo', async () => {
     const { caso, mensageiro, documento } = await preparar({ referencia: 'a.jpg' }, 'cpf');
     expect((await caso.executar(foto)).acao).toBe('documento-recebido');
-    expect(await documento('cpf')).toMatchObject({ situacao: 'enviado', anexo: 'a.jpg' });
+    expect(await documento('cpf')).toMatchObject({ situacao: 'enviado', anexos: ['a.jpg'] });
     expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/Recebi o CPF.*RG/);
   });
 
@@ -598,7 +605,24 @@ describe('AtenderMensagemWhatsApp: foto de documento', () => {
     expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/1\) o CPF.*6\) o CAR/);
     expect(mensageiro.enviadas.at(-1)?.texto).not.toMatch(/embargo/);
     expect((await caso.executar(texto('6'))).acao).toBe('documento-recebido');
-    expect(await documento('car')).toMatchObject({ situacao: 'enviado', anexo: 'a.pdf' });
+    expect(await documento('car')).toMatchObject({ situacao: 'enviado', anexos: ['a.pdf'] });
+  });
+
+  it('frente e verso: os dois ficam, e o convite ao outro lado só aparece na primeira', async () => {
+    const { caso, mensageiro, documento } = await preparar({ referencia: 'a.jpg' }, 'identidade');
+    await caso.executar(foto);
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/Se faltou algum lado/);
+    await caso.executar({ ...foto, referencia: 'VERSO' });
+    expect(mensageiro.enviadas.at(-1)?.texto).not.toMatch(/Se faltou algum lado/);
+    expect(await documento('identidade')).toMatchObject({ anexos: ['a.jpg', 'VERSO.jpg'] });
+  });
+
+  it('duas fotos não reconhecidas: um número vale para as duas', async () => {
+    const { caso, documento } = await preparar({ referencia: 'a.jpg' });
+    await caso.executar(foto);
+    await caso.executar({ ...foto, referencia: 'VERSO' });
+    await caso.executar(texto('2'));
+    expect(await documento('identidade')).toMatchObject({ anexos: ['a.jpg', 'VERSO.jpg'] });
   });
 
   it.each([
@@ -632,7 +656,9 @@ describe('AtenderMensagemWhatsApp: CPF por texto ou áudio (#73)', () => {
     expect((await caso.executar(mensagem)).acao).toBe('documento-recebido');
     expect((await ficha()).cpf?.valor).toBe(CPF);
     expect(await documentoCpf()).toMatchObject({ situacao: 'enviado' });
-    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(/Anotei o seu CPF.*RG ou a CNH.*foto/);
+    expect(mensageiro.enviadas.at(-1)?.texto).toMatch(
+      /Anotei o seu CPF.*RG ou a CNH.*frente e do verso.*documento aberto/,
+    );
     const guardado = JSON.stringify([
       (await ficha()).eventos,
       await transcricoes.listarPorFicha('ficha-1'),
