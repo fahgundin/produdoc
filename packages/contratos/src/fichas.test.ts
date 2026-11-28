@@ -21,6 +21,7 @@ describe('contratos', () => {
       '/fichas/{id}/dados/{campo}/confirmacao',
       '/fichas/{id}/documentos/{tipo}',
       '/fichas/{id}/etapa',
+      '/fichas/{id}/mensagens',
       '/sessoes',
       '/sessoes/atual',
       '/webhooks/whatsapp',
@@ -49,6 +50,21 @@ describe('contratos', () => {
         expect(op.security).toEqual([{ debug: [] }]);
       }
     }
+  });
+
+  it('a rota de embargo declara os 403 e os 503 com os códigos estáveis', () => {
+    const doc = gerarDocumentoOpenApi();
+    const post = (
+      doc.paths?.['/fichas/{id}/checagens/embargo'] as {
+        post: { responses: Record<string, { description: string }> };
+      }
+    ).post;
+    const descricao = (status: string): string => post.responses[status]?.description ?? '';
+    expect(descricao('403')).toContain('CHECAGEM_DE_EMBARGO_DESLIGADA');
+    expect(descricao('403')).toContain('CHECAGEM_SO_FICHA_FICTICIA');
+    expect(descricao('503')).toContain('BASE_DE_EMBARGOS_INDISPONIVEL');
+    expect(descricao('503')).toContain('BASE_DE_EMBARGOS_DESATUALIZADA');
+    expect(descricao('422')).toContain('CPF_NAO_INFORMADO');
   });
 
   it('aceita payload da Evolution com campos extras', () => {

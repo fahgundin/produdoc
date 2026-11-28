@@ -31,6 +31,12 @@ Níveis de confiança: **[código]** lido no código-fonte da v2.3.8; **[docs]**
 - `sendText` com `{ "number", "text", "delay" }` para o número **sem o nono dígito** devolveu HTTP 201
   com status `PENDING`, e a mensagem chegou ao destinatário.
 
+## Lista de números permitidos (#66)
+
+`WHATSAPP_NUMEROS_PERMITIDOS` (separados por vírgula, com DDD, com ou sem o nono dígito) é obrigatória
+com `WHATSAPP_MODO=evolution`. Mensagem de outro número é descartada sem criar ficha, e nenhum envio
+sai para ele; no painel, a tentativa aparece como falha de envio. Mudar a lista exige reiniciar a API.
+
 ## Regras de envio
 
 Para o número não se comportar como robô de disparo. Reduzem o risco, mas não o eliminam.
@@ -148,13 +154,14 @@ Não salvar mensagens pode impedir o download de mídia pela opção 2, que busc
 
 ## Variáveis de ambiente da nossa API
 
-| Variável                   | Para quê                          |
-| -------------------------- | --------------------------------- |
-| `WHATSAPP_MODO`            | `console` (padrão) ou `evolution` |
-| `EVOLUTION_URL`            | ex.: `http://127.0.0.1:8080`      |
-| `EVOLUTION_API_KEY`        | chamar a Evolution                |
-| `EVOLUTION_INSTANCIA`      | nome da instância                 |
-| `EVOLUTION_WEBHOOK_SECRET` | validar quem chama nosso webhook  |
+| Variável                      | Para quê                          |
+| ----------------------------- | --------------------------------- |
+| `WHATSAPP_MODO`               | `console` (padrão) ou `evolution` |
+| `EVOLUTION_URL`               | ex.: `http://127.0.0.1:8080`      |
+| `EVOLUTION_API_KEY`           | chamar a Evolution                |
+| `EVOLUTION_INSTANCIA`         | nome da instância                 |
+| `WHATSAPP_NUMEROS_PERMITIDOS` | quem é atendido (#66)             |
+| `EVOLUTION_WEBHOOK_SECRET`    | validar quem chama nosso webhook  |
 
 Listadas no `.env.exemplo`.
 

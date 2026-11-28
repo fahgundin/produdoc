@@ -15,6 +15,7 @@ export {
   type DadosNovaFicha,
   type FotoDaFicha,
   type OrigemDaFicha,
+  TAMANHO_MAXIMO_DA_MENSAGEM,
 } from './ficha/ficha-familia';
 export {
   DadosCadastrais,
@@ -44,6 +45,9 @@ export {
   ETAPAS,
   TRANSICOES,
   ETAPA_INICIAL,
+  AUTOR_SISTEMA,
+  AUTOR_AGRICULTOR,
+  type FormatoDaMensagem,
   type Etapa,
   type Autor,
   type Atribuicao,
@@ -57,3 +61,21 @@ export {
   type DadosNovoUsuario,
   type FotoDoUsuario,
 } from './acesso/usuario';
+export {
+  SITUACOES_DO_ITEM,
+  ASSUNTOS_DO_ITEM,
+  ORIGENS_DO_ITEM,
+  INDICADORES_DE_VALIDACAO,
+  CAMPOS_MINIMOS,
+  temCamposMinimos,
+  verificacoesDeterministicas,
+  montarRelatorio,
+  indicadorDe,
+  type SituacaoDoItem,
+  type AssuntoDoItem,
+  type OrigemDoItem,
+  type ItemDoRelatorio,
+  type IndicadorDeValidacao,
+  type RelatorioDeValidacao,
+} from './ficha/validacao';
+export { MUNICIPIOS_DE_MT, ehMunicipioDeMT } from './ficha/municipios-de-mt';

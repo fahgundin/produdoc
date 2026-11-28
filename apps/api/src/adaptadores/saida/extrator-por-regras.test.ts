@@ -41,7 +41,7 @@ describe('ExtratorPorRegras', () => {
     });
 
     it('a mesma área repetida não é contradição', async () => {
-      const s = await sugestao('10 hectares, isso mesmo, 10 hectares', 'areaHectares');
+      const s = await sugestao('tenho 10 hectares, isso mesmo, tenho 10 hectares', 'areaHectares');
       expect(s?.valor).toBe(10);
       expect(s?.confianca).toBeGreaterThanOrEqual(0.8);
     });
@@ -163,6 +163,94 @@ describe('ExtratorPorRegras', () => {
       const r = await extrair('a terra é arrendada mas não sei quantos hectares tem');
       expect(r.naoSabe).toEqual(['areaHectares']);
       expect(r.sugestoes.map((s) => s.campo)).toEqual(['tipoDePosse']);
+    });
+  });
+
+  describe('frases que não afirmam o que parecem (negação, terceiros, passado)', () => {
+    // Negação, terceiros, intenção e "não é da terra" são IGNORADOS (nada é sugerido).
+    it.each([
+      ['não tenho 10 hectares', 'areaHectares'],
+      ['meu vizinho tem 50 hectares', 'areaHectares'],
+      ['quero comprar 20 hectares', 'areaHectares'],
+      ['planejo comprar 20 hectares ano que vem', 'areaHectares'],
+      ['trabalho na roça desde os 12 há muito tempo', 'areaHectares'],
+      ['tenho 60 há 3 anos que moro aqui', 'areaHectares'],
+      ['crio 30 há uns 5 anos', 'areaHectares'],
+      ['não é própria', 'tipoDePosse'],
+      ['na minha terra eu planto milho', 'tipoDePosse'],
+      ['pago aluguel da casa na cidade', 'tipoDePosse'],
+      ['moro na minha própria casa na cidade', 'tipoDePosse'],
+      ['tenho moto própria', 'tipoDePosse'],
+      ['a terra é do meu pai', 'tipoDePosse'],
+      ['depois do café da manhã eu vou pra roça', 'atividades'],
+      ['compro leite e farinha no mercado', 'atividades'],
+      ['parei de criar porco', 'atividades'],
+      ['meu vizinho cria galinha', 'atividades'],
+      ['planejo criar peixe ano que vem', 'atividades'],
+      ['Meu pai Deus o tenha', 'membros'],
+      ['meu vizinho mora na comunidade Pedra Branca', 'comunidade'],
+      ['não moro mais na comunidade São Jorge', 'comunidade'],
+    ] as const)('"%s" é ignorado (%s)', async (fala, campo) => {
+      expect(await sugestao(fala, campo)).toBeUndefined();
+    });
+
+    // Passado e frase sem afirmação clara saem com confiança baixa (campo marcado para revisão).
+    it.each([
+      ['antes eu tinha 30 hectares', 'areaHectares'],
+      ['eu criava gado de leite, hoje não mais', 'atividades'],
+      ['eu morava na comunidade Bananal, agora moro na cidade', 'comunidade'],
+      ['é própria', 'tipoDePosse'],
+    ] as const)('"%s" sai com confiança baixa (%s)', async (fala, campo) => {
+      const s = await sugestao(fala, campo);
+      expect(s).toBeDefined();
+      expect(s!.confianca).toBeLessThan(0.7);
+    });
+
+    it('"há" só é unidade quando não é o verbo haver, e "ha" sem acento continua valendo', async () => {
+      expect((await sugestao('tenho 12 ha de terra', 'areaHectares'))?.valor).toBe(12);
+    });
+
+    it('"sem" e "não" valem só para a parte da frase onde estão', async () => {
+      expect((await sugestao('tenho 10 hectares sem escritura', 'areaHectares'))?.valor).toBe(10);
+      expect((await sugestao('tenho 10 hectares sem escritura', 'tipoDePosse'))?.valor).toBe(
+        'posse',
+      );
+      expect((await sugestao('crio galinha e não planto nada', 'atividades'))?.valor).toEqual([
+        'avicultura',
+      ]);
+    });
+
+    it.each([
+      ['minha mãe Dona Maria', 'Maria'],
+      ['meu pai Seu Antônio', 'Antônio'],
+    ])('honorífico não vira nome: "%s"', async (fala, nome) => {
+      const s = await sugestao(fala, 'membros');
+      expect((s?.valor as { nome: string }[])[0]?.nome).toBe(nome);
+    });
+
+    it('"minha terra" não é posse própria; "a terra é minha" é', async () => {
+      expect(await sugestao('na minha terra eu planto milho', 'tipoDePosse')).toBeUndefined();
+      expect((await sugestao('a terra é minha', 'tipoDePosse'))?.valor).toBe('propria');
+    });
+
+    it('continua confiante no que o agricultor afirma na primeira pessoa', async () => {
+      expect((await sugestao('tenho 10 hectares', 'areaHectares'))?.confianca).toBeGreaterThan(0.7);
+      expect(
+        (await sugestao('eu planto milho e crio porco', 'atividades'))?.confianca,
+      ).toBeGreaterThan(0.7);
+    });
+  });
+
+  describe('"não sei" e valor na mesma frase', () => {
+    it('"não sei quantos filhos tenho, mas tenho 8 hectares": área sim, membros não sabe', async () => {
+      const r = await extrair('não sei quantos filhos tenho, mas tenho 8 hectares');
+      expect(r.sugestoes.map((s) => [s.campo, s.valor])).toEqual([['areaHectares', 8]]);
+      expect(r.naoSabe).toEqual(['membros']);
+    });
+
+    it('um campo nunca sai ao mesmo tempo como sugestão e como "não sei"', async () => {
+      const r = await extrair('não sei o tamanho da terra, tenho uns 8 hectares');
+      expect(r).toEqual({ sugestoes: [], naoSabe: ['areaHectares'] });
     });
   });
 

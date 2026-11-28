@@ -13,34 +13,6 @@ export const EtapaSchema = z
   ])
   .openapi('Etapa');
 
-const base = { em: z.iso.datetime(), autor: z.string() };
-
-export const EventoDaFichaSchema = z
-  .discriminatedUnion('tipo', [
-    z.object({ tipo: z.literal('ficha-criada'), ...base, origem: z.enum(['whatsapp', 'painel']) }),
-    z.object({
-      tipo: z.literal('etapa-alterada'),
-      ...base,
-      de: EtapaSchema,
-      para: EtapaSchema,
-      observacao: z.string().optional(),
-    }),
-    z.object({
-      tipo: z.literal('ficha-atribuida'),
-      ...base,
-      instituicaoId: z.string(),
-      intermediarioId: z.string().optional(),
-      observacao: z.string().optional(),
-    }),
-    z.object({
-      tipo: z.literal('boas-vindas-enviada'),
-      ...base,
-      telefone: z.string(),
-      consentimentoConfirmadoPor: z.string(),
-    }),
-  ])
-  .openapi('EventoDaFicha');
-
 /** O autor é sempre o usuário da sessão (não vem no corpo). */
 export const MudarEtapaEntradaSchema = z
   .object({
@@ -62,6 +34,5 @@ export const AtribuirFichaEntradaSchema = z
   });
 
 export type EtapaDto = z.infer<typeof EtapaSchema>;
-export type EventoDaFichaDto = z.infer<typeof EventoDaFichaSchema>;
 export type MudarEtapaEntradaDto = z.infer<typeof MudarEtapaEntradaSchema>;
 export type AtribuirFichaEntradaDto = z.infer<typeof AtribuirFichaEntradaSchema>;

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { FichaDetalheDto, FichaResumoDto } from '@produdoc/contratos';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { ErroDaApi, type ClienteApi } from './servicos/cliente-api';
@@ -24,6 +24,7 @@ const resumo: FichaResumoDto = {
   progresso: 0,
   proximoPasso: { ...doc('car', 'irregular'), observacao: 'CAR suspenso' },
   etapa: 'novo-lead',
+  aguardandoResposta: false,
   instituicaoId: null,
   intermediarioId: null,
   atualizadaEm: '2026-11-28T12:00:00.000Z',
@@ -56,6 +57,7 @@ const apiFalsa = (logado = true): ClienteApi => ({
   criarFicha: vi.fn(),
   enviarBoasVindas: vi.fn(),
   atualizarDocumento: vi.fn().mockResolvedValue(detalhe),
+  responderAoAgricultor: vi.fn().mockResolvedValue(detalhe),
 });
 
 afterEach(cleanup);
@@ -124,5 +126,195 @@ describe('Painel', () => {
     const seletor = await screen.findByLabelText('Situação de CPF');
     fireEvent.change(seletor, { target: { value: 'conferido' } });
     expect(api.atualizarDocumento).toHaveBeenCalledWith('f1', 'cpf', 'conferido', undefined);
+  });
+});
+
+const em = (dia: number, hora = 15) => `2026-11-${String(dia).padStart(2, '0')}T${hora}:00:00.000Z`;
+
+const comConversa: FichaDetalheDto = {
+  ...detalhe,
+  aguardandoResposta: true,
+  eventos: [
+    { tipo: 'ficha-criada', em: em(28), autor: 'sistema', origem: 'whatsapp' },
+    {
+      tipo: 'mensagem-recebida',
+      em: em(28, 16),
+      autor: 'agricultor',
+      formato: 'texto',
+      texto: 'Bom dia',
+      encaminhada: false,
+    },
+    {
+      tipo: 'mensagem-recebida',
+      em: em(28, 17),
+      autor: 'agricultor',
+      formato: 'transcricao',
+      texto: 'não entendi o CAR',
+      encaminhada: true,
+    },
+    {
+      tipo: 'mensagem-enviada',
+      em: em(28, 17),
+      autor: 'sistema',
+      texto: 'Vou chamar uma pessoa',
+      automatica: true,
+    },
+    {
+      tipo: 'etapa-alterada',
+      em: em(29),
+      autor: 'tecnico-exemplo',
+      de: 'novo-lead',
+      para: 'em-conferencia',
+    },
+    {
+      tipo: 'documento-alterado',
+      em: em(29),
+      autor: 'outra-pessoa',
+      documento: 'car',
+      de: 'pendente',
+      para: 'irregular',
+      observacao: 'CAR suspenso',
+    },
+    {
+      tipo: 'dado-alterado',
+      em: em(29),
+      autor: 'outra-pessoa',
+      campo: 'areaHectares',
+      acao: 'registrado',
+    },
+  ],
+};
+
+describe('Linha do tempo da ficha', () => {
+  const abrir = async (ficha: FichaDetalheDto) => {
+    const api = apiFalsa();
+    vi.mocked(api.buscarFicha).mockResolvedValue(ficha);
+    render(<App api={api} />);
+    fireEvent.click(await screen.findByText('Ana Teste'));
+    await screen.findByRole('list', { name: 'Linha do tempo' });
+    return api;
+  };
+  const itens = () =>
+    within(screen.getByRole('list', { name: 'Linha do tempo' })).getAllByRole('listitem');
+
+  it('mostra mensagens (texto e transcrição), etapa, documento e campo, com autor e data', async () => {
+    await abrir(comConversa);
+    const texto = itens().map((li) => li.textContent);
+    expect(texto).toHaveLength(7);
+    expect(texto[1]).toContain('Mensagem recebida: Bom dia');
+    expect(texto[1]).toContain('Agricultor(a)');
+    expect(texto[1]).toContain('28/11/2026');
+    expect(texto[2]).toContain('Áudio (transcrição, pode ter erros): não entendi o CAR');
+    expect(texto[3]).toContain('Resposta automática: Vou chamar uma pessoa');
+    expect(texto[3]).toContain('Sistema');
+    expect(texto[4]).toContain('Etapa: Novo lead → Em conferência');
+    expect(texto[4]).toContain('Você');
+    expect(texto[5]).toContain('CAR: Pendente → Irregular (CAR suspenso)');
+    expect(texto[5]).toContain('outra-pessoa');
+    expect(texto[6]).toContain('Área (ha) informado');
+  });
+
+  it('destaca a mensagem encaminhada e avisa que falta resposta', async () => {
+    await abrir(comConversa);
+    const destacadas = itens().filter((li) => li.className === 'sem-resposta');
+    expect(destacadas).toHaveLength(1);
+    expect(destacadas[0]?.textContent).toContain('não entendi o CAR');
+    expect(destacadas[0]?.textContent).toContain('Aguardando resposta');
+    expect(screen.getByRole('status').textContent).toContain('ainda não foi respondida');
+  });
+
+  it('depois da resposta de uma pessoa não há destaque nem aviso', async () => {
+    await abrir({
+      ...comConversa,
+      aguardandoResposta: false,
+      eventos: [
+        ...comConversa.eventos,
+        {
+          tipo: 'mensagem-enviada',
+          em: em(30),
+          autor: 'tecnico-exemplo',
+          texto: 'Já estou vendo',
+          automatica: false,
+        },
+      ],
+    });
+    expect(itens().some((li) => li.className === 'sem-resposta')).toBe(false);
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(itens().at(-1)?.textContent).toContain('Mensagem enviada: Já estou vendo');
+    expect(itens().at(-1)?.textContent).toContain('Você');
+  });
+
+  it('a fila destaca a família que aguarda resposta', async () => {
+    const api = apiFalsa();
+    vi.mocked(api.listarFichas).mockResolvedValue([{ ...resumo, aguardandoResposta: true }]);
+    render(<App api={api} />);
+    expect((await screen.findByText(/Aguardando resposta/)).textContent).toContain('Aguardando');
+    expect(screen.getByRole('row', { name: /Ana Teste/ }).className).toBe('sem-resposta');
+  });
+
+  it('o intermediário responde pelo painel; a resposta aparece e o campo é limpo', async () => {
+    const api = await abrir(comConversa);
+    const respondida: FichaDetalheDto = {
+      ...comConversa,
+      aguardandoResposta: false,
+      eventos: [
+        ...comConversa.eventos,
+        {
+          tipo: 'mensagem-enviada',
+          em: em(30),
+          autor: 'tecnico-exemplo',
+          texto: 'Bom dia, Ana!',
+          automatica: false,
+        },
+      ],
+    };
+    vi.mocked(api.responderAoAgricultor).mockResolvedValue(respondida);
+    const campo = screen.getByLabelText('Responder pelo WhatsApp');
+    const enviar = screen.getByRole('button', { name: 'Enviar' });
+    expect((enviar as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(campo, { target: { value: 'Bom dia, Ana!' } });
+    fireEvent.click(enviar);
+    expect(await screen.findByText(/Mensagem enviada/)).toBeTruthy();
+    expect(api.responderAoAgricultor).toHaveBeenCalledWith('f1', 'Bom dia, Ana!');
+    expect((screen.getByLabelText('Responder pelo WhatsApp') as HTMLTextAreaElement).value).toBe(
+      '',
+    );
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('se o envio falhar, mostra o erro e mantém o texto digitado', async () => {
+    const api = await abrir(comConversa);
+    vi.mocked(api.responderAoAgricultor).mockRejectedValue(
+      new ErroDaApi('MENSAGEM_VAZIA', 'Escreva a mensagem para a família'),
+    );
+    fireEvent.change(screen.getByLabelText('Responder pelo WhatsApp'), {
+      target: { value: 'Oi' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Escreva a mensagem para a família',
+    );
+    expect((screen.getByLabelText('Responder pelo WhatsApp') as HTMLTextAreaElement).value).toBe(
+      'Oi',
+    );
+  });
+
+  it('resposta que chega depois de o usuário voltar para a fila não reabre a ficha antiga', async () => {
+    const api = await abrir(comConversa);
+    let concluir: (ficha: FichaDetalheDto) => void = () => {};
+    vi.mocked(api.responderAoAgricultor).mockReturnValue(
+      new Promise<FichaDetalheDto>((resolver) => {
+        concluir = resolver;
+      }),
+    );
+    fireEvent.change(screen.getByLabelText('Responder pelo WhatsApp'), { target: { value: 'Oi' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    fireEvent.click(screen.getByRole('button', { name: /Voltar para a fila/ }));
+    expect(await screen.findByRole('row', { name: /Ana Teste/ })).toBeTruthy();
+
+    concluir(comConversa);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole('list', { name: 'Linha do tempo' })).toBeNull();
+    expect(screen.getByRole('row', { name: /Ana Teste/ })).toBeTruthy();
   });
 });

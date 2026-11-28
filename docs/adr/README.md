@@ -5,15 +5,17 @@ Um arquivo por decisão: `NNNN-titulo-curto.md`, com **Contexto**, **Decisão**,
 decisão nova substitui a antiga. Crie um ADR quando mudar camada, pacote, regra de dependência,
 contrato incompatível ou tecnologia central.
 
-| ADR                                              | Decisão                                                                                  |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| [0001](0001-monorepo-typescript.md)              | Monorepo TypeScript com pnpm workspaces                                                  |
-| [0002](0002-arquitetura-hexagonal.md)            | Arquitetura hexagonal verificada por ferramenta                                          |
-| [0003](0003-contratos-zod-openapi.md)            | Contratos em Zod, OpenAPI gerado e versionado                                            |
-| [0004](0004-tdd-e-cobertura.md)                  | TDD com dublês e cobertura mínima por camada                                             |
-| [0005](0005-autenticacao-e-visibilidade.md)      | Login do intermediário, visibilidade por instituição e trilha de acesso (contrato 1.0.0) |
-| [0006](0006-postgresql-com-pg-e-sql.md)          | PostgreSQL com `pg` e SQL à mão; ficha como documento JSONB                              |
-| [0007](0007-painel-de-debug.md)                  | Painel de debug só para desenvolvimento (`apps/debug`, rotas `/debug`)                   |
-| [0008](0008-extracao-de-dados-do-relato.md)      | Extração de dados do relato: porta, regras por padrão, Claude opcional, marca de revisão |
-| [0009](0009-webhook-da-evolution-api.md)         | Webhook e envio pela Evolution API (contrato 2.0.0)                                      |
-| [0010](0010-transcricao-local-faster-whisper.md) | Transcrição local com faster-whisper (proposta)                                          |
+| ADR                                              | Decisão                                                                                                        |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| [0001](0001-monorepo-typescript.md)              | Monorepo TypeScript com pnpm workspaces                                                                        |
+| [0002](0002-arquitetura-hexagonal.md)            | Arquitetura hexagonal verificada por ferramenta                                                                |
+| [0003](0003-contratos-zod-openapi.md)            | Contratos em Zod, OpenAPI gerado e versionado                                                                  |
+| [0004](0004-tdd-e-cobertura.md)                  | TDD com dublês e cobertura mínima por camada                                                                   |
+| [0005](0005-autenticacao-e-visibilidade.md)      | Login do intermediário, visibilidade por instituição e trilha de acesso (contrato 1.0.0)                       |
+| [0006](0006-postgresql-com-pg-e-sql.md)          | PostgreSQL com `pg` e SQL à mão; ficha como documento JSONB                                                    |
+| [0007](0007-painel-de-debug.md)                  | Painel de debug só para desenvolvimento (`apps/debug`, rotas `/debug`)                                         |
+| [0008](0008-extracao-de-dados-do-relato.md)      | Extração de dados do relato: porta, regras por padrão, Claude opcional, marca de revisão                       |
+| [0009](0009-webhook-da-evolution-api.md)         | Webhook e envio pela Evolution API (contrato 2.0.0)                                                            |
+| [0010](0010-transcricao-local-faster-whisper.md) | Transcrição local com faster-whisper (proposta)                                                                |
+| [0011](0011-debug-em-porta-propria.md)           | Debug em porta própria, só em loopback (contrato 2.4.0)                                                        |
+| [0012](0012-validador-do-cadastro.md)            | Validador do cadastro antes do lead: etapa `em-validacao`, regras por padrão, Claude opcional (contrato 2.5.0) |

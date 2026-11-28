@@ -113,6 +113,71 @@ describe('ExtratorComClaude', () => {
     expect(enviado).toContain('1.200 hectares');
   });
 
+  it('troca também telefone fixo de 8 dígitos e não engole o que vem depois', async () => {
+    const { cliente, extrator } = montar(() => resposta({ naoSabe: [] }));
+    await extrator.extrair('liga no 3322-1100 e moro no Bananal, 1.200 hectares', TODOS);
+    const enviado = JSON.stringify(cliente.chamadas[0]);
+    expect(enviado).not.toContain('3322');
+    expect(enviado).toContain('[número omitido] e moro no Bananal');
+    expect(enviado).toContain('1.200 hectares');
+  });
+
+  it.each([
+    ['CPF ditado com vírgulas', 'meu CPF é 529, 982, 247, 25 ok', '529'],
+    ['RG de 7 dígitos', 'meu RG é 1234567 ok', '1234567'],
+    ['celular entre parênteses', 'zap (65) 99999-0009 ok', '99999'],
+  ])('omite %s e não deixa parêntese solto', async (_nome, fala, vazou) => {
+    const { cliente, extrator } = montar(() => resposta({ naoSabe: [] }));
+    await extrator.extrair(fala, TODOS);
+    const enviado = JSON.stringify(cliente.chamadas[0]);
+    expect(enviado).not.toContain(vazou);
+    expect(enviado).not.toMatch(/\(\[número omitido/);
+    expect(enviado).toContain('[número omitido] ok');
+  });
+
+  it('não omite número de área nem ano curto', async () => {
+    const { cliente, extrator } = montar(() => resposta({ naoSabe: [] }));
+    await extrator.extrair('tenho 12,5 hectares desde 2015 e 1.200 pés', TODOS);
+    expect(JSON.stringify(cliente.chamadas[0])).toContain('12,5 hectares desde 2015 e 1.200 pés');
+  });
+
+  it('o prompt manda omitir área que não esteja em hectares (alqueire varia por região)', async () => {
+    const { cliente, extrator } = montar(() => resposta({ naoSabe: [] }));
+    await extrator.extrair('tenho 5 alqueires', TODOS);
+    // Não amarra à redação: confere o sentido (só hectares, sem converter alqueire).
+    const prompt = JSON.stringify(cliente.chamadas[0]?.system);
+    expect(prompt).toMatch(/alqueire/);
+    expect(prompt).toMatch(/hectares/);
+    expect(prompt).toMatch(/não converta/);
+  });
+
+  it('nome de membro ou comunidade que não está na fala derruba a confiança', async () => {
+    const { extrator } = montar(() =>
+      resposta({
+        comunidade: { valor: 'Lugar Inventado', confianca: 0.9, trecho: 'moro aqui' },
+        membros: {
+          valor: [{ nome: 'Fulano', parentesco: 'conjuge' }],
+          confianca: 0.9,
+          trecho: 'minha esposa',
+        },
+      }),
+    );
+    const r = await extrator.extrair('moro aqui com minha esposa', ['comunidade', 'membros']);
+    expect(r.sugestoes.map((s) => s.confianca)).toEqual([0.5, 0.5]);
+  });
+
+  it('campo que o modelo põe nas sugestões e em "não sei" fica só em "não sei"', async () => {
+    const { extrator } = montar(() =>
+      resposta({
+        areaHectares: { valor: 10, confianca: 0.9, trecho: 'dez hectares' },
+        naoSabe: ['areaHectares'],
+      }),
+    );
+    const r = await extrator.extrair('dez hectares, não sei', ['areaHectares']);
+    expect(r.sugestoes).toEqual([]);
+    expect(r.naoSabe).toEqual(['areaHectares']);
+  });
+
   it('descarta campo não pedido, valor inválido e confiança fora da faixa é limitada', async () => {
     const { extrator } = montar(() =>
       resposta({

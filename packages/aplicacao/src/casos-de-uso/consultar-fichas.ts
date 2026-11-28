@@ -12,7 +12,7 @@ export class ConsultarFicha {
 
 /**
  * Fila do intermediário: só fichas que ele pode ver (as da instituição dele e os leads da fila geral),
- * com pendência irregular primeiro, depois as menos avançadas.
+ * com mensagem encaminhada sem resposta primeiro, depois pendência irregular, depois as menos avançadas.
  */
 export class ListarFichas {
   constructor(private readonly repositorio: RepositorioDeFichas) {}
@@ -21,7 +21,10 @@ export class ListarFichas {
     const fichas = (await this.repositorio.listar(filtro)).filter((f) => podeVerFicha(ator, f));
     const temIrregular = (f: FichaFamilia) => f.proximoPasso()?.situacao === 'irregular';
     return fichas.sort(
-      (a, b) => Number(temIrregular(b)) - Number(temIrregular(a)) || a.progresso() - b.progresso(),
+      (a, b) =>
+        Number(b.aguardandoResposta) - Number(a.aguardandoResposta) ||
+        Number(temIrregular(b)) - Number(temIrregular(a)) ||
+        a.progresso() - b.progresso(),
     );
   }
 }

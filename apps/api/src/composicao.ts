@@ -18,10 +18,15 @@ import {
   MudarEtapa,
   RegistrarDadoCadastral,
   RegistrarRelatoDoAgricultor,
+  ResponderAoAgricultor,
   type CifradorDeSenha,
   type ConsentimentoDeConsulta,
   type ConsultaDeEmbargos,
   type ExtratorDeDados,
+  type PoliticaDeProvedorDeValidacao,
+  type ValidadorDeCadastro,
+  ValidarCadastro,
+  type PoliticaDeExtracaoExterna,
   type PoliticaDeChecagemDeEmbargo,
   type GeradorDeId,
   type Mensageiro,
@@ -52,11 +57,16 @@ import {
   MensageiroDeDesenvolvimento,
   TranscritorDeDesenvolvimento,
 } from './adaptadores/saida/desenvolvimento/simulacoes';
-import { ConsultaDeEmbargosEmArquivo } from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
+import {
+  ConsultaDeEmbargosEmArquivo,
+  IDADE_MAXIMA_PADRAO_DIAS,
+} from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
 import { PoliticaDeEmbargoDeDemonstracao } from './adaptadores/saida/politica-de-embargo';
 import { SemConsentimentoRegistrado } from './adaptadores/saida/sem-consentimento-registrado';
 import { MensageiroConsole } from './adaptadores/saida/mensageiro-console';
 import { MensageiroEvolution } from './adaptadores/saida/mensageiro-evolution';
+import { MensageiroRestrito } from './adaptadores/saida/mensageiro-restrito';
+import { numerosPermitidosDoAmbiente, type NumeroPermitido } from './numeros-permitidos';
 import { SessoesAssinadas } from './adaptadores/saida/sessoes-assinadas';
 import { TranscritorFasterWhisper } from './adaptadores/saida/transcritor-faster-whisper';
 import { criarClienteAnthropic } from './adaptadores/saida/cliente-anthropic';
@@ -67,6 +77,15 @@ import {
 } from './adaptadores/saida/extrator-com-claude';
 import { ExtratorComReserva } from './adaptadores/saida/extrator-com-reserva';
 import { ExtratorPorRegras } from './adaptadores/saida/extrator-por-regras';
+import { PoliticaDeValidacaoDeDemonstracao } from './adaptadores/saida/politica-de-validacao';
+import {
+  LIMITES_DA_VALIDACAO,
+  MODELO_PADRAO_DE_VALIDACAO,
+  ValidadorComClaude,
+} from './adaptadores/saida/validador-com-claude';
+import { ValidadorComReserva } from './adaptadores/saida/validador-com-reserva';
+import { ValidadorPorRegras } from './adaptadores/saida/validador-por-regras';
+import { PoliticaDeExtracaoExternaDeDemonstracao } from './adaptadores/saida/politica-de-extracao-externa';
 import { TranscritorIndisponivel } from './adaptadores/saida/transcritor-indisponivel';
 import { Diagnostico, type AdaptadorDiagnosticavel } from './desenvolvimento/diagnostico';
 import { Conversas, Simulacoes } from './desenvolvimento/estado';
@@ -76,11 +95,14 @@ export interface ConfigDoDebug {
   habilitado: boolean;
   token?: string;
   painelUrl: string;
-  /** Porta da API: o cabeçalho `Host` das requisições locais precisa bater com ela (padrão 3333). */
+  /** Porta do listener de debug (`DEBUG_PORTA`, padrão 3334), só em 127.0.0.1: o `Host` precisa bater com ela. */
   porta?: number;
   /** Por que está desligado (para o log), quando estiver. */
   motivo?: string;
 }
+
+/** Porta padrão do listener de debug (a API principal usa a 3333). */
+export const PORTA_PADRAO_DO_DEBUG = 3334;
 
 /** Valores de `NODE_ENV` em que o debug pode ligar. Ausente (ou qualquer outro valor) = desligado. */
 export const AMBIENTES_COM_DEBUG = ['development', 'test'] as const;
@@ -92,9 +114,14 @@ export const AMBIENTES_COM_DEBUG = ['development', 'test'] as const;
  */
 export function configDoDebug(env: Record<string, string | undefined>): ConfigDoDebug {
   const painelUrl = env.DEBUG_PAINEL_URL ?? 'http://localhost:5173';
-  const porta = Number(env.PORTA ?? 3333);
+  const porta = Number(env.DEBUG_PORTA ?? PORTA_PADRAO_DO_DEBUG);
+  const portaDaApi = Number(env.PORTA ?? 3333);
   const desligado = (motivo: string): ConfigDoDebug => ({ habilitado: false, painelUrl, motivo });
   if (env.DEBUG_PAINEL !== 'sim') return desligado('DEBUG_PAINEL diferente de "sim"');
+  if (!Number.isInteger(porta) || porta < 1 || porta > 65535)
+    return desligado(`DEBUG_PORTA inválida: ${env.DEBUG_PORTA}`);
+  if (porta === portaDaApi)
+    return desligado('DEBUG_PORTA não pode ser a mesma porta da API (PORTA)');
   if (!(AMBIENTES_COM_DEBUG as readonly (string | undefined)[]).includes(env.NODE_ENV))
     return desligado(
       `NODE_ENV=${env.NODE_ENV ?? '(ausente)'}: o debug só liga com NODE_ENV=development ou test`,
@@ -125,7 +152,7 @@ export function mensageiroDoAmbiente(
     return valor;
   };
   exigir('EVOLUTION_WEBHOOK_SECRET');
-  return new MensageiroEvolution(
+  const evolution = new MensageiroEvolution(
     {
       url: exigir('EVOLUTION_URL'),
       apiKey: exigir('EVOLUTION_API_KEY'),
@@ -133,6 +160,7 @@ export function mensageiroDoAmbiente(
     },
     { relogio, esperar, aleatorio: Math.random },
   );
+  return new MensageiroRestrito(evolution, numerosPermitidosDoAmbiente(env));
 }
 
 const SCRIPT_DE_TRANSCRICAO = fileURLToPath(
@@ -155,13 +183,23 @@ export interface Dependencias {
   consultaDeEmbargos: ConsultaDeEmbargos;
   consentimento: ConsentimentoDeConsulta;
   politicaDeEmbargo: PoliticaDeChecagemDeEmbargo;
+  /** Config dos embargos, lida uma vez (o servidor também a usa para montar a consulta e a recarga). */
+  embargos: ConfigDosEmbargos;
   transcritor: Transcritor;
   transcricoes: RegistroDeTranscricoes;
+  /** Extrator local (regras): vale para toda ficha. */
   extrator: ExtratorDeDados;
+  validador: ValidadorDeCadastro;
+  politicaDeValidacao: PoliticaDeProvedorDeValidacao;
+  /** Extrator de terceiros (Claude): só para a ficha que a política permitir. Ausente = desligado. */
+  extratorExterno: ExtratorDeDados | undefined;
+  politicaDeExtracaoExterna: PoliticaDeExtracaoExterna;
   relogio: Relogio;
   ids: GeradorDeId;
   /** Segredo que a Evolution manda no cabeçalho `x-webhook-secret`; vazio recusa tudo. */
   segredoDoWebhookWhatsApp: string;
+  /** Quem o WhatsApp atende (`WHATSAPP_NUMEROS_PERMITIDOS`, obrigatória com a Evolution). */
+  numeroPermitido: NumeroPermitido;
   log: boolean;
   debug: ConfigDoDebug;
   /** Como a persistência aparece no diagnóstico do debug (o servidor informa quando usa PostgreSQL). */
@@ -179,7 +217,6 @@ export interface ConfigDosEmbargos {
   avisos: string[];
 }
 
-export const IDADE_MAXIMA_PADRAO_DIAS = 30;
 export const RECARGA_PADRAO_MINUTOS = 60;
 
 /** Lê as variáveis dos embargos. Inteiro menor que 1, vazio ou não numérico é recusado e vira o padrão. */
@@ -210,13 +247,21 @@ export const caminhoDaBaseDeEmbargos = () =>
 const segredoDaSessao = () => process.env.SESSAO_SEGREDO ?? randomBytes(48).toString('base64url');
 
 /**
- * Extrator padrão: por regras (determinístico). Com ANTHROPIC_API_KEY, tenta o Claude e, se ele
- * falhar ou estourar o teto de custo, cai nas regras (docs/adr/0008).
+ * O extrator padrão é o por regras (determinístico, sem rede). O Claude (externo) só liga com
+ * ANTHROPIC_API_KEY **e** EXTRACAO_COM_CLAUDE=sim: a fala do agricultor vai a um terceiro, e o
+ * consentimento registrado (#9) ainda não existe. Mesmo ligado, só é usado para ficha fictícia
+ * (PoliticaDeExtracaoExternaDeDemonstracao) e cai nas regras se falhar (docs/adr/0008).
  */
-function extratorPadrao(relogio: Relogio, aoFalhar: (erro: unknown) => void): ExtratorDeDados {
-  const regras = new ExtratorPorRegras();
-  const chave = process.env.ANTHROPIC_API_KEY;
-  if (!chave) return regras;
+const extracaoComClaudeLigada = () =>
+  Boolean(process.env.ANTHROPIC_API_KEY) && process.env.EXTRACAO_COM_CLAUDE === 'sim';
+
+function extratorExternoPadrao(
+  relogio: Relogio,
+  regras: ExtratorDeDados,
+  aoFalhar: (erro: unknown) => void,
+): ExtratorDeDados | undefined {
+  if (!extracaoComClaudeLigada()) return undefined;
+  const chave = process.env.ANTHROPIC_API_KEY!;
   const limiteDiario = Number(process.env.ANTHROPIC_LIMITE_DIARIO);
   const claude = new ExtratorComClaude(
     criarClienteAnthropic(chave),
@@ -233,22 +278,63 @@ function extratorPadrao(relogio: Relogio, aoFalhar: (erro: unknown) => void): Ex
 }
 
 /**
+ * Validador do cadastro (#26, ADR 0012): por regras (determinístico, sem rede). O Claude só liga com
+ * ANTHROPIC_API_KEY **e** VALIDACAO_COM_CLAUDE=sim, e mesmo ligado só recebe ficha que a política
+ * permite (hoje, fictícia). Se falhar, as regras respondem.
+ */
+const validacaoComClaudeLigada = () =>
+  Boolean(process.env.ANTHROPIC_API_KEY) && process.env.VALIDACAO_COM_CLAUDE === 'sim';
+
+function validadorPadrao(relogio: Relogio, aoFalhar: (erro: unknown) => void): ValidadorDeCadastro {
+  const regras = new ValidadorPorRegras();
+  const chave = process.env.ANTHROPIC_API_KEY;
+  if (!chave || !validacaoComClaudeLigada()) return regras;
+  const limiteDiario = Number(process.env.ANTHROPIC_LIMITE_DIARIO);
+  const claude = new ValidadorComClaude(
+    criarClienteAnthropic(chave),
+    relogio,
+    {
+      ...LIMITES_DA_VALIDACAO,
+      ...(Number.isInteger(limiteDiario) && limiteDiario > 0
+        ? { chamadasPorDia: limiteDiario }
+        : {}),
+    },
+    process.env.ANTHROPIC_MODELO || MODELO_PADRAO_DE_VALIDACAO,
+  );
+  return new ValidadorComReserva(claude, regras, aoFalhar);
+}
+
+/**
  * Raiz de composição: ÚNICO lugar que conhece adaptadores concretos.
  * Testes passam dublês por aqui; produção usa os padrões.
  */
 export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
   const relogio = sobrescritas.relogio ?? new RelogioDoSistema();
   const registro: { log?: FastifyBaseLogger } = {};
+  const regras = new ExtratorPorRegras();
+  const configEmbargos = sobrescritas.embargos ?? configDosEmbargos(process.env);
   const d: Dependencias = {
-    extrator:
-      sobrescritas.extrator ??
-      extratorPadrao(relogio, (erro) =>
-        // Só o tipo do erro: a mensagem do provedor pode ecoar trecho da fala.
+    extrator: sobrescritas.extrator ?? regras,
+    extratorExterno:
+      'extratorExterno' in sobrescritas
+        ? sobrescritas.extratorExterno
+        : extratorExternoPadrao(relogio, regras, (erro) =>
+            // Só o tipo do erro: a mensagem do provedor pode ecoar trecho da fala.
+            registro.log?.warn(
+              { erro: erro instanceof Error ? erro.name : 'desconhecido' },
+              'extração com modelo falhou; usando regras',
+            ),
+          ),
+    politicaDeExtracaoExterna: new PoliticaDeExtracaoExternaDeDemonstracao(),
+    validador:
+      sobrescritas.validador ??
+      validadorPadrao(relogio, (erro) =>
         registro.log?.warn(
           { erro: erro instanceof Error ? erro.name : 'desconhecido' },
-          'extração com modelo falhou; usando regras',
+          'validação com modelo falhou; usando regras',
         ),
       ),
+    politicaDeValidacao: new PoliticaDeValidacaoDeDemonstracao(),
     repositorio: new RepositorioDeFichasEmMemoria(),
     usuarios: new RepositorioDeUsuariosEmMemoria(),
     trilha: new TrilhaDeAuditoriaEmMemoria(),
@@ -256,18 +342,18 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     sessoes: new SessoesAssinadas(segredoDaSessao(), relogio),
     mensageiro: sobrescritas.mensageiro ?? mensageiroDoAmbiente(process.env, relogio),
     consultaDeEmbargos: new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos(), {
-      idadeMaximaDias: configDosEmbargos(process.env).idadeMaximaDias,
+      idadeMaximaDias: configEmbargos.idadeMaximaDias,
       agora: () => relogio.agora(),
     }),
     consentimento: new SemConsentimentoRegistrado(),
-    politicaDeEmbargo: new PoliticaDeEmbargoDeDemonstracao(
-      configDosEmbargos(process.env).checagemLigada,
-    ),
+    politicaDeEmbargo: new PoliticaDeEmbargoDeDemonstracao(configEmbargos.checagemLigada),
+    embargos: configEmbargos,
     transcritor: transcritorDoAmbiente(process.env),
     transcricoes: new RegistroDeTranscricoesEmMemoria(),
     relogio,
     ids: new GeradorDeUuid(),
     segredoDoWebhookWhatsApp: process.env.EVOLUTION_WEBHOOK_SECRET ?? '',
+    numeroPermitido: sobrescritas.numeroPermitido ?? numerosPermitidosDoAmbiente(process.env),
     log: true,
     debug: { habilitado: false, painelUrl: 'http://localhost:5173' },
     diagnosticoDaPersistencia: {
@@ -288,6 +374,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
 
   const app = Fastify({ logger: d.log });
   registro.log = app.log;
+  for (const aviso of d.embargos.avisos) app.log.warn(aviso);
   app.setErrorHandler(tratarErro);
   app.get('/saude', async () => ({ ok: true }));
 
@@ -300,9 +387,21 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     d.transcricoes,
     d.ids,
     d.relogio,
-    new RegistrarRelatoDoAgricultor(d.repositorio, d.extrator, d.relogio),
+    new RegistrarRelatoDoAgricultor(
+      d.repositorio,
+      d.extrator,
+      d.relogio,
+      d.extratorExterno
+        ? { extrator: d.extratorExterno, politica: d.politicaDeExtracaoExterna }
+        : undefined,
+    ),
+    new ValidarCadastro(d.repositorio, d.validador, d.politicaDeValidacao, d.relogio),
   );
-  const webhook = rotasDoWhatsApp(app, { atender, segredo: d.segredoDoWebhookWhatsApp });
+  const webhook = rotasDoWhatsApp(app, {
+    atender,
+    segredo: d.segredoDoWebhookWhatsApp,
+    permitido: d.numeroPermitido,
+  });
   app.addHook('onClose', webhook.ocioso);
   const atualizarDocumento = new AtualizarDocumento(acesso, d.mensageiro, d.relogio);
 
@@ -319,6 +418,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       confirmarDado: new ConfirmarDadoCadastral(acesso, d.relogio),
       mudarEtapa: new MudarEtapa(acesso, d.relogio),
       atribuirFicha: new AtribuirFicha(acesso, d.usuarios, d.relogio),
+      responderAoAgricultor: new ResponderAoAgricultor(acesso, d.mensageiro, d.relogio),
       listarAcessos: new ListarAcessosDaFicha(acesso, d.trilha),
       checarEmbargo: new ChecarEmbargoDaFicha(
         acesso,
@@ -331,21 +431,32 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     });
   });
 
+  // Debug: segundo listener (porta própria, só 127.0.0.1), com as MESMAS dependências e o mesmo processo.
+  // A API principal não tem nenhuma rota /debug: o proxy do painel não alcança o debug.
+  let appDebug: ReturnType<typeof Fastify> | undefined;
   if (ferramentasDeDebug) {
-    rotasDeDebug(app, {
+    appDebug = Fastify({ logger: d.log });
+    appDebug.setErrorHandler(tratarErro);
+    const ouvinteDeDebug = appDebug;
+    app.addHook('onClose', async () => {
+      await ouvinteDeDebug.close();
+    });
+    rotasDeDebug(appDebug, {
       ...ferramentasDeDebug.estado,
       atender,
       atualizarDocumento,
       repositorio: d.repositorio,
       painelUrl: d.debug.painelUrl,
       relogio: d.relogio,
-      porta: d.debug.porta ?? 3333,
+      porta: d.debug.porta ?? PORTA_PADRAO_DO_DEBUG,
       ...(d.debug.token ? { token: d.debug.token } : {}),
     });
   }
 
   return {
     app,
+    /** Listener de debug (127.0.0.1, `DEBUG_PORTA`); só existe com o debug ligado. */
+    appDebug,
     dependencias: d,
     debug: ferramentasDeDebug?.estado,
     webhookOcioso: webhook.ocioso,
@@ -375,13 +486,13 @@ function prepararDebug(d: Dependencias) {
       },
       {
         porta: 'extrator de dados do relato',
-        adaptador: process.env.ANTHROPIC_API_KEY
+        adaptador: extracaoComClaudeLigada()
           ? 'Claude (modelo de linguagem), com regras como reserva'
           : 'regras em português (determinístico)',
         tipo: 'real',
-        observacao: process.env.ANTHROPIC_API_KEY
-          ? 'Só a fala e os nomes dos campos vão ao provedor; sem CPF nem telefone (ADR 0008)'
-          : 'Sem ANTHROPIC_API_KEY: só regras, sem rede (ADR 0008)',
+        observacao: extracaoComClaudeLigada()
+          ? 'Só para ficha fictícia: a fala (com números longos omitidos, mas com nomes) vai ao provedor; ficha real usa só regras, até a #9 (ADR 0008)'
+          : 'Claude desligado (precisa de ANTHROPIC_API_KEY e EXTRACAO_COM_CLAUDE=sim): só regras, sem rede (ADR 0008)',
       },
       {
         porta: 'consulta de embargos (Ibama)',
@@ -443,6 +554,9 @@ function prepararDebug(d: Dependencias) {
       ),
       transcritor: rastreador.rastrear('transcritor', transcritor),
       extrator: rastreador.rastrear('extrator', d.extrator),
+      extratorExterno: d.extratorExterno
+        ? rastreador.rastrear('extrator-externo', d.extratorExterno)
+        : undefined,
     },
   };
 }

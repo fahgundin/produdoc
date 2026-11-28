@@ -26,6 +26,7 @@ const resumoDaCriada: FichaResumoDto = {
   etapa: 'em-conferencia',
   instituicaoId: 'cooperativa-exemplo',
   intermediarioId: 'tecnica-exemplo',
+  aguardandoResposta: false,
   atualizadaEm: AGORA,
 };
 
@@ -49,6 +50,7 @@ const apiFalsa = (): ClienteApi => {
     listarFichas: vi.fn().mockImplementation(async () => [...fila]),
     buscarFicha: vi.fn().mockResolvedValue(detalheDaCriada),
     atualizarDocumento: vi.fn(),
+    responderAoAgricultor: vi.fn(),
     criarFicha: vi.fn().mockImplementation(async () => {
       fila.push(resumoDaCriada);
       return detalheDaCriada;

@@ -28,7 +28,7 @@ tratar o que foi dito como dado conferido (AGENTS.md, seção 6) e sem mandar da
      português (área em hectares por algarismo ou por extenso, posse, atividades, parentes citados
      pelo nome, comunidade, "não sei"). Valores aproximados ("uns", "mais ou menos") e falas
      contraditórias saem com confiança baixa. Não extrai renda.
-   - `ExtratorComClaude`: **opcional**, só com `ANTHROPIC_API_KEY`. Quando ligado, é envolvido por
+   - `ExtratorComClaude`: **opcional**, só com `ANTHROPIC_API_KEY` e `EXTRACAO_COM_CLAUDE=sim` (item 8). Quando ligado, é envolvido por
      `ExtratorComReserva`: se o modelo falhar (rede, recusa, corte, JSON inválido, teto de custo), as
      regras respondem.
 5. **Provedor e modelo:** Anthropic (Claude) pelo SDK oficial `@anthropic-ai/sdk`, modelo
@@ -37,26 +37,50 @@ tratar o que foi dito como dado conferido (AGENTS.md, seção 6) e sem mandar da
    parâmetros de amostragem. A resposta é validada de novo no adaptador (enums, faixas, campos não
    pedidos descartados); trecho que não aparece na fala derruba a confiança para 0,5 (sinal de
    invenção). Recusa do modelo é tratada como falha (cai nas regras).
-6. **Prompt versionado:** `VERSAO_DO_PROMPT = 'extracao-de-dados-v1'`, escrito no começo do prompt de
-   sistema. Mudou o prompt ou o esquema, sobe a versão e este ADR é acompanhado de nova decisão em
-   `DECISOES.md`. A fala entra dentro de `<fala>` e o prompt manda tratá-la como dado, não instrução.
-7. **Minimização (LGPD):** ao provedor vão só a fala e os **nomes** dos campos vazios. Nunca CPF,
-   telefone, nome do agricultor, id da ficha. Sequências de 9 ou mais dígitos na fala (CPF ou telefone
-   ditos em voz alta) são trocadas por `[número omitido]` antes do envio. Os logs de falha trazem só o
-   tipo do erro, nunca a mensagem do provedor.
-8. **Limites de custo:** resposta até 1024 tokens; fala acima de 4000 caracteres não é enviada (vai
-   para as regras, sem cortar em silêncio); teto de 500 chamadas por dia por processo
-   (`ANTHROPIC_LIMITE_DIARIO`); timeout de 20 s e 1 nova tentativa no cliente. O teto é por processo e
-   zera à meia-noite UTC: não substitui o limite de gasto da organização no console do provedor.
+6. **Prompt versionado:** `VERSAO_DO_PROMPT = 'extracao-de-dados-v2'` (a v1 foi a do primeiro PR; a
+   v2 manda omitir área que não esteja em hectares), escrito no começo do prompt de sistema. Mudou o
+   prompt ou o esquema, sobe a versão e este ADR é acompanhado de nova decisão em `DECISOES.md`. A
+   fala entra dentro de `<fala>` e o prompt manda tratá-la como dado, não instrução.
+7. **Minimização (LGPD), o que de fato vai ao provedor:** a **fala inteira** do agricultor e os
+   **nomes** dos campos vazios. Números de 7 ou mais dígitos (CPF, celular, fixo) são trocados por
+   `[número omitido]` antes do envio; números ditos por extenso não são cobertos. **Nomes de pessoas e
+   lugares ditos na fala vão junto**: isso é inerente à extração (o campo `membros` pede nomes) e o
+   adaptador não os remove. Nunca vão o CPF, o telefone nem o nome do responsável que estão na ficha,
+   nem o id da ficha. Os logs de falha trazem só o tipo do erro, nunca a mensagem do provedor.
+8. **Consentimento:** a fala é enviada a um terceiro (transferência internacional) e o consentimento
+   registrado (#9) ainda não existe. Por isso o Claude **fica desligado** sem indicador explícito:
+   só liga com `ANTHROPIC_API_KEY` **e** `EXTRACAO_COM_CLAUDE=sim`; a chave sozinha não basta. Por
+   padrão valem as regras, sem rede. **Mesmo com o indicador ligado, a trava é no código:** o caso de
+   uso só usa o extrator externo se a `PoliticaDeExtracaoExterna` permitir a ficha, e a política de
+   demonstração só permite ficha fictícia (`ehFichaFicticia`, a mesma definição única da checagem de
+   embargo). Ficha real usa só as regras e a fala nunca sai. Quando a #9 existir, a política passa a
+   exigir também o consentimento da ficha. A forma da porta `ExtratorDeDados` não mudou; o extrator
+   externo é um segundo extrator, escolhido por ficha.
+9. **Limites de custo:** resposta até 4096 tokens (o teto não é o custo: paga-se o que se gera, e o
+   `thinking` do modelo entra na conta); fala acima de 4000 caracteres não é enviada (vai para as
+   regras, sem cortar em silêncio); teto de 500 chamadas por dia por processo
+   (`ANTHROPIC_LIMITE_DIARIO`); timeout de 10 s e nenhuma nova tentativa (a reserva por regras cobre a
+   falha, e a extração roda dentro do webhook). O teto é por processo e zera à meia-noite UTC: não
+   substitui o limite de gasto da organização no console do provedor.
+10. **Leitura de confiança nas regras:** negação ("não tenho 10 hectares"), terceiros ("meu vizinho
+    tem 50 hectares"), intenção, compra e consumo são ignorados; passado ("criava") e frase sem verbo
+    na primeira pessoa saem com confiança baixa (campo marcado `precisaRevisao`). Campo que o
+    agricultor disse não saber nunca é gravado, ainda que o extrator o sugira.
+11. **Gravação:** a ficha é relida depois da extração e as sugestões só entram em campo pedido e
+    ainda vazio na versão mais nova, para não desfazer uma conferência feita no painel enquanto o
+    provedor respondia. Controle otimista de versão no repositório fica para outra issue.
 
 ## Consequências
 
 - Sem chave, o produto roda inteiro e determinístico; o modelo é uma melhoria, não uma dependência.
 - `claude-opus-5-5` é a escolha padrão de capacidade; o custo por relato é baixo (fala curta, saída
-  pequena, esforço `low`), mas um modelo menor pode bastar: medir com relatos fictícios antes de trocar,
-  via `ANTHROPIC_MODELO`.
+  pequena, esforço `low`), mas um modelo menor (ex.: `claude-haiku-5-5`, bem mais barato) pode bastar:
+  medir com relatos fictícios (taxa de acerto e de corte por `max_tokens`) antes de trocar, via
+  `ANTHROPIC_MODELO`. O modelo escolhido tem de aceitar `effort` e `output_config.format`; um que não
+  aceite devolve 400 e o fluxo cai sempre nas regras (o log só traz o tipo do erro).
 - Não foi ligado o `fallbacks` do lado do servidor para recusas: a reserva por regras já cobre a falha.
 - Áudio ainda não é transcrito de verdade (`TranscritorIndisponivel`): a extração de áudio passa a valer
   quando houver adaptador de transcrição; hoje funciona para texto.
 - Ficam com o intermediário os campos sem sugestão e os marcados `precisaRevisao`. A devolutiva ao
   agricultor do que foi entendido pertence à issue #13.
+- `trecho`, `confianca` e `naoSabe` são descartados depois da gravação (só `precisaRevisao` fica na ficha); a #26 precisará da justificativa e das falas: pendência para a #26, fora deste PR.
