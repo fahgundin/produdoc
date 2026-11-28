@@ -88,4 +88,4 @@ entre o núcleo e a infraestrutura. Cada porta tem um comentário com o que gara
 | `Relogio`, `GeradorDeId` | tempo e ids injetáveis para testes determinísticos                                               | sistema/UUID, fixo/sequencial    |
 
 Mudar a assinatura de uma porta exige atualizar todos os adaptadores e dublês no mesmo PR.
-Para um adaptador novo, escreva testes que rodem a mesma bateria contra o dublê e contra o adaptador real.
+Adaptador novo de persistência tem de passar na bateria `apps/api/test/contratos-das-portas.ts`, que roda contra a memória e o PostgreSQL ([docs/persistencia.md](../persistencia.md)).

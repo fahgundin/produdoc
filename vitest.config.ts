@@ -11,6 +11,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['packages/*/src/**', 'apps/*/src/**'],
       exclude: [
+        '**/*.sql',
         '**/*.test.*',
         '**/index.ts',
         'apps/api/src/servidor.ts',

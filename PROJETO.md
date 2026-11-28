@@ -60,7 +60,7 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
 - [x] Criar ficha sem WhatsApp (API)
 - [ ] Formulário de criação de ficha no painel
 - [x] Autenticação do intermediário e visibilidade por instituição (logins de demonstração no README)
-- [ ] Persistência real (PostgreSQL) no lugar do repositório em memória
+- [x] Persistência real (PostgreSQL), com memória como alternativa de desenvolvimento
 
 ### Checagens automáticas
 

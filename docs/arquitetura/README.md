@@ -8,7 +8,7 @@ trocar o canal ou a persistência sem tocar na regra de negócio, e testar tudo 
                  ADAPTADORES DE ENTRADA                       ADAPTADORES DE SAÍDA
             (apps/api/src/adaptadores/entrada)          (apps/api/src/adaptadores/saida)
 
-  WhatsApp ──▶ rotas-whatsapp.ts ─┐                    ┌──▶ RepositorioDeFichas ──▶ memória (MVP) / PostgreSQL
+  WhatsApp ──▶ rotas-whatsapp.ts ─┐                    ┌──▶ RepositorioDeFichas ──▶ PostgreSQL / memória (dev)
   (Meta)                          │   ┌────────────┐   │
                                   ├──▶│  CASOS DE  │───┼──▶ Mensageiro ──────────▶ console (dev) / Cloud API
   Painel ────▶ rotas-fichas.ts ───┘   │    USO     │   │
