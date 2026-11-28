@@ -488,3 +488,59 @@ describe('AtenderMensagemWhatsApp: relato (extração de dados)', () => {
     expect(extrator.pedidos).toHaveLength(antes);
   });
 });
+
+describe('AtenderMensagemWhatsApp: download da mídia', () => {
+  const comArmazem = (baixarAudio: (id: string) => Promise<string>) => {
+    const repositorio = new RepositorioDeFichasEmMemoria();
+    const descarte = new DescarteDeAudioEspiao();
+    const transcricoes = new RegistroDeTranscricoesEmMemoria();
+    const relogio = new RelogioFixo();
+    const caso = new AtenderMensagemWhatsApp(
+      repositorio,
+      new MensageiroEspiao(),
+      new TranscritorFixo('sim'),
+      transcricoes,
+      descarte,
+      new GeradorDeIdSequencial(),
+      relogio,
+      new RegistrarRelatoDoAgricultor(repositorio, new ExtratorFixo(), relogio),
+      undefined,
+      { baixarAudio },
+    );
+    return { caso, descarte, transcricoes };
+  };
+
+  it('número novo não tem o áudio baixado', async () => {
+    const pedidos: string[] = [];
+    const { caso } = comArmazem(async (id) => (pedidos.push(id), `${id}.ogg`));
+    await caso.executar(audio);
+    expect(pedidos).toEqual([]);
+  });
+
+  it('usa o arquivo baixado para descartar e para registrar', async () => {
+    const { caso, descarte, transcricoes } = comArmazem(async (id) => `${id}.ogg`);
+    await caso.executar(texto('oi'));
+    await caso.executar({ ...audio, referenciaDoAudio: 'MSG1' });
+    expect(descarte.descartados).toEqual(['MSG1.ogg']);
+    await caso.executar({ ...audio, referenciaDoAudio: 'MSG2' });
+    expect((await transcricoes.listarPorFicha('ficha-1'))[0]?.referenciaDoAudio).toBe('MSG2.ogg');
+  });
+
+  it('não baixa o que não vai ouvir: áudio longo ou de quem recusou', async () => {
+    const pedidos: string[] = [];
+    const { caso } = comArmazem(async (id) => (pedidos.push(id), `${id}.ogg`));
+    await caso.executar(texto('oi'));
+    await caso.executar({ ...audio, duracaoSegundos: 60 });
+    await caso.executar(texto('não'));
+    await caso.executar(audio);
+    expect(pedidos).toEqual([]);
+  });
+
+  it('download que falha não derruba o atendimento', async () => {
+    const { caso } = comArmazem(async () => {
+      throw new Error('fora do ar');
+    });
+    await caso.executar(texto('oi'));
+    expect((await caso.executar(audio)).acao).toBe('consentimento-registrado');
+  });
+});

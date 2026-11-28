@@ -29,6 +29,8 @@ import {
   type PoliticaDeExtracaoExterna,
   type PoliticaDeChecagemDeEmbargo,
   type DescarteDeAudio,
+  type ArmazemDeMidia,
+  SEM_DOWNLOAD,
   type GeradorDeId,
   type Mensageiro,
   type Relogio,
@@ -45,6 +47,7 @@ import { rotasDeFichas } from './adaptadores/entrada/http/rotas-fichas';
 import { rotasDoWhatsApp } from './adaptadores/entrada/http/rotas-whatsapp';
 import { exigirSessao, rotasDeSessao } from './adaptadores/entrada/http/sessao';
 import { tratarErro } from './adaptadores/entrada/http/tratador-de-erros';
+import { ArmazemDeMidiaEvolution } from './adaptadores/saida/armazem-de-midia-evolution';
 import { DescarteDeAudioLocal } from './adaptadores/saida/audios-locais';
 import { CifradorScrypt } from './adaptadores/saida/cifrador-scrypt';
 import {
@@ -165,6 +168,15 @@ export function mensageiroDoAmbiente(
   return new MensageiroRestrito(evolution, numerosPermitidosDoAmbiente(env));
 }
 
+export function armazemDoAmbiente(env: Record<string, string | undefined>): ArmazemDeMidia {
+  const { EVOLUTION_URL: url, EVOLUTION_API_KEY: apiKey, EVOLUTION_INSTANCIA: instancia } = env;
+  const pastaDeAudios = env.AUDIO_PASTA;
+  if (env.WHATSAPP_MODO !== 'evolution' || !url || !apiKey || !instancia || !pastaDeAudios) {
+    return SEM_DOWNLOAD;
+  }
+  return new ArmazemDeMidiaEvolution({ url, apiKey, instancia, pastaDeAudios });
+}
+
 const SCRIPT_DE_TRANSCRICAO = fileURLToPath(
   new URL('../transcricao/transcrever.py', import.meta.url),
 );
@@ -192,6 +204,7 @@ export interface Dependencias {
   /** Extrator local (regras): vale para toda ficha. */
   extrator: ExtratorDeDados;
   descarte: DescarteDeAudio;
+  midia: ArmazemDeMidia;
   validador: ValidadorDeCadastro;
   politicaDeValidacao: PoliticaDeProvedorDeValidacao;
   /** Extrator de terceiros (Claude): só para a ficha que a política permitir. Ausente = desligado. */
@@ -354,6 +367,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     transcritor: transcritorDoAmbiente(process.env),
     transcricoes: new RegistroDeTranscricoesEmMemoria(),
     descarte: new DescarteDeAudioLocal(process.env.AUDIO_PASTA),
+    midia: armazemDoAmbiente(process.env),
     relogio,
     ids: new GeradorDeUuid(),
     segredoDoWebhookWhatsApp: process.env.EVOLUTION_WEBHOOK_SECRET ?? '',
@@ -401,6 +415,8 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
         : undefined,
     ),
     new ValidarCadastro(d.repositorio, d.validador, d.politicaDeValidacao, d.relogio),
+    // No debug o áudio é simulado: nada é baixado da Evolution.
+    d.debug.habilitado ? SEM_DOWNLOAD : d.midia,
   );
   const webhook = rotasDoWhatsApp(app, {
     atender,

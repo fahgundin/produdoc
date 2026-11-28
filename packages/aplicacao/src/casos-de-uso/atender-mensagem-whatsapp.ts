@@ -1,4 +1,5 @@
 import { ErroDeDominio, FichaFamilia, Telefone } from '@produdoc/dominio';
+import { SEM_DOWNLOAD, type ArmazemDeMidia } from '../portas/armazem-de-midia';
 import type { DescarteDeAudio } from '../portas/descarte-de-audio';
 import type { GeradorDeId } from '../portas/gerador-de-id';
 import type { Mensageiro } from '../portas/mensageiro';
@@ -94,6 +95,7 @@ export class AtenderMensagemWhatsApp {
     private readonly relato: RegistrarRelatoDoAgricultor,
     /** Valida o cadastro quando os campos mínimos chegam (#26). Opcional: sem ele, nada é validado. */
     private readonly validar?: ValidarCadastro,
+    private readonly midia: ArmazemDeMidia = SEM_DOWNLOAD,
   ) {}
 
   async executar(mensagem: MensagemRecebida): Promise<ResultadoDoAtendimento> {
@@ -130,6 +132,11 @@ export class AtenderMensagemWhatsApp {
       return falha
         ? { acao: 'recebida-sem-resposta', fichaId: ficha.id, motivo: falha }
         : { acao: 'ficha-criada', fichaId: ficha.id };
+    }
+
+    // Só se baixa o que pode ser ouvido; número novo não chega aqui.
+    if (mensagem.tipo === 'audio' && (primeira.consentiu || podeOuvir(primeira, mensagem))) {
+      mensagem = { ...mensagem, referenciaDoAudio: await this.baixar(mensagem.referenciaDoAudio) };
     }
 
     if (!primeira.consentiu) return this.atenderSemConsentimento(primeira, mensagem);
@@ -218,6 +225,15 @@ export class AtenderMensagemWhatsApp {
       await this.pedirConsentimento(ficha);
     }
     return { acao: 'aguardando-consentimento', fichaId };
+  }
+
+  /** Se o download falhar, segue com o id: a transcrição falha e o agricultor é avisado. */
+  private async baixar(idDaMensagem: string): Promise<string> {
+    try {
+      return await this.midia.baixarAudio(idDaMensagem);
+    } catch {
+      return idDaMensagem;
+    }
   }
 
   private async ouvirSemGuardar(referencia: string, ouvir: boolean): Promise<string> {
