@@ -57,9 +57,9 @@ export class LeitorDeDocumentoOcr implements LeitorDeDocumento {
   async identificar(referencia: string): Promise<TipoDeDocumento | undefined> {
     try {
       const caminho = caminhoSeguro(this.pasta, referencia);
-      return classificar(
-        referencia.endsWith('.pdf') ? await this.lerPdf(caminho) : await this.lerImagem(caminho),
-      );
+      return referencia.endsWith('.pdf')
+        ? await this.identificarPdf(caminho)
+        : await this.identificarImagem(caminho);
     } catch (erro) {
       console.error(`[ocr] falhou (${String((erro as { code?: unknown }).code)})`);
       return undefined;
@@ -71,14 +71,20 @@ export class LeitorDeDocumentoOcr implements LeitorDeDocumento {
     return stdout;
   }
 
-  private lerImagem(caminho: string): Promise<string> {
-    return this.rodar(this.programas.tesseract, [caminho, 'stdout', '-l', 'por']);
+  /**
+   * A leitura padrão perde títulos sobre fundo desenhado (CNH). Se ela não reconhecer, tenta de novo
+   * procurando texto esparso (`--psm 11`).
+   */
+  private async identificarImagem(caminho: string): Promise<TipoDeDocumento | undefined> {
+    const ler = (...modo: string[]) =>
+      this.rodar(this.programas.tesseract, [caminho, 'stdout', '-l', 'por', ...modo]);
+    return classificar(await ler()) ?? classificar(await ler('--psm', '11'));
   }
 
   /** PDF digital tem texto; o escaneado vira imagem da primeira página. */
-  private async lerPdf(caminho: string): Promise<string> {
+  private async identificarPdf(caminho: string): Promise<TipoDeDocumento | undefined> {
     const texto = await this.rodar(this.programas.pdftotext, ['-l', '2', caminho, '-']);
-    if (texto.trim()) return texto;
+    if (texto.trim()) return classificar(texto);
     const pasta = await mkdtemp(join(tmpdir(), 'produdoc-ocr-'));
     try {
       const base = join(pasta, 'pagina');
@@ -90,7 +96,7 @@ export class LeitorDeDocumentoOcr implements LeitorDeDocumento {
         caminho,
         base,
       ]);
-      return await this.lerImagem(`${base}.png`);
+      return await this.identificarImagem(`${base}.png`);
     } finally {
       await rm(pasta, { recursive: true, force: true });
     }

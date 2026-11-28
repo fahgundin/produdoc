@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -50,6 +50,27 @@ describe('LeitorDeDocumentoOcr', () => {
     const digital = await leitor('echo "Carteira de Identidade"');
     expect(await digital.identificar('a.pdf')).toBe('identidade');
     expect(await (await leitor()).identificar('a.pdf')).toBe('car');
+  });
+
+  it('quando a leitura padrão não reconhece, tenta o modo de texto esparso', async () => {
+    const comPsm = new LeitorDeDocumentoOcr(pasta, {
+      tesseract: await programa(
+        'tesseract',
+        'case "$*" in *"--psm 11"*) echo "Carteira Nacional de Habilitacao";; *) echo "filiacao";; esac',
+      ),
+      pdftotext: await programa('pdftotext', 'true'),
+      pdftoppm: await programa('pdftoppm', 'true'),
+    });
+    expect(await comPsm.identificar('a.jpg')).toBe('identidade');
+    expect(await comPsm.identificar('a.pdf')).toBe('identidade');
+  });
+
+  it('reconhecido de primeira não é lido de novo', async () => {
+    const umaVez = await leitor();
+    const registro = join(pasta, 'chamadas');
+    await programa('tesseract', `echo x >> ${registro}\necho "Cadastro Ambiental Rural"`);
+    await umaVez.identificar('a.jpg');
+    expect(await readFile(registro, 'utf8')).toBe('x\n');
   });
 
   it('programa ausente ou referência fora da pasta: não identifica', async () => {
