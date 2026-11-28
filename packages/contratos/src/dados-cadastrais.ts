@@ -86,6 +86,9 @@ const registro = <V extends z.ZodType>(valor: V) =>
     confirmacao: ConfirmacaoSchema,
     registradoEm: z.iso.datetime(),
     confirmadoEm: z.iso.datetime().optional(),
+    precisaRevisao: z.boolean().openapi({
+      description: 'Extraído com confiança baixa: o intermediário deve conferir.',
+    }),
   });
 
 const campo = <V extends z.ZodType>(valor: V) =>

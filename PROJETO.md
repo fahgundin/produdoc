@@ -52,6 +52,7 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
       [docs/integracoes/whatsapp.md](docs/integracoes/whatsapp.md)
 - [ ] Baixar a mídia recebida (áudio e foto) (#42)
 - [ ] Receber foto de documento e marcar como `enviado`
+- [x] Dados cadastrais extraídos do que o agricultor conta (rascunho; confiança baixa marcada para revisão; texto hoje, áudio quando houver transcrição)
 - [ ] Transcrição de áudio (adaptador da porta `Transcritor`)
 - [x] Fila de atendimento humano para mensagens encaminhadas (destaque até uma pessoa responder, #21)
 

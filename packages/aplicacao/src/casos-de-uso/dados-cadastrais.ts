@@ -33,6 +33,7 @@ export class RegistrarDadoCadastral {
       entrada.valor,
       origem,
       this.relogio.agora(),
+      undefined,
       entrada.ator.usuarioId,
     );
     await this.acesso.salvar(ficha);

@@ -202,7 +202,7 @@ describe('linha do tempo da ficha (#21)', () => {
   describe('dados cadastrais', () => {
     it('registra só o nome do campo (nunca o valor) e quem informou', () => {
       const f = ficha();
-      f.registrarDado('comunidade', 'Chapada', 'intermediario', t1, 'tecnico-1');
+      f.registrarDado('comunidade', 'Chapada', 'intermediario', t1, undefined, 'tecnico-1');
       expect(f.eventos.at(-1)).toEqual({
         tipo: 'dado-alterado',
         em: t1,
@@ -232,7 +232,7 @@ describe('linha do tempo da ficha (#21)', () => {
     f.registrarMensagemRecebida({ texto: 'ajuda', formato: 'texto', encaminhada: true }, t1);
     f.responderAoAgricultor('Oi', 'tecnico-1', t2);
     f.atualizarDocumento('cpf', 'enviado', t2, undefined, 'tecnico-1');
-    f.registrarDado('comunidade', 'Chapada', 'intermediario', t2, 'tecnico-1');
+    f.registrarDado('comunidade', 'Chapada', 'intermediario', t2, undefined, 'tecnico-1');
     const volta = FichaFamilia.restaurar(f.foto());
     expect(volta.foto()).toEqual(f.foto());
     expect(volta.aguardandoResposta).toBe(false);

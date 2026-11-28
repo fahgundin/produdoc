@@ -44,12 +44,14 @@ const campo = <C extends NomeDoCampo>(nome: C, c: CampoCadastral<ValoresCadastra
   confirmacao: c.confirmacao,
   registradoEm: c.registradoEm.toISOString(),
   ...data(c.confirmadoEm),
+  precisaRevisao: c.precisaRevisao === true,
   historico: c.historico.map((h) => ({
     valor: valor(nome, h.valor),
     origem: h.origem,
     confirmacao: h.confirmacao,
     registradoEm: h.registradoEm.toISOString(),
     ...data(h.confirmadoEm),
+    precisaRevisao: h.precisaRevisao === true,
     substituidoEm: h.substituidoEm.toISOString(),
   })),
 });

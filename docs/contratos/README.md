@@ -28,7 +28,7 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v2.1.0)
+### Rotas (v2.2.0)
 
 | Método | Rota                             | Quem usa       | Descrição                                                                                                                                                      |
 | ------ | -------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -71,9 +71,9 @@ mostrar cada erro no campo certo.
 `eventos`, a linha do tempo, do mais antigo ao mais novo. O `autor` de cada evento é o usuário da sessão
 (até a v0.3.0 ele vinha no corpo), `sistema` (bot e automações) ou `agricultor` (mensagem recebida).
 
-### Linha do tempo (v2.1.0, #21)
+### Linha do tempo (v2.2.0, #21)
 
-Tipos de evento: `ficha-criada`, `etapa-alterada`, `ficha-atribuida`, `boas-vindas-enviada` (v1.2.0) e, desde a v2.1.0,
+Tipos de evento: `ficha-criada`, `etapa-alterada`, `ficha-atribuida`, `boas-vindas-enviada` (v1.2.0) e, desde a v2.2.0,
 `mensagem-recebida` (`formato`: `texto` ou `transcricao`, esta é rascunho), `mensagem-enviada`
 (`automatica`: `true` para o bot e avisos), `documento-alterado` (`documento`, `de`, `para`) e
 `dado-alterado` (`campo`, `acao`: `registrado` ou `confirmado`; **nunca traz o valor**, porque pode ser CPF).
@@ -105,7 +105,8 @@ Tipos de evento: `ficha-criada`, `etapa-alterada`, `ficha-atribuida`, `boas-vind
 Campos: `comunidade`, `areaHectares`, `tipoDePosse`, `atividades`, `rendaAnualEstimada`, `membros`.
 Só aparecem os já informados. Cada um tem `valor`, `origem` (`audio`, `texto`, `foto`, `intermediario`),
 `confirmacao` (`rascunho`, `confirmado-pelo-agricultor`, `confirmado-pelo-intermediario`),
-`registradoEm`, `confirmadoEm` e `historico` (versões anteriores, com `substituidoEm`).
+`registradoEm`, `confirmadoEm`, `precisaRevisao` e `historico` (versões anteriores, com `substituidoEm`).
+`precisaRevisao` (desde a v2.1.0) é `true` quando o dado veio da fala do agricultor com confiança baixa e o intermediário deve conferir; some quando ele confirma ou corrige (ADR 0008).
 Membros saem com `cpfMascarado`; o CPF aberto só é aceito na entrada.
 
 **Dados pessoais:** CPF (do responsável e dos membros) só sai mascarado (`cpfMascarado`). Nunca acrescente CPF aberto a um contrato.
@@ -132,14 +133,15 @@ conhecido e malformado continua sendo erro de contrato.
 As interfaces em [`packages/aplicacao/src/portas`](../../packages/aplicacao/src/portas) são o contrato
 entre o núcleo e a infraestrutura. Cada porta tem um comentário com o que garante.
 
-| Porta                     | Garante                                                                                                                     | Adaptadores                                           |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `RepositorioDeFichas`     | salvar/buscar por id e telefone (com ou sem o nono dígito)/listar com filtro; devolve cópias (sem referência compartilhada) | em memória (MVP)                                      |
-| `Mensageiro`              | envia texto a um telefone no formato `55DDDNÚMERO` (com ou sem o nono dígito)                                               | Evolution API, console (dev), espião (teste)          |
-| `ConsultaDeEmbargos`      | embargos ativos do Ibama por CPF sobre base já carregada, com a data da base; base ausente = erro, nunca "sem embargo"      | arquivo indexado (`embargos:atualizar`), fixo (teste) |
-| `ConsentimentoDeConsulta` | se a ficha consentiu com consultas automáticas (#9)                                                                         | nenhum consentimento (até a #9), fixo (teste)         |
-| `Transcritor`             | devolve texto de um áudio; o resultado é **rascunho**                                                                       | indisponível (MVP), fixo (teste)                      |
-| `Relogio`, `GeradorDeId`  | tempo e ids injetáveis para testes determinísticos                                                                          | sistema/UUID, fixo/sequencial                         |
+| Porta                     | Garante                                                                                                                                           | Adaptadores                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `RepositorioDeFichas`     | salvar/buscar por id e telefone (com ou sem o nono dígito)/listar com filtro; devolve cópias (sem referência compartilhada)                       | em memória (MVP)                                                          |
+| `Mensageiro`              | envia texto a um telefone no formato `55DDDNÚMERO` (com ou sem o nono dígito)                                                                     | Evolution API, console (dev), espião (teste)                              |
+| `ConsultaDeEmbargos`      | embargos ativos do Ibama por CPF sobre base já carregada, com a data da base; base ausente = erro, nunca "sem embargo"                            | arquivo indexado (`embargos:atualizar`), fixo (teste)                     |
+| `ConsentimentoDeConsulta` | se a ficha consentiu com consultas automáticas (#9)                                                                                               | nenhum consentimento (até a #9), fixo (teste)                             |
+| `Transcritor`             | devolve texto de um áudio; o resultado é **rascunho**                                                                                             | indisponível (MVP), fixo (teste)                                          |
+| `ExtratorDeDados`         | sugere valores para campos vazios a partir da fala, com confiança e trecho; não grava; só recebe a fala e nomes de campos (nunca CPF ou telefone) | por regras (padrão), Claude (opcional, `ANTHROPIC_API_KEY`), fixo (teste) |
+| `Relogio`, `GeradorDeId`  | tempo e ids injetáveis para testes determinísticos                                                                                                | sistema/UUID, fixo/sequencial                                             |
 
 Mudar a assinatura de uma porta exige atualizar todos os adaptadores e dublês no mesmo PR.
 Adaptador novo de persistência tem de passar na bateria `apps/api/test/contratos-das-portas.ts`, que roda contra a memória e o PostgreSQL ([docs/persistencia.md](../persistencia.md)).

@@ -18,6 +18,7 @@ import {
   type EntradaDoCampo,
   type FotoDosDadosCadastrais,
   type NomeDoCampo,
+  type OpcoesDoRegistro,
   type OrigemDoDado,
   type QuemConfirma,
 } from './dados-cadastrais';
@@ -303,9 +304,10 @@ export class FichaFamilia {
     valor: EntradaDoCampo[C],
     origem: OrigemDoDado,
     agora: Date,
+    opcoes?: OpcoesDoRegistro,
     autor: Autor = origem === 'intermediario' ? AUTOR_SISTEMA : AUTOR_AGRICULTOR,
   ): void {
-    this.dados.registrar(campo, valor, origem, agora);
+    this.dados.registrar(campo, valor, origem, agora, opcoes);
     this._eventos.push({
       tipo: 'dado-alterado',
       em: agora,
