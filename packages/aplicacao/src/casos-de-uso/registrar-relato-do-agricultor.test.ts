@@ -143,7 +143,11 @@ describe('RegistrarRelatoDoAgricultor', () => {
 
   it('ficha inexistente: não faz nada', async () => {
     const { caso } = await montar({ sugestoes: [sugestao(1)], naoSabe: [] });
-    const r = await caso.executar({ fichaId: 'nao-existe', texto: 'dez hectares', origem: 'texto' });
+    const r = await caso.executar({
+      fichaId: 'nao-existe',
+      texto: 'dez hectares',
+      origem: 'texto',
+    });
     expect(r.registrados).toEqual([]);
   });
 });

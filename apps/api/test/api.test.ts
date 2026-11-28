@@ -476,6 +476,66 @@ describe('trilha de acesso', () => {
   });
 });
 
+describe('relato do agricultor pelo WhatsApp (#11)', () => {
+  const mensagem = (de: string, body: string) => ({
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        changes: [
+          {
+            value: {
+              messages: [{ from: de, id: 'w9', timestamp: '1', type: 'text', text: { body } }],
+            },
+          },
+        ],
+      },
+    ],
+  });
+
+  it('o que o agricultor conta vira rascunho na ficha, e o que é incerto sai marcado para revisão', async () => {
+    const { app, pedir } = await montar();
+    // Ana (demo-3) já tem comunidade e posse; a fala traz posse (já preenchida), área e atividade.
+    const r = await app.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      payload: mensagem('5566999990003', 'a terra é arrendada, uns 30 hectares, tiro leite'),
+    });
+    expect(r.statusCode).toBe(200);
+    const ficha = FichaDetalheSchema.parse(
+      (await pedir({ method: 'GET', url: '/fichas/demo-3' })).json(),
+    );
+    expect(ficha.dadosCadastrais.areaHectares).toMatchObject({
+      valor: 30,
+      origem: 'texto',
+      confirmacao: 'rascunho',
+      precisaRevisao: true,
+    });
+    expect(ficha.dadosCadastrais.atividades).toMatchObject({
+      valor: ['pecuaria-de-leite'],
+      precisaRevisao: false,
+    });
+    // Posse já estava preenchida: a fala não a sobrescreve.
+    expect(ficha.dadosCadastrais.tipoDePosse?.valor).toBe('assentamento');
+  });
+
+  it('dado conferido pelo intermediário não é tocado e o atendimento segue', async () => {
+    const { app, pedir, mensageiro } = await montar();
+    await app.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      payload: mensagem('5565999990001', 'a terra é arrendada'),
+    });
+    const ficha = FichaDetalheSchema.parse(
+      (await pedir({ method: 'GET', url: '/fichas/demo-1' })).json(),
+    );
+    expect(ficha.dadosCadastrais.tipoDePosse).toMatchObject({
+      valor: 'propria',
+      confirmacao: 'confirmado-pelo-intermediario',
+    });
+    expect(mensageiro.enviadas.at(-1)?.telefone).toBe('5565999990001');
+  });
+});
+
 describe('webhook do WhatsApp', () => {
   it('verificação: devolve o challenge só com o token certo', async () => {
     const { app } = await montar();
