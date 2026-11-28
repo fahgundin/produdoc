@@ -4,7 +4,10 @@ export type CodigoDeErroDeAplicacao =
   | 'CREDENCIAIS_INVALIDAS'
   | 'SESSAO_INVALIDA'
   | 'ACESSO_NEGADO'
-  | 'INTERMEDIARIO_INVALIDO';
+  | 'INTERMEDIARIO_INVALIDO'
+  | 'CPF_NAO_INFORMADO'
+  | 'CONSENTIMENTO_AUSENTE'
+  | 'BASE_DE_EMBARGOS_INDISPONIVEL';
 
 /** Erro de aplicação: o caso de uso não pôde ser executado (recurso inexistente, conflito, acesso...). */
 export class ErroDeAplicacao extends Error {

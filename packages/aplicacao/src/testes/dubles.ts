@@ -1,5 +1,12 @@
 import { FichaFamilia, Usuario, type FotoDaFicha, type FotoDoUsuario } from '@produdoc/dominio';
 import type { Ator } from '../acesso';
+import { ErroDeAplicacao } from '../erros';
+import type {
+  ConsentimentoDeConsulta,
+  ConsultaDeEmbargos,
+  ResultadoDaConsultaDeEmbargos,
+  TermoDeEmbargo,
+} from '../portas/consulta-de-embargos';
 import type {
   CifradorDeSenha,
   RegistroDeAcesso,
@@ -136,6 +143,30 @@ export class TrilhaDeAuditoriaEmMemoria implements TrilhaDeAuditoria {
   }
   async daFicha(fichaId: string): Promise<RegistroDeAcesso[]> {
     return this.registros.filter((r) => r.fichaId === fichaId).map((r) => ({ ...r }));
+  }
+}
+
+/** Base de embargos fixa para testes: CPF (11 dígitos) → termos ativos. */
+export class ConsultaDeEmbargosFixa implements ConsultaDeEmbargos {
+  readonly consultas: string[] = [];
+  constructor(
+    private readonly termosPorCpf: Record<string, TermoDeEmbargo[]> = {},
+    private readonly dataDaBase = '2026-11-27',
+    private readonly disponivel = true,
+  ) {}
+  async consultarPorCpf(cpf: string): Promise<ResultadoDaConsultaDeEmbargos> {
+    if (!this.disponivel) {
+      throw new ErroDeAplicacao('BASE_DE_EMBARGOS_INDISPONIVEL', 'Base de embargos indisponível');
+    }
+    this.consultas.push(cpf);
+    return { dataDaBase: this.dataDaBase, termos: [...(this.termosPorCpf[cpf] ?? [])] };
+  }
+}
+
+export class ConsentimentoFixo implements ConsentimentoDeConsulta {
+  constructor(private readonly fichasComConsentimento: readonly string[] = []) {}
+  async registrado(fichaId: string): Promise<boolean> {
+    return this.fichasComConsentimento.includes(fichaId);
   }
 }
 
