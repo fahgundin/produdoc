@@ -56,6 +56,18 @@ const fichaCompleta = () => {
   f.mudarEtapa('em-validacao', 'sistema', t1);
   f.mudarEtapa('novo-lead', 'sistema', t1);
   f.atribuir({ instituicaoId: 'coop-1', intermediarioId: 'tec-1' }, 'tec-1', t1, 'Assumi');
+  // Linha do tempo (#21): mensagens com id do WhatsApp, transcrição, aviso automático e resposta de uma pessoa.
+  f.registrarMensagemRecebida(
+    {
+      texto: 'meu cpf é 52998224725',
+      formato: 'transcricao',
+      encaminhada: true,
+      idExterno: 'wamid.1',
+    },
+    t1,
+  );
+  f.registrarMensagemAutomatica('Vou chamar uma pessoa', t1);
+  f.responderAoAgricultor('Bom dia!', 'tec-1', t1);
   f.registrarBoasVindas('tec-1', t1);
   return f;
 };
@@ -75,6 +87,28 @@ export function contratoDaPersistencia(nome: string, preparar: () => Promise<Per
         expect(lida?.foto()).toEqual(f.foto());
         expect(lida?.dados.campo('membros')?.valor[0]?.cpf?.valor).toBe('52998224725');
         expect(lida?.eventos.at(-1)?.em).toBeInstanceOf(Date);
+      });
+
+      it('guarda os eventos da linha do tempo: id da mensagem, CPF mascarado, tipos e quem respondeu', async () => {
+        await p.fichas.salvar(fichaCompleta());
+        const lida = await p.fichas.buscarPorId('completa');
+        expect(lida?.jaRegistrouMensagem('wamid.1')).toBe(true);
+        expect(lida?.jaRegistrouMensagem('wamid.2')).toBe(false);
+        expect(lida?.aguardandoResposta).toBe(false);
+        const tipos = new Set(lida?.eventos.map((e) => e.tipo));
+        expect([...tipos]).toEqual(
+          expect.arrayContaining([
+            'documento-alterado',
+            'dado-alterado',
+            'mensagem-recebida',
+            'mensagem-enviada',
+          ]),
+        );
+        const recebida = lida?.eventos.find((e) => e.tipo === 'mensagem-recebida');
+        expect(recebida).toMatchObject({
+          texto: 'meu cpf é ***.982.247-**',
+          formato: 'transcricao',
+        });
       });
 
       it('salvar de novo atualiza a mesma ficha', async () => {

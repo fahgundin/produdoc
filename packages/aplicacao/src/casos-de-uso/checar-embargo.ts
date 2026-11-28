@@ -62,8 +62,14 @@ export class ChecarEmbargoDaFicha {
 
   async executar(entrada: EntradaChecarEmbargo): Promise<ResultadoDaChecagemDeEmbargo> {
     this.politica.exigirLigada();
-    const ficha = await this.acesso.abrir(entrada.ator, entrada.fichaId, 'alterou');
-    return this.checar(ficha);
+    // Visibilidade primeiro (ficha de outra instituição segue 404), depois a política. A trilha só
+    // recebe "alterou" quando o documento é de fato gravado: política recusada, base indisponível e CPF
+    // ausente não alteram nada.
+    const ficha = await this.acesso.visivel(entrada.ator, entrada.fichaId);
+    this.politica.exigirPermitida(ficha);
+    return this.checar(ficha, () =>
+      this.acesso.registrar(entrada.ator, entrada.fichaId, 'alterou'),
+    );
   }
 
   async executarAutomatica(fichaId: string): Promise<ResultadoDaChecagemDeEmbargo> {
@@ -76,11 +82,14 @@ export class ChecarEmbargoDaFicha {
         'Sem consentimento registrado para consultar cadastros oficiais',
       );
     }
+    this.politica.exigirPermitida(ficha);
     return this.checar(ficha);
   }
 
-  private async checar(ficha: FichaFamilia): Promise<ResultadoDaChecagemDeEmbargo> {
-    this.politica.exigirPermitida(ficha);
+  private async checar(
+    ficha: FichaFamilia,
+    aoGravar?: () => Promise<void>,
+  ): Promise<ResultadoDaChecagemDeEmbargo> {
     if (!ficha.cpf) {
       throw new ErroDeAplicacao(
         'CPF_NAO_INFORMADO',
@@ -94,6 +103,7 @@ export class ChecarEmbargoDaFicha {
         ? `Embargo ativo no Ibama: ${termosParaObservacao(termos)}. Base do Ibama de ${dataDaBase}.`
         : `Sem embargo ativo na base do Ibama de ${dataDaBase}.`;
     ficha.atualizarDocumento('consulta-embargo', situacao, this.relogio.agora(), observacao);
+    await aoGravar?.();
     await this.acesso.salvar(ficha);
     return { ficha, situacao, dataDaBase, termos };
   }

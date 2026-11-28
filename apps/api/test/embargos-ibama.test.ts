@@ -1,10 +1,10 @@
 import { createReadStream } from 'node:fs';
-import { mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { atualizarBaseDeEmbargos } from '../src/adaptadores/saida/embargos-ibama/atualizar';
-import { lerBase } from '../src/adaptadores/saida/embargos-ibama/base';
+import { gravarBase, lerBase } from '../src/adaptadores/saida/embargos-ibama/base';
 import { ConsultaDeEmbargosEmArquivo } from '../src/adaptadores/saida/embargos-ibama/consulta-em-arquivo';
 import { registrosCsv } from '../src/adaptadores/saida/embargos-ibama/csv';
 import { indexarTermos } from '../src/adaptadores/saida/embargos-ibama/indexar';
@@ -147,6 +147,11 @@ describe('ConsultaDeEmbargosEmArquivo e atualização da base', () => {
     const [a, b] = await Promise.all([consulta.recarregarSeMudou(), consulta.recarregarSeMudou()]);
     expect([a, b]).toEqual(['recarregada', 'recarregada']);
     expect(await consulta.recarregarSeMudou()).toBe('inalterada');
+    // Sem a carga compartilhada cada chamada leria o arquivo e devolveria uma promessa própria.
+    const p1 = consulta.recarregarSeMudou();
+    const p2 = consulta.recarregarSeMudou();
+    expect(p2).toBe(p1);
+    await p1;
   });
 
   it('base mais velha que o limite → BASE_DE_EMBARGOS_DESATUALIZADA, nunca conferido', async () => {
@@ -201,13 +206,16 @@ describe('ConsultaDeEmbargosEmArquivo e atualização da base', () => {
 
   it('recarrega quando o arquivo muda e mantém a base antiga se o novo estiver corrompido', async () => {
     await gerar();
-    const consulta = new ConsultaDeEmbargosEmArquivo(destino);
+    const consulta = new ConsultaDeEmbargosEmArquivo(destino, {
+      agora: () => new Date('2026-12-02T12:00:00Z'),
+    });
     expect((await consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).dataDaBase).toBe('2026-11-27');
 
     await atualizarBaseDeEmbargos({
       origem: { arquivo: AMOSTRA },
       destino,
       dataDaBase: '2026-12-01',
+      agora: () => new Date('2026-12-02T12:00:00Z'),
     });
     const futuro = new Date(Date.now() + 5000);
     await utimes(destino, futuro, futuro);
@@ -220,6 +228,187 @@ describe('ConsultaDeEmbargosEmArquivo e atualização da base', () => {
     await utimes(destino, depois, depois);
     await expect(consulta.recarregarSeMudou()).resolves.toBe('corrompida');
     expect((await consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).dataDaBase).toBe('2026-12-01');
+  });
+
+  describe('data da base inválida ou futura (revisão do PR #50)', () => {
+    const escreverBase = (dataDaBase: unknown) =>
+      writeFile(destino, JSON.stringify({ versao: 1, dataDaBase, geradaEm: '', termos: [] }));
+    const agora = () => new Date('2026-11-28T12:00:00Z');
+
+    it.each(['lixo', '', '27/11/2026', '2026-02-31', 20261127, null])(
+      'base com dataDaBase %j é recusada na leitura (nunca "sem embargo")',
+      async (data) => {
+        await escreverBase(data);
+        await expect(lerBase(destino)).rejects.toThrow(/dataDaBase|formato/);
+      },
+    );
+
+    it.each(['lixo', '', '2099-01-01'])(
+      'consulta com dataDaBase %j → 503 BASE_DE_EMBARGOS_INDISPONIVEL, com ou sem limite de idade',
+      async (data) => {
+        await escreverBase(data);
+        for (const opcoes of [{ agora }, { agora, idadeMaximaDias: 30 }]) {
+          const consulta = new ConsultaDeEmbargosEmArquivo(destino, opcoes);
+          await expect(consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).rejects.toMatchObject({
+            codigo: 'BASE_DE_EMBARGOS_INDISPONIVEL',
+          });
+        }
+      },
+    );
+
+    it('base com data de amanhã (fuso) ainda vale; de depois de amanhã não', async () => {
+      await escreverBase('2026-11-29');
+      const consulta = new ConsultaDeEmbargosEmArquivo(destino, { agora, idadeMaximaDias: 30 });
+      expect((await consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).termos).toEqual([]);
+      await escreverBase('2026-11-30');
+      const outra = new ConsultaDeEmbargosEmArquivo(destino, { agora, idadeMaximaDias: 30 });
+      await expect(outra.consultarPorCpf(CPF_COM_DOIS_TERMOS)).rejects.toMatchObject({
+        codigo: 'BASE_DE_EMBARGOS_INDISPONIVEL',
+      });
+    });
+
+    it('gravarBase não escreve base com data inválida', async () => {
+      await expect(
+        gravarBase(destino, { versao: 1, dataDaBase: 'lixo', geradaEm: '', termos: [] }),
+      ).rejects.toThrow(/dataDaBase/);
+    });
+
+    it('--data-da-base futura é recusada; a de hoje e a de amanhã passam', async () => {
+      const opcoes = { origem: { arquivo: AMOSTRA }, destino, agora };
+      await expect(
+        atualizarBaseDeEmbargos({ ...opcoes, dataDaBase: '2099-01-01' }),
+      ).rejects.toThrow(/futura/);
+      await expect(
+        atualizarBaseDeEmbargos({ ...opcoes, dataDaBase: '2026-11-30' }),
+      ).rejects.toThrow(/futura/);
+      expect(
+        (await atualizarBaseDeEmbargos({ ...opcoes, dataDaBase: '2026-11-29' })).dataDaBase,
+      ).toBe('2026-11-29');
+    });
+
+    it('data do relatório (ULTIMA_ATUALIZACAO_RELATORIO) futura no CSV é recusada, sem alterar a base', async () => {
+      await gerar();
+      const antes = await readFile(destino, 'utf-8');
+      const arquivo = join(pasta, 'futuro.csv');
+      await writeFile(
+        arquivo,
+        [
+          'CPF_CNPJ_EMBARGADO;NUM_TAD;SER_TAD;DAT_EMBARGO;SIT_CANCELADO;DES_STATUS_FORMULARIO;SIT_DESEMBARGO;UF;MUNICIPIO;ULTIMA_ATUALIZACAO_RELATORIO',
+          '11144477735;1;E;2026-11-01;N;;;MT;Poconé;2099-01-01 00:00:00',
+        ].join('\n'),
+      );
+      await expect(
+        atualizarBaseDeEmbargos({ origem: { arquivo }, destino, agora }),
+      ).rejects.toThrow(/futura/);
+      expect(await readFile(destino, 'utf-8')).toBe(antes);
+    });
+
+    it('Last-Modified futuro no download é recusado', async () => {
+      const fetchFalso = (async () =>
+        new Response(await readFile(AMOSTRA), {
+          status: 200,
+          headers: { 'last-modified': 'Fri, 01 Jan 2100 00:00:00 GMT' },
+        })) as unknown as typeof fetch;
+      await expect(
+        atualizarBaseDeEmbargos({
+          origem: { url: 'https://exemplo.invalid/x', fetch: fetchFalso },
+          destino,
+          agora,
+        }),
+      ).rejects.toThrow(/futura/);
+    });
+
+    it('a data do relatório só vale se vier no primeiro registro (a data limite é uma só)', async () => {
+      const arquivo = join(pasta, 'tardia.csv');
+      await writeFile(
+        arquivo,
+        [
+          'CPF_CNPJ_EMBARGADO;NUM_TAD;SER_TAD;DAT_EMBARGO;SIT_CANCELADO;DES_STATUS_FORMULARIO;SIT_DESEMBARGO;UF;MUNICIPIO;ULTIMA_ATUALIZACAO_RELATORIO',
+          '11144477735;1;E;2026-11-25;N;;;MT;Poconé;',
+          '11144477735;2;E;2026-11-26;N;;;MT;Poconé;2026-11-20 00:00:00',
+        ].join('\n'),
+      );
+      const mtime = new Date('2026-11-26T12:00:00Z');
+      await utimes(arquivo, mtime, mtime);
+      const r = await atualizarBaseDeEmbargos({ origem: { arquivo }, destino, agora });
+      // Sem data no primeiro registro, vale a reserva (modificação do arquivo) para o limite e para a base.
+      expect(r.dataDaBase).toBe('2026-11-26');
+      const base = await lerBase(destino);
+      expect(base.dataDaBase).toBe('2026-11-26');
+      // Com o limite 2026-11-26, as duas datas de embargo ficam; com a data tardia (11-20) cairiam.
+      expect(base.termos.map((t) => t.data)).toEqual(['2026-11-25', '2026-11-26']);
+    });
+
+    it('sem Last-Modified, a reserva do download é o relógio injetado, não o real', async () => {
+      const fetchFalso = (async () =>
+        new Response(await readFile(AMOSTRA), { status: 200 })) as unknown as typeof fetch;
+      const r = await atualizarBaseDeEmbargos({
+        origem: { url: 'https://exemplo.invalid/x', fetch: fetchFalso },
+        destino,
+        agora: () => new Date('2026-11-20T12:00:00Z'),
+      });
+      expect(r.dataDaBase).toBe('2026-11-20');
+      expect((await lerBase(destino)).geradaEm).toBe('2026-11-20T12:00:00.000Z');
+    });
+  });
+
+  describe('base de data futura no arquivo', () => {
+    it('não substitui uma base boa em memória: recusada como "data-futura"', async () => {
+      await gerar(); // 2026-11-27
+      const agora = () => new Date('2026-11-28T12:00:00Z');
+      const consulta = new ConsultaDeEmbargosEmArquivo(destino, { agora, idadeMaximaDias: 30 });
+      expect((await consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).termos).toHaveLength(2);
+      await writeFile(
+        destino,
+        JSON.stringify({ versao: 1, dataDaBase: '2099-01-01', geradaEm: '', termos: [] }),
+      );
+      const depois = new Date(Date.now() + 20000);
+      await utimes(destino, depois, depois);
+      expect(await consulta.recarregarSeMudou()).toBe('data-futura');
+      const r = await consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS);
+      expect(r.dataDaBase).toBe('2026-11-27');
+      expect(r.termos).toHaveLength(2);
+    });
+
+    it('sem base anterior, a data futura deixa a base indisponível com mensagem própria', async () => {
+      await writeFile(
+        destino,
+        JSON.stringify({ versao: 1, dataDaBase: '2099-01-01', geradaEm: '', termos: [] }),
+      );
+      const consulta = new ConsultaDeEmbargosEmArquivo(destino, {
+        agora: () => new Date('2026-11-28T12:00:00Z'),
+      });
+      expect(await consulta.recarregarSeMudou()).toBe('data-futura');
+      await expect(consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).rejects.toMatchObject({
+        codigo: 'BASE_DE_EMBARGOS_INDISPONIVEL',
+        message: expect.stringContaining('futuro'),
+      });
+    });
+  });
+
+  it('sem idadeMaximaDias informada, vale o limite padrão: base de 0000-01-01 não dá "sem embargo"', async () => {
+    await writeFile(
+      destino,
+      JSON.stringify({ versao: 1, dataDaBase: '0000-01-01', geradaEm: '', termos: [] }),
+    );
+    const consulta = new ConsultaDeEmbargosEmArquivo(destino, {
+      agora: () => new Date('2026-11-28T12:00:00Z'),
+    });
+    await expect(consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).rejects.toMatchObject({
+      codigo: 'BASE_DE_EMBARGOS_DESATUALIZADA',
+    });
+  });
+
+  describe('erro de leitura que não é "corrompida"', () => {
+    it('caminho ilegível (aqui, uma pasta) vira "ilegivel" e a mensagem não diz corrompida', async () => {
+      await mkdir(destino);
+      const consulta = new ConsultaDeEmbargosEmArquivo(destino);
+      expect(await consulta.recarregarSeMudou()).toBe('ilegivel');
+      await expect(consulta.consultarPorCpf(CPF_COM_DOIS_TERMOS)).rejects.toMatchObject({
+        codigo: 'BASE_DE_EMBARGOS_INDISPONIVEL',
+        message: expect.stringMatching(/ler|permiss|ilegível/i),
+      });
+    });
   });
 
   const csvMinimo = (linhas: string[][]) =>

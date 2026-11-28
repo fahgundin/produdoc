@@ -1,10 +1,13 @@
 import {
+  AUTOR_AGRICULTOR,
+  AUTOR_SISTEMA,
   ETAPA_INICIAL,
   TRANSICOES,
   type Atribuicao,
   type Autor,
   type Etapa,
   type EventoDaFicha,
+  type FormatoDaMensagem,
   type OrigemDaFicha,
 } from './acompanhamento';
 import { Cpf } from '../compartilhado/cpf';
@@ -19,6 +22,7 @@ import {
   type OrigemDoDado,
   type QuemConfirma,
 } from './dados-cadastrais';
+import type { RelatorioDeValidacao } from './validacao';
 import {
   TIPOS_DE_DOCUMENTO,
   type Documento,
@@ -35,6 +39,9 @@ export interface Consentimento {
   versao: string;
   canal: 'whatsapp';
 }
+
+/** Limite do WhatsApp para uma mensagem de texto. */
+export const TAMANHO_MAXIMO_DA_MENSAGEM = 4096;
 
 export interface DadosNovaFicha {
   id: string;
@@ -63,6 +70,8 @@ export interface FotoDaFicha {
   eventos: EventoDaFicha[];
   consentimentoPedidoEm?: Date;
   consentimento?: Consentimento;
+  /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
+  validacao?: RelatorioDeValidacao;
   criadaEm: Date;
   atualizadaEm: Date;
 }
@@ -90,6 +99,7 @@ export class FichaFamilia {
     private readonly _eventos: EventoDaFicha[],
     private _consentimentoPedidoEm?: Date,
     private _consentimento?: Consentimento,
+    private _validacao: RelatorioDeValidacao | undefined = undefined,
   ) {}
 
   static criar(dados: DadosNovaFicha): FichaFamilia {
@@ -121,7 +131,7 @@ export class FichaFamilia {
       dados.agora,
       ETAPA_INICIAL[dados.origem],
       undefined,
-      [{ tipo: 'ficha-criada', em: dados.agora, autor: 'sistema', origem: dados.origem }],
+      [{ tipo: 'ficha-criada', em: dados.agora, autor: AUTOR_SISTEMA, origem: dados.origem }],
     );
   }
 
@@ -149,6 +159,9 @@ export class FichaFamilia {
       [...(foto.eventos ?? [])],
       foto.consentimentoPedidoEm,
       foto.consentimento,
+      foto.validacao
+        ? { ...foto.validacao, itens: foto.validacao.itens.map((i) => ({ ...i })) }
+        : undefined,
     );
   }
 
@@ -217,6 +230,11 @@ export class FichaFamilia {
     if (nome.trim().length >= 2) this._nomeResponsavel = nome.trim();
   }
 
+  /** Relatório do validador anexado à ficha, se já foi validada. */
+  get validacao(): RelatorioDeValidacao | undefined {
+    return this._validacao;
+  }
+
   get documentos(): Documento[] {
     return TIPOS_DE_DOCUMENTO.map((tipo) => this._documentos.get(tipo)!);
   }
@@ -226,6 +244,7 @@ export class FichaFamilia {
     situacao: SituacaoDeDocumento,
     agora: Date,
     observacao?: string,
+    autor: Autor = AUTOR_SISTEMA,
   ): void {
     if (situacao === 'irregular' && !observacao?.trim()) {
       throw new ErroDeDominio(
@@ -233,12 +252,26 @@ export class FichaFamilia {
         'Documento irregular precisa de observação explicando o problema',
       );
     }
+    const quem = FichaFamilia.autorValido(autor);
+    const antes = this._documentos.get(tipo);
+    const obs = observacao?.trim();
     this._documentos.set(tipo, {
       tipo,
       situacao,
       atualizadoEm: agora,
-      ...(observacao?.trim() ? { observacao: observacao.trim() } : {}),
+      ...(obs ? { observacao: obs } : {}),
     });
+    if (antes && (antes.situacao !== situacao || antes.observacao !== obs)) {
+      this._eventos.push({
+        tipo: 'documento-alterado',
+        em: agora,
+        autor: quem,
+        documento: tipo,
+        de: antes.situacao,
+        para: situacao,
+        ...(obs ? { observacao: obs } : {}),
+      });
+    }
     this._atualizadaEm = agora;
   }
 
@@ -273,6 +306,21 @@ export class FichaFamilia {
       ...(obs ? { observacao: obs } : {}),
     });
     this._etapa = para;
+    this._atualizadaEm = agora;
+  }
+
+  /**
+   * Anexa o relatório do validador. Só durante `em-validacao`: o laudo vale para a coleta que acabou
+   * de ser fechada, e o intermediário o recebe junto com o lead. Não muda nenhum dado da ficha.
+   */
+  registrarValidacao(relatorio: RelatorioDeValidacao, agora: Date): void {
+    if (this._etapa !== 'em-validacao') {
+      throw new ErroDeDominio(
+        'VALIDACAO_FORA_DA_ETAPA',
+        'O relatório de validação só é anexado enquanto a ficha está em validação',
+      );
+    }
+    this._validacao = { ...relatorio, itens: relatorio.itens.map((i) => ({ ...i })) };
     this._atualizadaEm = agora;
   }
 
@@ -335,14 +383,116 @@ export class FichaFamilia {
     origem: OrigemDoDado,
     agora: Date,
     opcoes?: OpcoesDoRegistro,
+    autor: Autor = origem === 'intermediario' ? AUTOR_SISTEMA : AUTOR_AGRICULTOR,
   ): void {
     this.dados.registrar(campo, valor, origem, agora, opcoes);
+    this._eventos.push({
+      tipo: 'dado-alterado',
+      em: agora,
+      autor: FichaFamilia.autorValido(autor),
+      campo,
+      acao: 'registrado',
+    });
     this._atualizadaEm = agora;
   }
 
-  confirmarDado(campo: NomeDoCampo, por: QuemConfirma, agora: Date): void {
+  confirmarDado(
+    campo: NomeDoCampo,
+    por: QuemConfirma,
+    agora: Date,
+    autor: Autor = por === 'intermediario' ? AUTOR_SISTEMA : AUTOR_AGRICULTOR,
+  ): void {
     this.dados.confirmar(campo, por, agora);
+    this._eventos.push({
+      tipo: 'dado-alterado',
+      em: agora,
+      autor: FichaFamilia.autorValido(autor),
+      campo,
+      acao: 'confirmado',
+    });
     this._atualizadaEm = agora;
+  }
+
+  /**
+   * Guarda na linha do tempo uma mensagem que o agricultor mandou.
+   * `encaminhada`: foi passada para uma pessoa e fica em destaque até alguém responder.
+   */
+  registrarMensagemRecebida(
+    mensagem: {
+      texto: string;
+      formato: FormatoDaMensagem;
+      encaminhada: boolean;
+      /** Id da mensagem no WhatsApp, para não registrar duas vezes a mesma entrega. */
+      idExterno?: string;
+    },
+    agora: Date,
+  ): void {
+    this._eventos.push({
+      tipo: 'mensagem-recebida',
+      em: agora,
+      autor: AUTOR_AGRICULTOR,
+      formato: mensagem.formato,
+      texto: Cpf.mascararEmTexto(mensagem.texto),
+      ...(mensagem.idExterno ? { idExterno: mensagem.idExterno } : {}),
+      encaminhada: mensagem.encaminhada,
+    });
+    this._atualizadaEm = agora;
+  }
+
+  /** Esta mensagem do WhatsApp (id do WhatsApp) já foi registrada na linha do tempo? */
+  jaRegistrouMensagem(idExterno: string): boolean {
+    return this._eventos.some((e) => e.tipo === 'mensagem-recebida' && e.idExterno === idExterno);
+  }
+
+  /** Guarda uma mensagem do bot ou aviso automático enviado ao agricultor. Não encerra o destaque. */
+  registrarMensagemAutomatica(texto: string, agora: Date): void {
+    this._eventos.push({
+      tipo: 'mensagem-enviada',
+      em: agora,
+      autor: AUTOR_SISTEMA,
+      texto: Cpf.mascararEmTexto(texto),
+      automatica: true,
+    });
+    this._atualizadaEm = agora;
+  }
+
+  /**
+   * Resposta de uma pessoa ao agricultor: encerra o destaque das mensagens encaminhadas.
+   * Devolve o texto normalizado (sem espaços nas pontas), que é o que deve ser enviado ao agricultor.
+   * O que fica na linha do tempo tem CPF mascarado.
+   */
+  responderAoAgricultor(texto: string, autor: Autor, agora: Date): string {
+    const quem = FichaFamilia.autorValido(autor);
+    const conteudo = texto.trim();
+    if (!conteudo) throw new ErroDeDominio('MENSAGEM_VAZIA', 'Escreva a mensagem para a família');
+    if (conteudo.length > TAMANHO_MAXIMO_DA_MENSAGEM) {
+      throw new ErroDeDominio(
+        'MENSAGEM_LONGA_DEMAIS',
+        `A mensagem pode ter no máximo ${TAMANHO_MAXIMO_DA_MENSAGEM} caracteres`,
+      );
+    }
+    this._eventos.push({
+      tipo: 'mensagem-enviada',
+      em: agora,
+      autor: quem,
+      texto: Cpf.mascararEmTexto(conteudo),
+      automatica: false,
+    });
+    this._atualizadaEm = agora;
+    return conteudo;
+  }
+
+  /**
+   * Há mensagem encaminhada para uma pessoa sem resposta de uma pessoa depois dela?
+   * Respostas automáticas do bot não contam.
+   */
+  get aguardandoResposta(): boolean {
+    for (let i = this._eventos.length - 1; i >= 0; i--) {
+      const e = this._eventos[i]!;
+      if (e.tipo === 'mensagem-enviada' && !e.automatica) return false;
+      if (e.tipo === 'mensagem-recebida' && e.encaminhada) return true;
+    }
+    return false;
   }
 
   /**
@@ -381,6 +531,14 @@ export class FichaFamilia {
         ? { consentimentoPedidoEm: this._consentimentoPedidoEm }
         : {}),
       ...(this._consentimento ? { consentimento: { ...this._consentimento } } : {}),
+      ...(this._validacao
+        ? {
+            validacao: {
+              ...this._validacao,
+              itens: this._validacao.itens.map((i) => ({ ...i })),
+            },
+          }
+        : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,
     };

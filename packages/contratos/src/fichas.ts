@@ -1,5 +1,8 @@
-import { EtapaSchema, EventoDaFichaSchema } from './acompanhamento';
+import { EtapaSchema } from './acompanhamento';
 import { DadosCadastraisSchema } from './dados-cadastrais';
+import { EventoDaFichaSchema } from './linha-do-tempo';
+import { SituacaoDeDocumentoSchema, TipoDeDocumentoSchema } from './tipos-de-documento';
+import { IndicadorDeValidacaoSchema, RelatorioDeValidacaoSchema } from './validacao';
 import { z } from './zod';
 
 /**
@@ -7,21 +10,7 @@ import { z } from './zod';
  * Estes enums DUPLICAM de propósito os do domínio: o contrato é a forma pública e só muda
  * com PR que altere docs/contratos (ver docs/contratos/README.md). Um teste garante que estão em sincronia.
  */
-export const TipoDeDocumentoSchema = z
-  .enum([
-    'cpf',
-    'identidade',
-    'comprovante-residencia',
-    'caf',
-    'comprovante-terra',
-    'car',
-    'consulta-embargo',
-  ])
-  .openapi('TipoDeDocumento');
-
-export const SituacaoDeDocumentoSchema = z
-  .enum(['pendente', 'enviado', 'conferido', 'irregular'])
-  .openapi('SituacaoDeDocumento');
+export { SituacaoDeDocumentoSchema, TipoDeDocumentoSchema };
 
 export const DocumentoSchema = z
   .object({
@@ -48,8 +37,16 @@ export const FichaResumoSchema = z
       .openapi({ description: '% de documentos conferidos' }),
     proximoPasso: DocumentoSchema.nullable(),
     etapa: EtapaSchema,
+    aguardandoResposta: z.boolean().openapi({
+      description:
+        'Há mensagem encaminhada para uma pessoa que ainda não foi respondida por uma pessoa',
+    }),
     instituicaoId: z.string().nullable(),
     intermediarioId: z.string().nullable(),
+    indicadorDeValidacao: IndicadorDeValidacaoSchema.nullable().optional().openapi({
+      description:
+        'Resultado da validação do cadastro (#26); `null` enquanto a ficha não foi validada (ficha do painel ou ainda em coleta). A API sempre envia o campo.',
+    }),
     atualizadaEm: z.iso.datetime(),
   })
   .openapi('FichaResumo');
@@ -62,6 +59,10 @@ export const FichaDetalheSchema = FichaResumoSchema.extend({
   eventos: z
     .array(EventoDaFichaSchema)
     .openapi({ description: 'Linha do tempo, do mais antigo ao mais novo' }),
+  validacao: RelatorioDeValidacaoSchema.nullable().optional().openapi({
+    description:
+      'Relatório do validador anexado ao lead (#26); `null` enquanto a ficha não foi validada. A API sempre envia o campo.',
+  }),
   criadaEm: z.iso.datetime(),
 }).openapi('FichaDetalhe');
 

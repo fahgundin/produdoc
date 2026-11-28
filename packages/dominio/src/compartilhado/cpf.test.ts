@@ -17,4 +17,25 @@ describe('Cpf', () => {
     expect(cpf.formatado()).toBe('529.982.247-25');
     expect(cpf.mascarado()).toBe('***.982.247-**');
   });
+
+  describe('mascararEmTexto', () => {
+    it.each([
+      ['meu cpf é 529.982.247-25, obrigado', 'meu cpf é ***.982.247-**, obrigado'],
+      ['52998224725', '***.982.247-**'],
+      ['529 982 247 25', '***.982.247-**'],
+      ['529.982.24725', '***.982.247-**'],
+      ['529.982.247-24 (digitado errado)', '***.982.247-** (digitado errado)'],
+      [
+        'o meu é 52998224725 e o dela 111.444.777-35',
+        'o meu é ***.982.247-** e o dela ***.444.777-**',
+      ],
+    ])('%s', (entrada, esperado) => {
+      expect(Cpf.mascararEmTexto(entrada)).toBe(esperado);
+    });
+
+    it('deixa quieto o que não parece CPF', () => {
+      const texto = 'Tenho 18 hectares, telefone 5565999990001, CEP 78.280-000 e RG 1234567';
+      expect(Cpf.mascararEmTexto(texto)).toBe(texto);
+    });
+  });
 });

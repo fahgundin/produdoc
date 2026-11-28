@@ -20,6 +20,6 @@ promete que o áudio não é guardado.
 - O painel não mostra o pedido de exclusão (só a API). Ficha sem instituição não aparece para ninguém atribuir.
 - O download de mídia (#8) só pode baixar áudio de quem já aceitou.
 - O reconhecimento de um "sim" curto falado ainda não foi medido com áudio real.
-- Com `ANTHROPIC_API_KEY` definida, o texto do relato (inclusive o transcrito) vai ao provedor do extrator
-  (ADR 0008). **O texto do consentimento não avisa disso.**
+- Extração e validação com Claude continuam travadas para ficha fictícia (ADR 0008 e 0012): o texto do
+  consentimento não fala em provedor externo.
 - A checagem automática de embargo continua bloqueada: o aceite daqui não cobre essa consulta.

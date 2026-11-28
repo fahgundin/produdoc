@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Mensageiro, Transcricao, Transcritor } from '@produdoc/aplicacao';
 import { ehTelefoneFicticio } from '../../../dados-ficticios';
 import type { Conversas, Simulacoes } from '../../../desenvolvimento/estado';
@@ -43,7 +44,7 @@ export class TranscritorDeDesenvolvimento implements Transcritor {
   /** Registra um áudio simulado e devolve a referência dele. */
   registrarAudio(textoFalado: string): string {
     this.n += 1;
-    const referencia = `audio-simulado-${this.n}`;
+    const referencia = `audio-simulado-${this.n}-${randomUUID()}`;
     this.falas.set(referencia, textoFalado);
     return referencia;
   }

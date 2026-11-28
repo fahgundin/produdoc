@@ -34,6 +34,7 @@ export {
 export type {
   ExtratorDeDados,
   ResultadoDaExtracao,
+  PoliticaDeExtracaoExterna,
   SugestaoDeCampo,
 } from './portas/extrator-de-dados';
 export {
@@ -42,6 +43,19 @@ export {
   type EntradaRegistrarRelato,
   type ResultadoDoRelato,
 } from './casos-de-uso/registrar-relato-do-agricultor';
+export type {
+  ValidadorDeCadastro,
+  PoliticaDeProvedorDeValidacao,
+  EntradaDoValidador,
+  ResultadoDoValidador,
+  CamposParaValidar,
+} from './portas/validador-de-cadastro';
+export {
+  ValidarCadastro,
+  entradaDoValidador,
+  itensValidosDoAgente,
+  type ResultadoDaValidacao,
+} from './casos-de-uso/validar-cadastro';
 export type { Relogio } from './portas/relogio';
 export type { GeradorDeId } from './portas/gerador-de-id';
 export { CriarFicha, type EntradaCriarFicha } from './casos-de-uso/criar-ficha';
@@ -50,6 +64,10 @@ export {
   AtualizarDocumento,
   type EntradaAtualizarDocumento,
 } from './casos-de-uso/atualizar-documento';
+export {
+  ResponderAoAgricultor,
+  type EntradaResponderAoAgricultor,
+} from './casos-de-uso/responder-ao-agricultor';
 export {
   AtenderMensagemWhatsApp,
   type MensagemRecebida,
