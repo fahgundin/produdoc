@@ -104,8 +104,8 @@ const esquema = (campos: readonly NomeDoCampo[]) => ({
 });
 
 /** Números longos (CPF, telefone) falados em voz alta não vão ao provedor. */
-// 8 ou mais dígitos (telefone fixo, celular, CPF), sem engolir o separador depois do último.
-const OCULTAR_NUMEROS_LONGOS = /\d(?:[\s.\-()]*\d){7,}/g;
+// 7 ou mais dígitos (RG, telefone fixo, celular, CPF; aceita vírgula ditada), sem engolir o separador depois do último.
+const OCULTAR_NUMEROS_LONGOS = /\(?\d(?:[\s.\-(),]*\d){6,}\)?/g;
 const TAMANHO_MAXIMO_DE_TEXTO = 80;
 
 const plano = (t: string) =>
@@ -157,7 +157,7 @@ const valorValido = (campo: NomeDoCampo, valor: unknown): SugestaoDeCampo['valor
 /**
  * Extrator com modelo de linguagem (Claude), opcional: só entra na composição com ANTHROPIC_API_KEY
  * e EXTRACAO_COM_CLAUDE=sim (enquanto não houver consentimento registrado, #9). Ver docs/adr/0008.
- * Envia ao provedor a fala inteira, com números de 8 ou mais dígitos trocados por marcador, e os
+ * Envia ao provedor a fala inteira, com números de 7 ou mais dígitos trocados por marcador, e os
  * nomes dos campos vazios. O que o agricultor disser (inclusive nomes de pessoas e lugares) vai
  * junto: este adaptador NÃO remove nomes. Nunca vão o CPF, o telefone nem o nome do responsável
  * que estão na ficha. Qualquer falha (rede, recusa, corte, JSON ruim, teto de custo) vira exceção;

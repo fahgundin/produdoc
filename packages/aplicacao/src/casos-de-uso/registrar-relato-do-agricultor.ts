@@ -1,5 +1,10 @@
-import { ErroDeDominio, NOMES_DOS_CAMPOS, type NomeDoCampo } from '@produdoc/dominio';
-import type { ExtratorDeDados } from '../portas/extrator-de-dados';
+import {
+  ErroDeDominio,
+  NOMES_DOS_CAMPOS,
+  type FichaFamilia,
+  type NomeDoCampo,
+} from '@produdoc/dominio';
+import type { ExtratorDeDados, PoliticaDeExtracaoExterna } from '../portas/extrator-de-dados';
 import type { Relogio } from '../portas/relogio';
 import type { RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 
@@ -47,7 +52,18 @@ export class RegistrarRelatoDoAgricultor {
     private readonly repositorio: RepositorioDeFichas,
     private readonly extrator: ExtratorDeDados,
     private readonly relogio: Relogio,
+    /** Extrator de terceiros: só é usado para a ficha que a política permitir. */
+    private readonly externo?: { extrator: ExtratorDeDados; politica: PoliticaDeExtracaoExterna },
   ) {}
+
+  private escolherExtrator(ficha: FichaFamilia): ExtratorDeDados {
+    if (!this.externo) return this.extrator;
+    try {
+      return this.externo.politica.permite(ficha) ? this.externo.extrator : this.extrator;
+    } catch {
+      return this.extrator;
+    }
+  }
 
   async executar(entrada: EntradaRegistrarRelato): Promise<ResultadoDoRelato> {
     if (semConteudo(entrada.texto)) return vazio();
@@ -59,7 +75,7 @@ export class RegistrarRelatoDoAgricultor {
 
     let extraido;
     try {
-      extraido = await this.extrator.extrair(entrada.texto, vazios);
+      extraido = await this.escolherExtrator(ficha).extrair(entrada.texto, vazios);
     } catch {
       return { ...vazio(), extracaoFalhou: true };
     }

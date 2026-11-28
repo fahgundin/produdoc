@@ -18,30 +18,32 @@ afterEach(() => {
   }
 });
 
-const extratorDaComposicao = () => montarApp({ log: false }).dependencias.extrator;
+const composicao = () => montarApp({ log: false }).dependencias;
 
 describe('extrator padrão da composição (sem consentimento registrado, #9)', () => {
   it('sem chave: regras', () => {
     delete process.env.ANTHROPIC_API_KEY;
     delete process.env.EXTRACAO_COM_CLAUDE;
-    expect(extratorDaComposicao()).toBeInstanceOf(ExtratorPorRegras);
+    expect(composicao().extrator).toBeInstanceOf(ExtratorPorRegras);
+    expect(composicao().extratorExterno).toBeUndefined();
   });
 
   it('só a chave, sem o indicador explícito: continua nas regras (nada vai ao provedor)', () => {
     process.env.ANTHROPIC_API_KEY = 'chave-falsa-de-teste';
     delete process.env.EXTRACAO_COM_CLAUDE;
-    expect(extratorDaComposicao()).toBeInstanceOf(ExtratorPorRegras);
+    expect(composicao().extratorExterno).toBeUndefined();
   });
 
   it('só o indicador, sem chave: regras', () => {
     delete process.env.ANTHROPIC_API_KEY;
     process.env.EXTRACAO_COM_CLAUDE = 'sim';
-    expect(extratorDaComposicao()).toBeInstanceOf(ExtratorPorRegras);
+    expect(composicao().extratorExterno).toBeUndefined();
   });
 
-  it('chave e indicador: Claude com as regras como reserva', () => {
+  it('chave e indicador: Claude (externo) com as regras como reserva', () => {
     process.env.ANTHROPIC_API_KEY = 'chave-falsa-de-teste';
     process.env.EXTRACAO_COM_CLAUDE = 'sim';
-    expect(extratorDaComposicao()).toBeInstanceOf(ExtratorComReserva);
+    expect(composicao().extrator).toBeInstanceOf(ExtratorPorRegras);
+    expect(composicao().extratorExterno).toBeInstanceOf(ExtratorComReserva);
   });
 });

@@ -42,7 +42,7 @@ tratar o que foi dito como dado conferido (AGENTS.md, seção 6) e sem mandar da
    prompt ou o esquema, sobe a versão e este ADR é acompanhado de nova decisão em `DECISOES.md`. A
    fala entra dentro de `<fala>` e o prompt manda tratá-la como dado, não instrução.
 7. **Minimização (LGPD), o que de fato vai ao provedor:** a **fala inteira** do agricultor e os
-   **nomes** dos campos vazios. Números de 8 ou mais dígitos (CPF, celular, fixo) são trocados por
+   **nomes** dos campos vazios. Números de 7 ou mais dígitos (CPF, celular, fixo) são trocados por
    `[número omitido]` antes do envio; números ditos por extenso não são cobertos. **Nomes de pessoas e
    lugares ditos na fala vão junto**: isso é inerente à extração (o campo `membros` pede nomes) e o
    adaptador não os remove. Nunca vão o CPF, o telefone nem o nome do responsável que estão na ficha,
@@ -50,9 +50,12 @@ tratar o que foi dito como dado conferido (AGENTS.md, seção 6) e sem mandar da
 8. **Consentimento:** a fala é enviada a um terceiro (transferência internacional) e o consentimento
    registrado (#9) ainda não existe. Por isso o Claude **fica desligado** sem indicador explícito:
    só liga com `ANTHROPIC_API_KEY` **e** `EXTRACAO_COM_CLAUDE=sim`; a chave sozinha não basta. Por
-   padrão valem as regras, sem rede. Enquanto a #9 não existir, o indicador só pode ser ligado com
-   dados fictícios (demonstração); quando existir, o adaptador passa a exigir o consentimento da ficha
-   (mesma abordagem do embargo do Ibama).
+   padrão valem as regras, sem rede. **Mesmo com o indicador ligado, a trava é no código:** o caso de
+   uso só usa o extrator externo se a `PoliticaDeExtracaoExterna` permitir a ficha, e a política de
+   demonstração só permite ficha fictícia (`ehFichaFicticia`, a mesma definição única da checagem de
+   embargo). Ficha real usa só as regras e a fala nunca sai. Quando a #9 existir, a política passa a
+   exigir também o consentimento da ficha. A forma da porta `ExtratorDeDados` não mudou; o extrator
+   externo é um segundo extrator, escolhido por ficha.
 9. **Limites de custo:** resposta até 4096 tokens (o teto não é o custo: paga-se o que se gera, e o
    `thinking` do modelo entra na conta); fala acima de 4000 caracteres não é enviada (vai para as
    regras, sem cortar em silêncio); teto de 500 chamadas por dia por processo

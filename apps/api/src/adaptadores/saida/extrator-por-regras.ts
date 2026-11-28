@@ -49,7 +49,8 @@ const dividir = (texto: string, delimitador: RegExp, dentro: Faixa): Faixa[] => 
 };
 
 const FIM_DE_FRASE = /[!?;\n]|\.(?!\d)/;
-const FIM_DE_ORACAO = /,(?!\d)|\bmas\b/;
+// "sem" e "não" valem só para a parte da frase onde estão: a quebra os deixa no começo da oração.
+const FIM_DE_ORACAO = /,(?!\d)|\bmas\b|\be\s+(?=nao\b|sem\b)|(?=\bsem\b)/;
 
 const NUMEROS: Record<string, number> = {
   um: 1,
@@ -95,7 +96,7 @@ const PALAVRA_NUMERO = Object.keys(NUMEROS)
 const NUMERO_DIGITOS = String.raw`\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?`;
 const NUMERO_EXTENSO = String.raw`(?:${PALAVRA_NUMERO})(?:\s+e\s+(?:${PALAVRA_NUMERO}))*`;
 const AREA = new RegExp(
-  String.raw`\b(?:(meio)\s+hectare\b|(${NUMERO_DIGITOS}|${NUMERO_EXTENSO})\s*(?:hectares?|ha)\b(\s+e\s+meio\b)?)`,
+  String.raw`\b(?:(meio)\s+hectare\b|(${NUMERO_DIGITOS}|${NUMERO_EXTENSO})\s*(hectares?|ha)\b(\s+e\s+meio\b)?)`,
   'g',
 );
 const APROXIMADO =
@@ -109,8 +110,14 @@ const lerNumero = (bruto: string): number => {
   return bruto.split(/\s+e\s+/).reduce((soma, palavra) => soma + (NUMEROS[palavra.trim()] ?? 0), 0);
 };
 
-const POSSE: { tipo: TipoDePosse; re: RegExp; confianca: number; ignoraNegacao?: boolean }[] = [
-  { tipo: 'propria', re: /\bpropri[ao]s?\b/, confianca: ALTA },
+const POSSE: {
+  tipo: TipoDePosse;
+  re: RegExp;
+  confianca: number;
+  ignoraNegacao?: boolean;
+  exigeTerra?: boolean;
+}[] = [
+  { tipo: 'propria', re: /\bpropri[ao]s?\b/, confianca: ALTA, exigeTerra: true },
   {
     tipo: 'propria',
     re: /\b(terra|sitio|chacara|area|propriedade|roca)\s+(e\s+)?minha\b|\bsou\s+(dono|dona|proprietari[oa])\b/,
@@ -183,9 +190,10 @@ const GADO_SEM_FINALIDADE = /\bgado\b/;
 const NEGA = /\bnao\b|\bnunca\b|\bjamais\b|\bsem\b|\bparei de\b|\bdeixei de\b/;
 const TERCEIRO =
   /\b(vizinh[oa]s?|compadre|comadre|sogr[oa]|irmao|irma|tio|tia|primo|prima|cunhad[oa]|amig[oa]|ele|ela|eles|elas|dele|dela)\b|\b(do|da)\s+(meu|minha)\b/;
-const INTENCAO = /\b(quero|queria|pretendo|vou|gostaria|querendo)\b/;
+const INTENCAO =
+  /\b(quero|queria|pretendo|vou|gostaria|querendo|planejo|planejamos|penso em|pensei em|ano que vem|proximo ano)\b/;
 const PASSADO =
-  /\b(tinha|tive|criava|plantava|tirava|fazia|era|antigamente|antes|criei|plantei|fui)\b/;
+  /\b(morava|morei|tinha|tive|criava|plantava|tirava|fazia|era|antigamente|antes|criei|plantei|fui)\b/;
 const VERBO_1P =
   /\b(tenho|temos|planto|plantamos|crio|criamos|produzo|produzimos|tiro|tiramos|faco|fazemos|moro|moramos|trabalho|trabalhamos|arrendo|vendo|colho|coleto|cuido|sou|somos)\b/;
 const COMPRA_OU_CONSUMO = /\b(compro|comprei|comprar|compra|tomo|bebo|mercado)\b/;
@@ -208,7 +216,15 @@ const ler = (
   if (PASSADO.test(oracao)) return 'baixa';
   return VERBO_1P.test(oracao) || opcoes.tambemAlta?.test(oracao) ? 'alta' : 'baixa';
 };
+const TERRA = /\b(terra|terras|sitio|chacara|area|propriedade|roca|lote|pasto|fazenda)\b/;
+const COISA_QUE_NAO_E_TERRA =
+  /\b(casa|moto|carro|cidade|bicicleta|moradia|caminhonete|carroca|trator)\b/;
 const NOMES_QUE_NAO_SAO_DE_PESSOA = new Set([
+  'Dona',
+  'Seu',
+  'Dom',
+  'Sr',
+  'Sra',
   'Deus',
   'Jesus',
   'Senhor',
@@ -233,7 +249,7 @@ const ASSUNTO_DO_CAMPO: Record<NomeDoCampo, RegExp> = {
 };
 
 const PARENTES = new RegExp(
-  String.raw`\b(minha\s+(?:esposa|mulher|filha|m[aã]e)|meu\s+(?:marido|esposo|filho|pai))\s+(?:chamad[oa]\s+|de nome\s+)?(\p{L}+)`,
+  String.raw`\b(minha\s+(?:esposa|mulher|filha|m[aã]e)|meu\s+(?:marido|esposo|filho|pai))\s+(?:chamad[oa]\s+|de nome\s+)?(?:(?:Dona|Seu|Dom|Sr|Sra|Senhor|Senhora)\.?\s+)?(\p{L}+)`,
   'giu',
 );
 const PARENTESCO_DE = (relacao: string): Parentesco => {
@@ -283,7 +299,7 @@ export class ExtratorPorRegras implements ExtratorDeDados {
     };
 
     const achadas: SugestaoDeCampo[] = [];
-    const area = this.area(bruto, oracoes, trechoEntre);
+    const area = this.area(original, bruto, oracoes, trechoEntre);
     if (area) achadas.push(area);
     const posse = this.posse(bruto, oracoes, trechoEntre);
     if (posse) achadas.push(posse);
@@ -291,7 +307,7 @@ export class ExtratorPorRegras implements ExtratorDeDados {
     if (atividades) achadas.push(atividades);
     const membros = this.membros(original, bruto, trechoEntre);
     if (membros) achadas.push(membros);
-    const comunidade = this.comunidade(original, bruto, trechoEntre);
+    const comunidade = this.comunidade(original, bruto, oracoes, trechoEntre);
     if (comunidade) achadas.push(comunidade);
 
     const pedidos = new Set(camposVazios);
@@ -302,10 +318,20 @@ export class ExtratorPorRegras implements ExtratorDeDados {
     };
   }
 
-  private area(plano: string, oracoes: Faixa[], trechoEntre: (i: number, f: number) => string) {
+  private area(
+    original: string,
+    plano: string,
+    oracoes: Faixa[],
+    trechoEntre: (i: number, f: number) => string,
+  ) {
     const achados: { valor: number; ini: number; fim: number; confianca: number }[] = [];
     for (const m of plano.matchAll(AREA)) {
-      const [todo, meio, numero, eMeio] = m;
+      const [todo, meio, numero, unidade, eMeio] = m;
+      // "há" (verbo haver) vira "ha" sem acento: só é hectare se o original não tiver acento.
+      const inicioDaUnidade = m.index + todo.length - (eMeio?.length ?? 0) - (unidade?.length ?? 0);
+      if (unidade === 'ha' && /^há/i.test(original.slice(inicioDaUnidade, inicioDaUnidade + 2))) {
+        continue;
+      }
       const valor = meio ? 0.5 : lerNumero(numero!) + (eMeio ? 0.5 : 0);
       const antes = plano.slice(Math.max(0, m.index - 20), m.index);
       const leitura = ler(oracaoEm(plano, oracoes, m.index));
@@ -330,7 +356,10 @@ export class ExtratorPorRegras implements ExtratorDeDados {
     for (const regra of POSSE) {
       const re = new RegExp(regra.re.source, 'g');
       for (const m of plano.matchAll(re)) {
-        const leitura = ler(oracaoEm(plano, oracoes, m.index), {
+        const oracao = oracaoEm(plano, oracoes, m.index);
+        // "Própria" só é posse da terra: "minha própria casa" e "moto própria" não são.
+        if (regra.exigeTerra && !TERRA.test(oracao) && COISA_QUE_NAO_E_TERRA.test(oracao)) continue;
+        const leitura = ler(oracao, {
           ignoraNegacao: regra.ignoraNegacao ?? false,
           terceiroVaiParaRevisao: true,
           tambemAlta: /\b(terra|sitio|chacara|propriedade|area|roca)\b/,
@@ -338,7 +367,10 @@ export class ExtratorPorRegras implements ExtratorDeDados {
         if (leitura === 'ignorar') continue;
         achados.push({
           tipo: regra.tipo,
-          confianca: leitura === 'baixa' ? BAIXA : regra.confianca,
+          confianca:
+            leitura === 'baixa' || (regra.exigeTerra && !TERRA.test(oracao))
+              ? BAIXA
+              : regra.confianca,
           ini: m.index,
           fim: m.index + m[0].length,
         });
@@ -417,10 +449,14 @@ export class ExtratorPorRegras implements ExtratorDeDados {
   private comunidade(
     original: string,
     bruto: string,
+    oracoes: Faixa[],
     trechoEntre: (i: number, f: number) => string,
   ) {
     const m = COMUNIDADE.exec(original);
     if (!m || bruto.slice(m.index, m.index + m[0].length).trim() === '') return undefined;
-    return sugerir('comunidade', m[1]!, MEDIA + 0.05, trechoEntre(m.index, m.index + m[0].length));
+    const leitura = ler(oracaoEm(bruto, oracoes, m.index));
+    if (leitura === 'ignorar') return undefined;
+    const confianca = leitura === 'baixa' ? BAIXA : MEDIA + 0.05;
+    return sugerir('comunidade', m[1]!, confianca, trechoEntre(m.index, m.index + m[0].length));
   }
 }
