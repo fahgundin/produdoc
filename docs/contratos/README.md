@@ -28,7 +28,7 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v2.1.0)
+### Rotas (v2.2.0)
 
 | Método | Rota                             | Quem usa       | Descrição                                                                                                                                                      |
 | ------ | -------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -41,7 +41,7 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
 | POST   | `/webhooks/whatsapp`             | Evolution      | eventos da instância; 200 antes de atender, 401 sem o segredo; desde a v2.0.0                                                                                  |
 | GET    | `/saude`                         | infraestrutura | `{ ok: true }`                                                                                                                                                 |
 
-**Debug (v2.1.0, compatível):** as rotas `/debug/*` só existem no listener de debug (`127.0.0.1:DEBUG_PORTA`,
+**Debug (v2.2.0, compatível):** as rotas `/debug/*` só existem no listener de debug (`127.0.0.1:DEBUG_PORTA`,
 padrão 3334), nunca na API principal (docs/debug.md, ADR 0010). O OpenAPI descreve o 403 `DEBUG_RESTRITO`
 (acesso negado), o 403 `DEBUG_SO_FICTICIO` (`POST /debug/mensagens` e `GET /debug/conversas/{telefone}` com
 telefone fora das famílias fictícias) e o cabeçalho `x-produdoc-debug: 1`, exigido em todo POST/PUT (ou um
