@@ -57,6 +57,8 @@ import { PoliticaDeEmbargoDeDemonstracao } from './adaptadores/saida/politica-de
 import { SemConsentimentoRegistrado } from './adaptadores/saida/sem-consentimento-registrado';
 import { MensageiroConsole } from './adaptadores/saida/mensageiro-console';
 import { MensageiroEvolution } from './adaptadores/saida/mensageiro-evolution';
+import { MensageiroRestrito } from './adaptadores/saida/mensageiro-restrito';
+import { numerosPermitidosDoAmbiente, type NumeroPermitido } from './numeros-permitidos';
 import { SessoesAssinadas } from './adaptadores/saida/sessoes-assinadas';
 import { criarClienteAnthropic } from './adaptadores/saida/cliente-anthropic';
 import {
@@ -133,7 +135,7 @@ export function mensageiroDoAmbiente(
     return valor;
   };
   exigir('EVOLUTION_WEBHOOK_SECRET');
-  return new MensageiroEvolution(
+  const evolution = new MensageiroEvolution(
     {
       url: exigir('EVOLUTION_URL'),
       apiKey: exigir('EVOLUTION_API_KEY'),
@@ -141,6 +143,7 @@ export function mensageiroDoAmbiente(
     },
     { relogio, esperar, aleatorio: Math.random },
   );
+  return new MensageiroRestrito(evolution, numerosPermitidosDoAmbiente(env));
 }
 
 export interface Dependencias {
@@ -165,6 +168,8 @@ export interface Dependencias {
   ids: GeradorDeId;
   /** Segredo que a Evolution manda no cabeçalho `x-webhook-secret`; vazio recusa tudo. */
   segredoDoWebhookWhatsApp: string;
+  /** Quem o WhatsApp atende (`WHATSAPP_NUMEROS_PERMITIDOS`, obrigatória com a Evolution). */
+  numeroPermitido: NumeroPermitido;
   log: boolean;
   debug: ConfigDoDebug;
   /** Como a persistência aparece no diagnóstico do debug (o servidor informa quando usa PostgreSQL). */
@@ -282,6 +287,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     relogio,
     ids: new GeradorDeUuid(),
     segredoDoWebhookWhatsApp: process.env.EVOLUTION_WEBHOOK_SECRET ?? '',
+    numeroPermitido: sobrescritas.numeroPermitido ?? numerosPermitidosDoAmbiente(process.env),
     log: true,
     debug: { habilitado: false, painelUrl: 'http://localhost:5173' },
     diagnosticoDaPersistencia: {
@@ -323,7 +329,11 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
         : undefined,
     ),
   );
-  const webhook = rotasDoWhatsApp(app, { atender, segredo: d.segredoDoWebhookWhatsApp });
+  const webhook = rotasDoWhatsApp(app, {
+    atender,
+    segredo: d.segredoDoWebhookWhatsApp,
+    permitido: d.numeroPermitido,
+  });
   app.addHook('onClose', webhook.ocioso);
   const atualizarDocumento = new AtualizarDocumento(acesso, d.mensageiro, d.relogio);
 
