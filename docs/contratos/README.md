@@ -42,7 +42,7 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
 | GET    | `/saude`                         | infraestrutura | `{ ok: true }`                                                                                                                                                 |
 
 **Debug (v2.2.0, compatível):** as rotas `/debug/*` só existem no listener de debug (`127.0.0.1:DEBUG_PORTA`,
-padrão 3334), nunca na API principal (docs/debug.md, ADR 0010). O OpenAPI descreve o 403 `DEBUG_RESTRITO`
+padrão 3334), nunca na API principal (docs/debug.md, ADR 0011). O OpenAPI descreve o 403 `DEBUG_RESTRITO`
 (acesso negado), o 403 `DEBUG_SO_FICTICIO` (`POST /debug/mensagens` e `GET /debug/conversas/{telefone}` com
 telefone fora das famílias fictícias) e o cabeçalho `x-produdoc-debug: 1`, exigido em todo POST/PUT (ou um
 `Origin` do app de debug), com ou sem `DEBUG_TOKEN`.

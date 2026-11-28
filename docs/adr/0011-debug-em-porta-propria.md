@@ -1,4 +1,4 @@
-# 0010 — Debug em porta própria, só em loopback
+# 0011 — Debug em porta própria, só em loopback
 
 **Status:** aceita (2026-11-28). Complementa a [ADR 0007](0007-painel-de-debug.md), que não foi editada.
 

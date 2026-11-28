@@ -60,7 +60,7 @@ Definição única em `apps/api/src/dados-ficticios.ts`: fichas `demo-*`, os tel
 As rotas `/debug/*` **não existem na API principal** (3333, a que o proxy do painel do intermediário
 alcança): quem pede `/debug/*` lá recebe 404. Elas são servidas por um **segundo listener** do mesmo
 processo (mesmos casos de uso, mesmo rastreador), escutando **só em `127.0.0.1`**, na porta `DEBUG_PORTA`
-(padrão 3334). Decisão na [ADR 0010](adr/0010-debug-em-porta-propria.md). Consequências:
+(padrão 3334). Decisão na [ADR 0011](adr/0011-debug-em-porta-propria.md). Consequências:
 
 - o proxy do painel (`apps/painel`) e o `vite --host` dele não chegam ao debug, mesmo com `Host: localhost`;
 - o `vite --host` do **app de debug** continua sendo um risco: o proxy dele chega à porta de debug.
