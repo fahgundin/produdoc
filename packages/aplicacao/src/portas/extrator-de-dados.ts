@@ -1,4 +1,4 @@
-import type { EntradaDoCampo, NomeDoCampo } from '@produdoc/dominio';
+import type { EntradaDoCampo, FichaFamilia, NomeDoCampo } from '@produdoc/dominio';
 
 /** Um valor sugerido para um campo, com a confiança e o trecho da fala que o justifica. */
 export type SugestaoDeCampo = {
@@ -30,4 +30,13 @@ export interface ResultadoDaExtracao {
  */
 export interface ExtratorDeDados {
   extrair(transcricao: string, camposVazios: readonly NomeDoCampo[]): Promise<ResultadoDaExtracao>;
+}
+
+/**
+ * Porta de saída: decide se a fala de uma ficha pode ir a um extrator EXTERNO (provedor de terceiros).
+ * Garante: não lê nem grava nada; `false` (ou erro) significa "use só o extrator local". Existe porque
+ * a fala sai da nossa infraestrutura e o consentimento registrado (#9) ainda não existe.
+ */
+export interface PoliticaDeExtracaoExterna {
+  permite(ficha: FichaFamilia): boolean;
 }

@@ -23,6 +23,7 @@ import {
   type ConsentimentoDeConsulta,
   type ConsultaDeEmbargos,
   type ExtratorDeDados,
+  type PoliticaDeExtracaoExterna,
   type PoliticaDeChecagemDeEmbargo,
   type GeradorDeId,
   type Mensageiro,
@@ -65,6 +66,7 @@ import {
 } from './adaptadores/saida/extrator-com-claude';
 import { ExtratorComReserva } from './adaptadores/saida/extrator-com-reserva';
 import { ExtratorPorRegras } from './adaptadores/saida/extrator-por-regras';
+import { PoliticaDeExtracaoExternaDeDemonstracao } from './adaptadores/saida/politica-de-extracao-externa';
 import { TranscritorIndisponivel } from './adaptadores/saida/transcritor-indisponivel';
 import { Diagnostico, type AdaptadorDiagnosticavel } from './desenvolvimento/diagnostico';
 import { Conversas, Simulacoes } from './desenvolvimento/estado';
@@ -144,7 +146,11 @@ export interface Dependencias {
   consentimento: ConsentimentoDeConsulta;
   politicaDeEmbargo: PoliticaDeChecagemDeEmbargo;
   transcritor: Transcritor;
+  /** Extrator local (regras): vale para toda ficha. */
   extrator: ExtratorDeDados;
+  /** Extrator de terceiros (Claude): só para a ficha que a política permitir. Ausente = desligado. */
+  extratorExterno: ExtratorDeDados | undefined;
+  politicaDeExtracaoExterna: PoliticaDeExtracaoExterna;
   relogio: Relogio;
   ids: GeradorDeId;
   /** Segredo que a Evolution manda no cabeçalho `x-webhook-secret`; vazio recusa tudo. */
@@ -197,17 +203,21 @@ export const caminhoDaBaseDeEmbargos = () =>
 const segredoDaSessao = () => process.env.SESSAO_SEGREDO ?? randomBytes(48).toString('base64url');
 
 /**
- * Extrator padrão: por regras (determinístico). O Claude só liga com ANTHROPIC_API_KEY **e**
- * EXTRACAO_COM_CLAUDE=sim: a fala do agricultor vai a um terceiro, e o consentimento registrado (#9)
- * ainda não existe. Ligado, cai nas regras se falhar ou estourar o teto de custo (docs/adr/0008).
+ * O extrator padrão é o por regras (determinístico, sem rede). O Claude (externo) só liga com
+ * ANTHROPIC_API_KEY **e** EXTRACAO_COM_CLAUDE=sim: a fala do agricultor vai a um terceiro, e o
+ * consentimento registrado (#9) ainda não existe. Mesmo ligado, só é usado para ficha fictícia
+ * (PoliticaDeExtracaoExternaDeDemonstracao) e cai nas regras se falhar (docs/adr/0008).
  */
 const extracaoComClaudeLigada = () =>
   Boolean(process.env.ANTHROPIC_API_KEY) && process.env.EXTRACAO_COM_CLAUDE === 'sim';
 
-function extratorPadrao(relogio: Relogio, aoFalhar: (erro: unknown) => void): ExtratorDeDados {
-  const regras = new ExtratorPorRegras();
-  const chave = process.env.ANTHROPIC_API_KEY;
-  if (!chave || !extracaoComClaudeLigada()) return regras;
+function extratorExternoPadrao(
+  relogio: Relogio,
+  regras: ExtratorDeDados,
+  aoFalhar: (erro: unknown) => void,
+): ExtratorDeDados | undefined {
+  if (!extracaoComClaudeLigada()) return undefined;
+  const chave = process.env.ANTHROPIC_API_KEY!;
   const limiteDiario = Number(process.env.ANTHROPIC_LIMITE_DIARIO);
   const claude = new ExtratorComClaude(
     criarClienteAnthropic(chave),
@@ -230,16 +240,20 @@ function extratorPadrao(relogio: Relogio, aoFalhar: (erro: unknown) => void): Ex
 export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
   const relogio = sobrescritas.relogio ?? new RelogioDoSistema();
   const registro: { log?: FastifyBaseLogger } = {};
+  const regras = new ExtratorPorRegras();
   const d: Dependencias = {
-    extrator:
-      sobrescritas.extrator ??
-      extratorPadrao(relogio, (erro) =>
-        // Só o tipo do erro: a mensagem do provedor pode ecoar trecho da fala.
-        registro.log?.warn(
-          { erro: erro instanceof Error ? erro.name : 'desconhecido' },
-          'extração com modelo falhou; usando regras',
-        ),
-      ),
+    extrator: sobrescritas.extrator ?? regras,
+    extratorExterno:
+      'extratorExterno' in sobrescritas
+        ? sobrescritas.extratorExterno
+        : extratorExternoPadrao(relogio, regras, (erro) =>
+            // Só o tipo do erro: a mensagem do provedor pode ecoar trecho da fala.
+            registro.log?.warn(
+              { erro: erro instanceof Error ? erro.name : 'desconhecido' },
+              'extração com modelo falhou; usando regras',
+            ),
+          ),
+    politicaDeExtracaoExterna: new PoliticaDeExtracaoExternaDeDemonstracao(),
     repositorio: new RepositorioDeFichasEmMemoria(),
     usuarios: new RepositorioDeUsuariosEmMemoria(),
     trilha: new TrilhaDeAuditoriaEmMemoria(),
@@ -289,7 +303,14 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     d.transcritor,
     d.ids,
     d.relogio,
-    new RegistrarRelatoDoAgricultor(d.repositorio, d.extrator, d.relogio),
+    new RegistrarRelatoDoAgricultor(
+      d.repositorio,
+      d.extrator,
+      d.relogio,
+      d.extratorExterno
+        ? { extrator: d.extratorExterno, politica: d.politicaDeExtracaoExterna }
+        : undefined,
+    ),
   );
   const webhook = rotasDoWhatsApp(app, { atender, segredo: d.segredoDoWebhookWhatsApp });
   app.addHook('onClose', webhook.ocioso);
@@ -370,7 +391,7 @@ function prepararDebug(d: Dependencias) {
           : 'regras em português (determinístico)',
         tipo: 'real',
         observacao: extracaoComClaudeLigada()
-          ? 'A fala (com números longos omitidos, mas com nomes) vai ao provedor; só com dados fictícios até a #9 (ADR 0008)'
+          ? 'Só para ficha fictícia: a fala (com números longos omitidos, mas com nomes) vai ao provedor; ficha real usa só regras, até a #9 (ADR 0008)'
           : 'Claude desligado (precisa de ANTHROPIC_API_KEY e EXTRACAO_COM_CLAUDE=sim): só regras, sem rede (ADR 0008)',
       },
       {
@@ -433,6 +454,9 @@ function prepararDebug(d: Dependencias) {
       ),
       transcritor: rastreador.rastrear('transcritor', transcritor),
       extrator: rastreador.rastrear('extrator', d.extrator),
+      extratorExterno: d.extratorExterno
+        ? rastreador.rastrear('extrator-externo', d.extratorExterno)
+        : undefined,
     },
   };
 }

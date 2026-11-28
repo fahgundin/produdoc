@@ -1,4 +1,5 @@
 import {
+  ExtratorFixo,
   GeradorDeIdSequencial,
   MensageiroEspiao,
   RelogioFixo,
@@ -180,6 +181,35 @@ describe('relato do agricultor pelo webhook (#11)', () => {
     });
     expect(ficha?.dados.campo('areaHectares')).toMatchObject({ valor: 30, precisaRevisao: true });
     expect(ficha?.dados.campo('atividades')?.precisaRevisao).toBeFalsy();
+  });
+
+  describe('extrator externo (Claude) só para ficha fictícia, até o consentimento (#9)', () => {
+    const area = () =>
+      new ExtratorFixo({
+        sugestoes: [{ campo: 'areaHectares', valor: 10, confianca: 0.9, trecho: 'dez hectares' }],
+        naoSabe: [],
+      });
+
+    it('ficha REAL: a fala nunca chega ao extrator externo, que só usa as regras', async () => {
+      const externo = area();
+      const { entregar, repositorio } = montar({ extratorExterno: externo });
+      await entregar(upsert()); // 5565999990077: fora da faixa fictícia
+      await entregar(upsert({}, { conversation: 'tenho 7 hectares' }));
+      expect(externo.pedidos).toHaveLength(0);
+      const ficha = await repositorio.buscarPorTelefone('5565999990077');
+      expect(ficha?.dados.campo('areaHectares')?.valor).toBe(7); // veio das regras
+    });
+
+    it('ficha FICTÍCIA: o extrator externo é usado', async () => {
+      const externo = area();
+      const { entregar, repositorio } = montar({ extratorExterno: externo });
+      const jid = { remoteJid: '5565999990900@s.whatsapp.net' };
+      await entregar(upsert(jid));
+      await entregar(upsert(jid, { conversation: 'oi, tudo bem' }));
+      expect(externo.pedidos.length).toBeGreaterThan(0);
+      const ficha = await repositorio.buscarPorTelefone('5565999990900');
+      expect(ficha?.dados.campo('areaHectares')?.valor).toBe(10);
+    });
   });
 
   it('campo já preenchido pelo intermediário não é pedido ao extrator e o atendimento segue', async () => {
