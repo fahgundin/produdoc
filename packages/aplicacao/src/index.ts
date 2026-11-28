@@ -28,6 +28,7 @@ export {
 export type {
   ExtratorDeDados,
   ResultadoDaExtracao,
+  PoliticaDeExtracaoExterna,
   SugestaoDeCampo,
 } from './portas/extrator-de-dados';
 export {

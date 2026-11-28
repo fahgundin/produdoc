@@ -219,6 +219,76 @@ describe('RegistrarRelatoDoAgricultor', () => {
     expect(salva?.dados.campo('areaHectares')?.valor).toBe(10);
   });
 
+  describe('extrator externo (provedor de terceiros) só para ficha permitida', () => {
+    const area10 = {
+      sugestoes: [{ campo: 'areaHectares', valor: 10, confianca: 0.9, trecho: 'dez hectares' }],
+      naoSabe: [],
+    } as const satisfies ResultadoDaExtracao;
+
+    const montarComExterno = async (permite: boolean) => {
+      const repositorio = new RepositorioDeFichasEmMemoria();
+      await repositorio.salvar(
+        FichaFamilia.criar({
+          id: 'ficha-1',
+          nomeResponsavel: 'Zé',
+          telefone: '5565999990009',
+          municipio: 'Cuiabá',
+          uf: 'MT',
+          origem: 'whatsapp',
+          agora: new Date('2026-11-28T11:00:00Z'),
+        }),
+      );
+      const local = new ExtratorFixo({ sugestoes: [], naoSabe: [] });
+      const externo = new ExtratorFixo(area10);
+      const consultas: string[] = [];
+      const caso = new RegistrarRelatoDoAgricultor(repositorio, local, new RelogioFixo(), {
+        extrator: externo,
+        politica: {
+          permite: (ficha) => {
+            consultas.push(ficha.id);
+            return permite;
+          },
+        },
+      });
+      return { caso, repositorio, local, externo, consultas };
+    };
+
+    it('ficha permitida: usa o externo', async () => {
+      const { caso, local, externo, consultas } = await montarComExterno(true);
+      const r = await caso.executar({ fichaId: 'ficha-1', texto: 'dez hectares', origem: 'texto' });
+      expect(r.registrados).toEqual(['areaHectares']);
+      expect(externo.pedidos).toHaveLength(1);
+      expect(local.pedidos).toHaveLength(0);
+      expect(consultas).toEqual(['ficha-1']);
+    });
+
+    it('ficha NÃO permitida (ex.: real, sem consentimento): a fala nunca chega ao externo', async () => {
+      const { caso, local, externo, repositorio } = await montarComExterno(false);
+      await caso.executar({ fichaId: 'ficha-1', texto: 'dez hectares', origem: 'texto' });
+      expect(externo.pedidos).toHaveLength(0);
+      expect(local.pedidos).toHaveLength(1);
+      const ficha = await repositorio.buscarPorId('ficha-1');
+      expect(ficha?.dados.campo('areaHectares')).toBeUndefined();
+    });
+
+    it('a política que falha vale como "não permitido"', async () => {
+      const { repositorio } = await montarComExterno(true);
+      const externo = new ExtratorFixo(area10);
+      const local = new ExtratorFixo();
+      const caso = new RegistrarRelatoDoAgricultor(repositorio, local, new RelogioFixo(), {
+        extrator: externo,
+        politica: {
+          permite: () => {
+            throw new Error('política quebrada');
+          },
+        },
+      });
+      await caso.executar({ fichaId: 'ficha-1', texto: 'dez hectares', origem: 'texto' });
+      expect(externo.pedidos).toHaveLength(0);
+      expect(local.pedidos).toHaveLength(1);
+    });
+  });
+
   it('falha do extrator não derruba o atendimento', async () => {
     const quebrado: ExtratorDeDados = {
       extrair: async () => {

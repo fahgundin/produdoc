@@ -122,10 +122,33 @@ describe('ExtratorComClaude', () => {
     expect(enviado).toContain('1.200 hectares');
   });
 
+  it.each([
+    ['CPF ditado com vírgulas', 'meu CPF é 529, 982, 247, 25 ok', '529'],
+    ['RG de 7 dígitos', 'meu RG é 1234567 ok', '1234567'],
+    ['celular entre parênteses', 'zap (65) 99999-0009 ok', '99999'],
+  ])('omite %s e não deixa parêntese solto', async (_nome, fala, vazou) => {
+    const { cliente, extrator } = montar(() => resposta({ naoSabe: [] }));
+    await extrator.extrair(fala, TODOS);
+    const enviado = JSON.stringify(cliente.chamadas[0]);
+    expect(enviado).not.toContain(vazou);
+    expect(enviado).not.toMatch(/\(\[número omitido/);
+    expect(enviado).toContain('[número omitido] ok');
+  });
+
+  it('não omite número de área nem ano curto', async () => {
+    const { cliente, extrator } = montar(() => resposta({ naoSabe: [] }));
+    await extrator.extrair('tenho 12,5 hectares desde 2015 e 1.200 pés', TODOS);
+    expect(JSON.stringify(cliente.chamadas[0])).toContain('12,5 hectares desde 2015 e 1.200 pés');
+  });
+
   it('o prompt manda omitir área que não esteja em hectares (alqueire varia por região)', async () => {
     const { cliente, extrator } = montar(() => resposta({ naoSabe: [] }));
     await extrator.extrair('tenho 5 alqueires', TODOS);
-    expect(JSON.stringify(cliente.chamadas[0]?.system)).toMatch(/não estiver dita em hectares/);
+    // Não amarra à redação: confere o sentido (só hectares, sem converter alqueire).
+    const prompt = JSON.stringify(cliente.chamadas[0]?.system);
+    expect(prompt).toMatch(/alqueire/);
+    expect(prompt).toMatch(/hectares/);
+    expect(prompt).toMatch(/não converta/);
   });
 
   it('nome de membro ou comunidade que não está na fala derruba a confiança', async () => {
