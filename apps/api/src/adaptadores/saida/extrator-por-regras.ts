@@ -109,14 +109,18 @@ const lerNumero = (bruto: string): number => {
   return bruto.split(/\s+e\s+/).reduce((soma, palavra) => soma + (NUMEROS[palavra.trim()] ?? 0), 0);
 };
 
-const POSSE: { tipo: TipoDePosse; re: RegExp; confianca: number }[] = [
+const POSSE: { tipo: TipoDePosse; re: RegExp; confianca: number; ignoraNegacao?: boolean }[] = [
   { tipo: 'propria', re: /\bpropri[ao]s?\b/, confianca: ALTA },
   {
     tipo: 'propria',
-    re: /\b(terra|sitio|chacara|area|propriedade|roca)\s+(e\s+)?minha\b|\bminha\s+(terra|sitio|chacara|propriedade)\b|\bsou\s+(dono|dona|proprietari[oa])\b/,
+    re: /\b(terra|sitio|chacara|area|propriedade|roca)\s+(e\s+)?minha\b|\bsou\s+(dono|dona|proprietari[oa])\b/,
     confianca: ALTA,
   },
-  { tipo: 'arrendada', re: /\barrend\w*|\balugad[ao]s?\b|\bpago\s+aluguel\b/, confianca: ALTA },
+  {
+    tipo: 'arrendada',
+    re: /\barrend\w*|\b(terra|sitio|chacara|pasto|area)\s+alugad[ao]s?\b/,
+    confianca: ALTA,
+  },
   { tipo: 'parceria', re: /\bparceria\b|\bparceir[oa]\b|\b(de|na)\s+meia\b/, confianca: ALTA },
   { tipo: 'comodato', re: /\bcomodato\b|\bemprestad[ao]s?\b|\bcedid[ao]s?\b/, confianca: ALTA },
   {
@@ -125,7 +129,12 @@ const POSSE: { tipo: TipoDePosse; re: RegExp; confianca: number }[] = [
     confianca: ALTA,
   },
   { tipo: 'posse', re: /\bposse\b|\bposseir[oa]s?\b/, confianca: MEDIA },
-  { tipo: 'posse', re: /\bsem\s+(escritura|titulo|documento da terra)\b/, confianca: MEDIA },
+  {
+    tipo: 'posse',
+    re: /\bsem\s+(escritura|titulo|documento da terra)\b/,
+    confianca: MEDIA,
+    ignoraNegacao: true,
+  },
 ];
 
 const ATIVIDADES: { atividade: AtividadeProdutiva; re: RegExp }[] = [
@@ -155,7 +164,7 @@ const ATIVIDADES: { atividade: AtividadeProdutiva; re: RegExp }[] = [
   },
   {
     atividade: 'lavoura-permanente',
-    re: /\b(cafe|cafezal|cacau|seringueira|guarana|pimenta do reino|palmito)\b/,
+    re: /\b(cafe(?!\s+(da|de|com|preto|coado))|cafezal|cacau|seringueira|guarana|pimenta do reino|palmito)\b/,
   },
   {
     atividade: 'extrativismo',
@@ -167,11 +176,55 @@ const ATIVIDADES: { atividade: AtividadeProdutiva; re: RegExp }[] = [
   },
 ];
 const GADO_SEM_FINALIDADE = /\bgado\b/;
-const NEGACAO = /\bnao\s+(tenho|tem|crio|planto|faco|trabalho|mexo|produzo)\b|\bsem\b|\bnunca\b/;
+/**
+ * O que a oração diz sobre quem fala. Só afirmação do próprio agricultor, no presente, entra com
+ * confiança alta; negação, terceiros e intenção são ignorados; passado entra com confiança baixa.
+ */
+const NEGA = /\bnao\b|\bnunca\b|\bjamais\b|\bsem\b|\bparei de\b|\bdeixei de\b/;
+const TERCEIRO =
+  /\b(vizinh[oa]s?|compadre|comadre|sogr[oa]|irmao|irma|tio|tia|primo|prima|cunhad[oa]|amig[oa]|ele|ela|eles|elas|dele|dela)\b|\b(do|da)\s+(meu|minha)\b/;
+const INTENCAO = /\b(quero|queria|pretendo|vou|gostaria|querendo)\b/;
+const PASSADO =
+  /\b(tinha|tive|criava|plantava|tirava|fazia|era|antigamente|antes|criei|plantei|fui)\b/;
+const VERBO_1P =
+  /\b(tenho|temos|planto|plantamos|crio|criamos|produzo|produzimos|tiro|tiramos|faco|fazemos|moro|moramos|trabalho|trabalhamos|arrendo|vendo|colho|coleto|cuido|sou|somos)\b/;
+const COMPRA_OU_CONSUMO = /\b(compro|comprei|comprar|compra|tomo|bebo|mercado)\b/;
+
+type Leitura = 'ignorar' | 'baixa' | 'alta';
+const ler = (
+  oracao: string,
+  opcoes: {
+    ignoraNegacao?: boolean;
+    tambemAlta?: RegExp;
+    terceiroVaiParaRevisao?: boolean;
+  } = {},
+): Leitura => {
+  if (!opcoes.ignoraNegacao && NEGA.test(oracao)) return 'ignorar';
+  if (INTENCAO.test(oracao) || COMPRA_OU_CONSUMO.test(oracao)) return 'ignorar';
+  if (TERCEIRO.test(oracao)) {
+    // "arrendo a terra de um vizinho": fala dele, mas citando outra pessoa. Só com revisão.
+    return VERBO_1P.test(oracao) || opcoes.terceiroVaiParaRevisao ? 'baixa' : 'ignorar';
+  }
+  if (PASSADO.test(oracao)) return 'baixa';
+  return VERBO_1P.test(oracao) || opcoes.tambemAlta?.test(oracao) ? 'alta' : 'baixa';
+};
+const NOMES_QUE_NAO_SAO_DE_PESSOA = new Set([
+  'Deus',
+  'Jesus',
+  'Senhor',
+  'Senhora',
+  'Nossa',
+  'Santo',
+]);
+
+const oracaoEm = (plano: string, oracoes: Faixa[], indice: number): string => {
+  const o = oracoes.find((x) => indice >= x.ini && indice < x.fim);
+  return o ? plano.slice(o.ini, o.fim) : '';
+};
 
 const NAO_SEI = /\bnao\s+(sei|lembro|me lembro|tenho ideia|conheco)\b|\bsei\b[^,]*\bnao\s*$/;
 const ASSUNTO_DO_CAMPO: Record<NomeDoCampo, RegExp> = {
-  areaHectares: /\b(hectares?|ha|tamanho|area|alqueires?|quanto tem|quantos)\b/,
+  areaHectares: /\b(hectares?|ha|tamanho|area|alqueires?|quanto tem)\b/,
   tipoDePosse: /\b(propri[ao]s?|posse|arrend\w*|escritura|dono|documento da terra)\b/,
   atividades: /\b(plant\w+|cri\w+|atividade|produz\w*|produc\w*)\b/,
   rendaAnualEstimada: /\b(renda|ganho|ganha|faturamento|rende|recebo)\b/,
@@ -230,9 +283,9 @@ export class ExtratorPorRegras implements ExtratorDeDados {
     };
 
     const achadas: SugestaoDeCampo[] = [];
-    const area = this.area(bruto, trechoEntre);
+    const area = this.area(bruto, oracoes, trechoEntre);
     if (area) achadas.push(area);
-    const posse = this.posse(bruto, trechoEntre);
+    const posse = this.posse(bruto, oracoes, trechoEntre);
     if (posse) achadas.push(posse);
     const atividades = this.atividades(bruto, oracoes, trechoEntre);
     if (atividades) achadas.push(atividades);
@@ -243,40 +296,49 @@ export class ExtratorPorRegras implements ExtratorDeDados {
 
     const pedidos = new Set(camposVazios);
     return {
-      sugestoes: achadas.filter((s) => pedidos.has(s.campo)),
+      // Campo que o agricultor disse não saber nunca vira sugestão.
+      sugestoes: achadas.filter((s) => pedidos.has(s.campo) && !naoSabe.has(s.campo)),
       naoSabe: [...naoSabe].filter((c) => pedidos.has(c)),
     };
   }
 
-  private area(plano: string, trechoEntre: (i: number, f: number) => string) {
-    const achados: { valor: number; ini: number; fim: number; aproximado: boolean }[] = [];
+  private area(plano: string, oracoes: Faixa[], trechoEntre: (i: number, f: number) => string) {
+    const achados: { valor: number; ini: number; fim: number; confianca: number }[] = [];
     for (const m of plano.matchAll(AREA)) {
       const [todo, meio, numero, eMeio] = m;
       const valor = meio ? 0.5 : lerNumero(numero!) + (eMeio ? 0.5 : 0);
       const antes = plano.slice(Math.max(0, m.index - 20), m.index);
+      const leitura = ler(oracaoEm(plano, oracoes, m.index));
+      if (leitura === 'ignorar') continue;
       achados.push({
         valor,
         ini: m.index,
         fim: m.index + todo.length,
-        aproximado: APROXIMADO.test(antes),
+        confianca: leitura === 'baixa' || APROXIMADO.test(antes) ? BAIXA : ALTA,
       });
     }
     const ultimo = achados.at(-1);
     if (!ultimo || !(ultimo.valor > 0)) return undefined;
     const distintos = new Set(achados.map((a) => a.valor)).size > 1;
-    const confianca = distintos ? CONTRADITORIA : ultimo.aproximado ? BAIXA : ALTA;
+    const confianca = distintos ? CONTRADITORIA : Math.min(...achados.map((a) => a.confianca));
     const primeiro = achados[0]!;
     return sugerir('areaHectares', ultimo.valor, confianca, trechoEntre(primeiro.ini, ultimo.fim));
   }
 
-  private posse(plano: string, trechoEntre: (i: number, f: number) => string) {
+  private posse(plano: string, oracoes: Faixa[], trechoEntre: (i: number, f: number) => string) {
     const achados: { tipo: TipoDePosse; confianca: number; ini: number; fim: number }[] = [];
     for (const regra of POSSE) {
       const re = new RegExp(regra.re.source, 'g');
       for (const m of plano.matchAll(re)) {
+        const leitura = ler(oracaoEm(plano, oracoes, m.index), {
+          ignoraNegacao: regra.ignoraNegacao ?? false,
+          terceiroVaiParaRevisao: true,
+          tambemAlta: /\b(terra|sitio|chacara|propriedade|area|roca)\b/,
+        });
+        if (leitura === 'ignorar') continue;
         achados.push({
           tipo: regra.tipo,
-          confianca: regra.confianca,
+          confianca: leitura === 'baixa' ? BAIXA : regra.confianca,
           ini: m.index,
           fim: m.index + m[0].length,
         });
@@ -305,13 +367,15 @@ export class ExtratorPorRegras implements ExtratorDeDados {
     };
     for (const o of oracoes) {
       const oracao = plano.slice(o.ini, o.fim);
-      if (NEGACAO.test(oracao)) continue;
+      const leitura = ler(oracao);
+      if (leitura === 'ignorar') continue;
+      const confiancaDaOracao = leitura === 'baixa' ? BAIXA : ALTA;
       let especifica = false;
       for (const { atividade, re } of ATIVIDADES) {
         const m = re.exec(oracao);
         if (!m) continue;
         especifica = true;
-        marcar(atividade, ALTA, o.ini + m.index, o.ini + m.index + m[0].length);
+        marcar(atividade, confiancaDaOracao, o.ini + m.index, o.ini + m.index + m[0].length);
       }
       const gado = GADO_SEM_FINALIDADE.exec(oracao);
       if (gado && !especifica) {
@@ -335,7 +399,12 @@ export class ExtratorPorRegras implements ExtratorDeDados {
       const nome = m[2]!;
       // Fala "não sei" apagada em `bruto`: não lê parente de dentro dela.
       if (bruto.slice(m.index, m.index + m[0].length).trim() === '') continue;
-      if (!/^\p{Lu}/u.test(nome) || membros.some((x) => x.nome === nome)) continue;
+      if (
+        !/^\p{Lu}/u.test(nome) ||
+        NOMES_QUE_NAO_SAO_DE_PESSOA.has(nome) ||
+        membros.some((x) => x.nome === nome)
+      )
+        continue;
       membros.push({ nome, parentesco: PARENTESCO_DE(m[1]!) });
       ini = Math.min(ini, m.index);
       fim = Math.max(fim, m.index + m[0].length);
