@@ -22,6 +22,8 @@ import {
   FiltroDeRequisitosSchema,
   ListaDeModelosSchema,
   ListaDeRequisitosSchema,
+  PreverAplicabilidadeEntradaSchema,
+  PrevisaoDeAplicabilidadeSchema,
   ModeloDeChecklistSchema,
   MontarChecklistEntradaSchema,
   RequisitoSchema,
@@ -46,7 +48,7 @@ import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '3.2.0';
+export const VERSAO_DO_CONTRATO = '3.3.0';
 
 const erro = (description: string) => ({
   description,
@@ -450,6 +452,21 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
     },
   });
 
+  r.registerPath({
+    method: 'post',
+    path: '/requisitos/previsao-de-aplicabilidade',
+    tags: ['Painel'],
+    summary: 'Mostra quais fichas visíveis mudam de enquadramento com as regras propostas',
+    request: { body: corpo(PreverAplicabilidadeEntradaSchema) },
+    responses: {
+      200: {
+        description: 'Previsão, sem alterar as fichas',
+        content: { 'application/json': { schema: PrevisaoDeAplicabilidadeSchema } },
+      },
+      422: erro('Regra inválida'),
+    },
+  });
+
   // ---- Checklist próprio de cada ficha ----
   const respostaDaFicha = {
     description: 'Ficha atualizada',
@@ -467,6 +484,7 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
     responses: {
       200: respostaDaFicha,
       404: erro('FICHA_NAO_ENCONTRADA ou MODELO_NAO_ENCONTRADO'),
+      409: erro('PREVISAO_DESATUALIZADA'),
     },
   });
 

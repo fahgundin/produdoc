@@ -153,3 +153,5 @@ export type {
 
 export { RevisarDadoCadastral } from './casos-de-uso/revisar-dado-cadastral';
 export type { LeituraDeAudio } from './portas/leitura-de-audio';
+
+export { PreverAplicabilidade } from './casos-de-uso/prever-aplicabilidade';

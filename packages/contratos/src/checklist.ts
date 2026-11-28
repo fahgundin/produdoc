@@ -43,6 +43,22 @@ const linkDaNorma = z.string().openapi({
   example: 'https://www.gov.br/incra/pt-br',
 });
 
+export const PreverAplicabilidadeEntradaSchema = z
+  .object({
+    regras: z.array(RegraDeAplicabilidadeSchema),
+    regrasAnteriores: z.array(RegraDeAplicabilidadeSchema).optional(),
+  })
+  .openapi('PreverAplicabilidadeEntrada');
+
+const fichaAfetada = z.object({ id: z.string(), nomeResponsavel: z.string() });
+
+export const PrevisaoDeAplicabilidadeSchema = z
+  .object({
+    passamAAtender: z.array(fichaAfetada),
+    deixamDeAtender: z.array(fichaAfetada),
+  })
+  .openapi('PrevisaoDeAplicabilidade');
+
 export const RequisitoSchema = z
   .object({
     id: z.string(),
@@ -234,7 +250,12 @@ export const ChecklistDaFichaSchema = z
   .openapi('ChecklistDaFicha');
 
 export const MontarChecklistEntradaSchema = z
-  .object({ modeloId: z.string().optional() })
+  .object({
+    modeloId: z.string().optional(),
+    simular: z.boolean().optional(),
+    itensPrevistos: z.array(z.string()).optional(),
+    modeloPrevisto: z.string().nullable().optional(),
+  })
   .openapi('MontarChecklistEntrada', {
     description:
       'Sem `modeloId`, o modelo é escolhido pela UF e pela linha de crédito da ficha. ' +
@@ -290,3 +311,7 @@ export type EventoDoChecklistDto = z.infer<typeof EventoDoChecklistSchema>;
 export type ChecklistDaFichaDto = z.infer<typeof ChecklistDaFichaSchema>;
 export type AcrescentarItemEntradaDto = z.infer<typeof AcrescentarItemEntradaSchema>;
 export type AlterarItemEntradaDto = z.infer<typeof AlterarItemEntradaSchema>;
+
+export type PreverAplicabilidadeEntradaDto = z.infer<typeof PreverAplicabilidadeEntradaSchema>;
+export type PrevisaoDeAplicabilidadeDto = z.infer<typeof PrevisaoDeAplicabilidadeSchema>;
+export type MontarChecklistEntradaDto = z.infer<typeof MontarChecklistEntradaSchema>;

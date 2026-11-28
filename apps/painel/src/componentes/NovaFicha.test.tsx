@@ -3,6 +3,7 @@ import type { FichaDetalheDto, FichaResumoDto } from '@produdoc/contratos';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
+import { catalogoFalso } from '../servicos/catalogo-falso';
 import { ErroDaApi, type ClienteApi } from '../servicos/cliente-api';
 
 const AGORA = '2026-11-28T12:00:00.000Z';
@@ -44,6 +45,7 @@ const detalheDaCriada: FichaDetalheDto = {
 const apiFalsa = (): ClienteApi => {
   const fila: FichaResumoDto[] = [];
   return {
+    catalogo: catalogoFalso(),
     entrar: vi.fn().mockResolvedValue(usuario),
     usuarioAtual: vi.fn().mockResolvedValue(usuario),
     sair: vi.fn(),

@@ -4,13 +4,18 @@ import {
   type SituacaoDeDocumentoDto,
 } from '@produdoc/contratos';
 import { DadosDaFamilia } from './DadosDaFamilia';
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
+import { AjustesDoChecklist } from './AjustesDoChecklist';
+import type { ClienteApiCatalogo } from '../servicos/cliente-api';
 import { LinhaDoTempo } from './LinhaDoTempo';
 import { RespostaAoAgricultor } from './RespostaAoAgricultor';
 import { ROTULO_SITUACAO } from './rotulos';
 
 interface Props {
   ficha: FichaDetalheDto;
+  catalogo: ClienteApiCatalogo;
+  aoAjustar: (ficha: FichaDetalheDto) => void;
+  aoFalhar: (erro: unknown) => void;
   revisao: Omit<ComponentProps<typeof DadosDaFamilia>, 'dados'>;
   usuarioId: string;
   aoAtualizar: (itemId: string, situacao: SituacaoDeDocumentoDto, observacao?: string) => void;
@@ -21,12 +26,16 @@ interface Props {
 /** Ficha completa: o intermediário vê todos os documentos (o agricultor só vê o próximo passo). */
 export function FichaDaFamilia({
   ficha,
+  catalogo,
+  aoAjustar,
+  aoFalhar,
   revisao,
   usuarioId,
   aoAtualizar,
   aoResponder,
   aoVoltar,
 }: Props) {
+  const [ajuste, setAjuste] = useState<ComponentProps<typeof AjustesDoChecklist>['acao']>();
   const mudar = (itemId: string, situacao: SituacaoDeDocumentoDto) => {
     const observacao =
       situacao === 'irregular'
@@ -51,6 +60,27 @@ export function FichaDaFamilia({
       )}
       <DadosDaFamilia key={ficha.id} dados={ficha.dadosCadastrais} {...revisao} />
       <h3>Checklist de documentos</h3>
+      <p>
+        <button type="button" disabled={Boolean(ajuste)} onClick={() => setAjuste('acrescentar')}>
+          Acrescentar requisito
+        </button>{' '}
+        <button type="button" disabled={Boolean(ajuste)} onClick={() => setAjuste('reaplicar')}>
+          Reaplicar modelo
+        </button>
+      </p>
+      {ajuste && (
+        <AjustesDoChecklist
+          ficha={ficha}
+          api={catalogo}
+          acao={ajuste}
+          aoFalhar={aoFalhar}
+          aoAlterar={(atualizada) => {
+            aoAjustar(atualizada);
+            setAjuste(undefined);
+          }}
+          aoCancelar={() => setAjuste(undefined)}
+        />
+      )}
       <table>
         <thead>
           <tr>
@@ -68,7 +98,7 @@ export function FichaDaFamilia({
               <td>
                 <select
                   aria-label={`Situação de ${d.nome}`}
-                  disabled={d.dispensa !== null}
+                  disabled={d.dispensa !== null || Boolean(ajuste)}
                   value={d.situacao}
                   onChange={(e) => mudar(d.id, SituacaoDeDocumentoSchema.parse(e.target.value))}
                 >
@@ -79,7 +109,21 @@ export function FichaDaFamilia({
                   ))}
                 </select>
               </td>
-              <td>{d.dispensa ? `Dispensado: ${d.dispensa.motivo}` : (d.observacao ?? '')}</td>
+              <td>
+                {d.dispensa ? `Dispensado: ${d.dispensa.motivo}` : (d.observacao ?? '')}
+                {!d.dispensa && (
+                  <>
+                    {' '}
+                    <button
+                      type="button"
+                      disabled={Boolean(ajuste)}
+                      onClick={() => setAjuste({ dispensar: d.id })}
+                    >
+                      Dispensar {d.nome}
+                    </button>
+                  </>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>

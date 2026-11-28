@@ -6,6 +6,7 @@ import { ZodError } from 'zod';
 
 const STATUS_DA_APLICACAO: Record<ErroDeAplicacao['codigo'], number> = {
   FICHA_NAO_ENCONTRADA: 404,
+  PREVISAO_DESATUALIZADA: 409,
   AUDIO_INDISPONIVEL: 404,
   DADO_DESATUALIZADO: 409,
   TELEFONE_JA_CADASTRADO: 409,

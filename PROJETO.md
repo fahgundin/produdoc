@@ -113,7 +113,7 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
 - [x] Lead e acompanhamento do cadastro: etapas, atribuição à instituição e linha do tempo (domínio e API)
 - [x] Dados cadastrais da família com origem e confirmação de cada campo (domínio e API)
 - [ ] Caixa de leads: qualificar, atribuir, descartar (#17)
-- [ ] Cadastro de regulamentações e modelos de checklist; checklist próprio de cada ficha (#5, #25)
+- [x] Cadastro de regulamentações e modelos de checklist; ajustes e prévia na ficha (#5, #25)
 - [ ] Agente de IA validador do lead (#26) e roteamento do lead (#27)
 - [x] Linha do tempo da ficha (mensagens, etapa, documento e campo) e resposta ao agricultor pelo painel
 - [x] Autenticação do intermediário e visibilidade por instituição (logins de demonstração no README)

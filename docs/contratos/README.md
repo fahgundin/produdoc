@@ -28,7 +28,7 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v3.2.0)
+### Rotas (v3.3.0)
 
 | Método | Rota                               | Quem usa       | Descrição                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -121,6 +121,17 @@ Tipos de evento: `ficha-criada`, `etapa-alterada`, `ficha-atribuida`, `boas-vind
 - A fila mostra primeiro as fichas com `aguardandoResposta`, depois as com documento irregular.
 
 ### Catálogo e checklist da ficha (desde a v3.0.0, ADR 0014)
+
+Desde a v3.3.0, `POST /requisitos/previsao-de-aplicabilidade` recebe regras propostas e,
+opcionalmente, as anteriores. Devolve as fichas visíveis que passam ou deixam de atender aos
+critérios. A prévia usa os dados confirmados do perfil e não grava nenhuma ficha.
+
+`POST /fichas/{id}/checklist/montagem` aceita `simular: true` para devolver a ficha proposta
+sem gravar. Na confirmação, o painel envia os IDs na ordem prevista em `itensPrevistos`. A API
+recalcula a montagem e devolve 409 `PREVISAO_DESATUALIZADA` se a lista ou o modelo previsto mudou.
+
+O catálogo alerta para requisitos ativos sem revisão há mais de seis meses por padrão. O limite
+pode ser ajustado na tela para a consulta atual.
 
 `FichaDetalhe.checklist` substitui `documentos`: `modeloId`, `itens` (todos, inclusive dispensados, na ordem
 das camadas) e `historico` (`modelo-aplicado`, `item-acrescentado`, `item-dispensado`, `item-reativado`,

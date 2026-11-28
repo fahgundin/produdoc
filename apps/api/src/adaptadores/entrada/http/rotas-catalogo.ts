@@ -7,6 +7,7 @@ import type {
   ConsultarRequisito,
   ListarModelos,
   ListarRequisitos,
+  PreverAplicabilidade,
   RevisarModelo,
   RevisarRequisito,
 } from '@produdoc/aplicacao';
@@ -16,6 +17,8 @@ import {
   CriarRequisitoEntradaSchema,
   FiltroDeModelosSchema,
   FiltroDeRequisitosSchema,
+  PreverAplicabilidadeEntradaSchema,
+  PrevisaoDeAplicabilidadeSchema,
   RevisarModeloEntradaSchema,
   RevisarRequisitoEntradaSchema,
   type ListaDeModelosDto,
@@ -32,6 +35,7 @@ export interface CasosDeUsoDoCatalogo {
   revisarRequisito: RevisarRequisito;
   situacaoDoRequisito: AlterarSituacaoDoRequisito;
   listarRequisitos: ListarRequisitos;
+  preverAplicabilidade: PreverAplicabilidade;
   consultarRequisito: ConsultarRequisito;
   cadastrarModelo: CadastrarModelo;
   revisarModelo: RevisarModelo;
@@ -67,6 +71,16 @@ export function rotasDoCatalogo(app: FastifyInstance, casos: CasosDeUsoDoCatalog
       regras: regras?.map(semVazios) ?? [],
     } as Parameters<CadastrarRequisito['executar']>[0]);
     return resposta.status(201).send(paraRequisito(requisito));
+  });
+
+  app.post('/requisitos/previsao-de-aplicabilidade', async (req) => {
+    const { regras, regrasAnteriores } = PreverAplicabilidadeEntradaSchema.parse(req.body);
+    const previsao = await casos.preverAplicabilidade.executar(
+      atorDe(req),
+      regras.map(semVazios),
+      regrasAnteriores?.map(semVazios),
+    );
+    return PrevisaoDeAplicabilidadeSchema.parse(previsao);
   });
 
   app.get('/requisitos/:id', async (req) => {

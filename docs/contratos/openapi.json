@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.2.0",
+    "version": "3.3.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -2386,11 +2386,91 @@
           }
         }
       },
+      "PrevisaoDeAplicabilidade": {
+        "type": "object",
+        "properties": {
+          "passamAAtender": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "nomeResponsavel": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "nomeResponsavel"
+              ]
+            }
+          },
+          "deixamDeAtender": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "nomeResponsavel": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "nomeResponsavel"
+              ]
+            }
+          }
+        },
+        "required": [
+          "passamAAtender",
+          "deixamDeAtender"
+        ]
+      },
+      "PreverAplicabilidadeEntrada": {
+        "type": "object",
+        "properties": {
+          "regras": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegraDeAplicabilidade"
+            }
+          },
+          "regrasAnteriores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegraDeAplicabilidade"
+            }
+          }
+        },
+        "required": [
+          "regras"
+        ]
+      },
       "MontarChecklistEntrada": {
         "type": "object",
         "properties": {
           "modeloId": {
             "type": "string"
+          },
+          "simular": {
+            "type": "boolean"
+          },
+          "itensPrevistos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "modeloPrevisto": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "description": "Sem `modeloId`, o modelo é escolhido pela UF e pela linha de crédito da ficha. Só inclui o que falta: nunca remove nem reabre item."
@@ -4527,6 +4607,60 @@
         }
       }
     },
+    "/requisitos/previsao-de-aplicabilidade": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Mostra quais fichas visíveis mudam de enquadramento com as regras propostas",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreverAplicabilidadeEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Previsão, sem alterar as fichas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrevisaoDeAplicabilidade"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regra inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/fichas/{id}/checklist/montagem": {
       "post": {
         "tags": [
@@ -4580,6 +4714,16 @@
           },
           "404": {
             "description": "FICHA_NAO_ENCONTRADA ou MODELO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PREVISAO_DESATUALIZADA",
             "content": {
               "application/json": {
                 "schema": {
