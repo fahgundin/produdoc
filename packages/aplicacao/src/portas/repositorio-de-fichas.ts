@@ -1,8 +1,10 @@
-import type { FichaFamilia } from '@produdoc/dominio';
+import type { Etapa, FichaFamilia } from '@produdoc/dominio';
 
 export interface FiltroDeFichas {
   uf?: string;
   municipio?: string;
+  etapa?: Etapa;
+  instituicaoId?: string;
 }
 
 /** Porta de saída: persistência das fichas. Implementações vivem em apps/api/src/adaptadores/saida. */
