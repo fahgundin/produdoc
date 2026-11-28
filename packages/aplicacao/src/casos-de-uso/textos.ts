@@ -59,7 +59,7 @@ export function textoDoProximoPasso(ficha: FichaFamilia): string {
     return `${primeiroNome}, tem um problema com ${NOME_SIMPLES[passo.tipo]}: ${passo.observacao ?? ''}. Responda "ajuda" que um técnico fala com você.`;
   }
   if (passo.tipo === 'cpf') {
-    return `${primeiroNome}, o próximo passo é o número do seu CPF. ${COMO_MANDAR_O_CPF}`;
+    return `Ótimo, o próximo passo é o número do seu CPF. ${COMO_MANDAR_O_CPF}`;
   }
   const convite = passo.tipo === 'consulta-embargo' ? '' : ' Pode mandar uma foto aqui mesmo.';
   return `${primeiroNome}, o próximo passo é ${NOME_SIMPLES[passo.tipo]}.${convite}`;
@@ -68,7 +68,7 @@ export function textoDoProximoPasso(ficha: FichaFamilia): string {
 /**
  * Boas-vindas para a família que o intermediário cadastrou no painel (não foi ela que puxou a conversa).
  * O texto é neutro sobre quem atendeu (pode ser técnico, banco, cooperativa ou ONG) e só promete o que
- * existe: pedir para parar de receber é falar com quem atendeu. O próximo passo já começa com o nome.
+ * existe: pedir para parar de receber é falar com quem atendeu. O próximo passo vem logo em seguida.
  *
  * Fonte: implicação 1, "o consultor é a porta de entrada, e o WhatsApp vem depois" —
  * https://github.com/fahgundin/desafio3-hackathon-impacthub/blob/main/pesquisa/analises/analise-ideia-central-projeto.md
