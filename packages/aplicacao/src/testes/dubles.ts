@@ -17,6 +17,8 @@ import type {
 import type { FiltroDeFichas, RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 import type { Mensageiro } from '../portas/mensageiro';
 import type { Transcritor } from '../portas/transcritor';
+import type { ExtratorDeDados, ResultadoDaExtracao } from '../portas/extrator-de-dados';
+import type { NomeDoCampo } from '@produdoc/dominio';
 import type { Relogio } from '../portas/relogio';
 import type { GeradorDeId } from '../portas/gerador-de-id';
 
@@ -62,6 +64,19 @@ export class TranscritorFixo implements Transcritor {
   constructor(private readonly texto = 'texto transcrito') {}
   async transcrever(): Promise<string> {
     return this.texto;
+  }
+}
+
+/** Devolve sempre o mesmo resultado e guarda o que lhe foi pedido. */
+export class ExtratorFixo implements ExtratorDeDados {
+  readonly pedidos: { transcricao: string; camposVazios: readonly NomeDoCampo[] }[] = [];
+  constructor(private readonly resultado: ResultadoDaExtracao = { sugestoes: [], naoSabe: [] }) {}
+  async extrair(
+    transcricao: string,
+    camposVazios: readonly NomeDoCampo[],
+  ): Promise<ResultadoDaExtracao> {
+    this.pedidos.push({ transcricao, camposVazios });
+    return this.resultado;
   }
 }
 
