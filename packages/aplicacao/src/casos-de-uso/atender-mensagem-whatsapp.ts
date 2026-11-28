@@ -71,6 +71,9 @@ function podeOuvir(ficha: FichaFamilia, audio: { duracaoSegundos?: number }): bo
 /** O que vai para a linha do tempo quando não deu para transcrever. */
 const AUDIO_NAO_ENTENDIDO = '[áudio não entendido]';
 
+/** O que vai para a linha do tempo quando não deu para transcrever. */
+const AUDIO_NAO_ENTENDIDO = '[áudio não entendido]';
+
 /**
  * Atende uma mensagem que chegou pelo WhatsApp.
  * - Número desconhecido: cria ficha rascunho só com o telefone e pede o consentimento.
