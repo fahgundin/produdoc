@@ -58,7 +58,7 @@ pnpm --filter @produdoc/api embargos:atualizar --arquivo dados/termo_de_embargo_
 A base indexada vai para `apps/api/dados/embargos-ibama.json` (ignorado pelo git; `EMBARGOS_BASE_ARQUIVO`
 muda o caminho). A API em execução recarrega sozinha. O comando só é chamado por uma pessoa (ou por um
 agendador do ambiente, ex. cron diário); **testes nunca usam rede**. A data da base é `ULTIMA_ATUALIZACAO_RELATORIO` do CSV (a fonte melhor); sem ela, o `Last-Modified` do
-download ou a modificação do arquivo local; `--data-da-base` vale primeiro e precisa ser `AAAA-MM-DD`. Download com erro ou base vazia não altera a base atual.
+download ou a modificação do arquivo local; `--data-da-base` vale primeiro e precisa ser `AAAA-MM-DD`. Download com erro, base vazia ou data da base futura (mais de 1 dia à frente de hoje, vale para `--data-da-base`, para a do CSV e para o `Last-Modified`) não altera a base atual. A data do CSV vem só do primeiro registro.
 
 Na amostra fictícia (`apps/api/dados/termo_de_embargo_amostra.csv`) o CPF de teste `111.444.777-35` tem dois
 termos ativos, e os demais casos (cancelado, desembargado, CNPJ, sem documento, data impossível) cobrem as regras.
@@ -80,7 +80,8 @@ acesso (usuário `sistema`, ação `consultou-embargo`).
 - O download (`embargos:atualizar`) **não tem agendador no MVP**: é tarefa operacional, ex. cron diário
   (`0 4 * * * cd /app && pnpm --filter @produdoc/api embargos:atualizar`). Sem ela, a base passa do limite e a
   checagem para de responder, em vez de responder com dado velho.
-- Base ausente e base corrompida são distintas (mensagens e log próprios); duas cargas simultâneas viram uma.
+- Base com `dataDaBase` inválida (vazia, lixo, fora do calendário) é recusada na leitura; data no futuro (além de 1 dia de folga) responde **503 `BASE_DE_EMBARGOS_INDISPONIVEL`**, nunca "sem embargo".
+- Base ausente, corrompida e ilegível (permissão, caminho) são distintas (mensagens e log próprios); duas cargas simultâneas viram uma.
 
 ## Consentimento e LGPD
 

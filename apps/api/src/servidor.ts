@@ -2,6 +2,7 @@ import { apagarAudiosVencidos } from './adaptadores/saida/retencao-de-audios';
 import { conectarPostgres } from './adaptadores/saida/postgres';
 import { ConsultaDeEmbargosEmArquivo } from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
 import {
+  PORTA_PADRAO_DO_DEBUG,
   caminhoDaBaseDeEmbargos,
   configDoDebug,
   configDosEmbargos,
@@ -38,8 +39,12 @@ const configEmbargos = configDosEmbargos(process.env);
 const embargos = new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos(), {
   idadeMaximaDias: configEmbargos.idadeMaximaDias,
 });
-const { app, dependencias } = montarApp({ ...persistencia, debug, consultaDeEmbargos: embargos });
-for (const aviso of configEmbargos.avisos) app.log.warn(aviso);
+const { app, appDebug, dependencias } = montarApp({
+  ...persistencia,
+  debug,
+  consultaDeEmbargos: embargos,
+  embargos: configEmbargos, // os avisos de valor inválido são logados por montarApp
+});
 app.log.info(
   configEmbargos.checagemLigada
     ? 'Checagem de embargo LIGADA (EMBARGOS_CHECAGEM=sim): só demonstração, só fichas fictícias.'
@@ -51,6 +56,10 @@ const registrarCarga = (motivo: Awaited<ReturnType<typeof embargos.recarregarSeM
   else if (motivo === 'ausente')
     app.log.warn(
       'Base de embargos do Ibama ausente: rode "pnpm --filter @produdoc/api embargos:atualizar".',
+    );
+  else if (motivo === 'ilegivel')
+    app.log.error(
+      'Base de embargos do Ibama ilegível (permissão ou caminho): confira EMBARGOS_BASE_ARQUIVO.',
     );
   else if (motivo === 'corrompida')
     app.log.error('Base de embargos do Ibama corrompida: gere-a de novo com embargos:atualizar.');
@@ -78,7 +87,7 @@ if (process.env.DADOS_FICTICIOS !== 'nao') {
 }
 if (debug.habilitado) {
   app.log.warn(
-    `PAINEL DE DEBUG LIGADO (${debug.token ? 'com DEBUG_TOKEN' : 'só máquina local'}). Mensagens NÃO são enviadas de verdade.`,
+    `PAINEL DE DEBUG LIGADO em 127.0.0.1:${debug.porta ?? PORTA_PADRAO_DO_DEBUG} (${debug.token ? 'com DEBUG_TOKEN' : 'só máquina local'}). Mensagens NÃO são enviadas de verdade.`,
   );
 } else if (process.env.DEBUG_PAINEL === 'sim') {
   app.log.error(`DEBUG_PAINEL=sim ignorado: ${debug.motivo}`);
@@ -104,3 +113,6 @@ if (pastaDeAudios) {
 }
 
 await app.listen({ port: Number(process.env.PORTA ?? 3333), host: '0.0.0.0' });
+// O debug fica FORA da API principal: outra porta, só em loopback (nunca 0.0.0.0).
+if (appDebug)
+  await appDebug.listen({ port: debug.porta ?? PORTA_PADRAO_DO_DEBUG, host: '127.0.0.1' });

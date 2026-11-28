@@ -1,4 +1,5 @@
 import { ErroDeDominio } from '../compartilhado/erro-de-dominio';
+import { AUTOR_AGRICULTOR, AUTOR_SISTEMA } from '../ficha/acompanhamento';
 import { Email } from './email';
 
 /**
@@ -35,6 +36,10 @@ export class Usuario {
   ) {}
 
   static criar(d: DadosNovoUsuario): Usuario {
+    // `sistema` e `agricultor` são autores reservados da linha do tempo: um usuário com esse id se confundiria com eles.
+    if ([AUTOR_SISTEMA, AUTOR_AGRICULTOR].includes(d.id.trim().toLowerCase())) {
+      throw new ErroDeDominio('ID_RESERVADO', 'Este id de usuário é reservado pela plataforma');
+    }
     const nome = d.nome.trim();
     if (nome.length < 2) throw new ErroDeDominio('NOME_INVALIDO', 'Nome é obrigatório');
     const instituicaoId = d.instituicaoId.trim();
