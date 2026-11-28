@@ -34,7 +34,11 @@ const debug = configDoDebug(process.env);
 // Base de embargos do Ibama: carregada na subida e recarregada quando o arquivo muda (carga periódica,
 // nunca uma consulta externa por requisição).
 const embargos = new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos());
-const { app, appDebug, dependencias } = montarApp({ ...persistencia, debug, consultaDeEmbargos: embargos });
+const { app, appDebug, dependencias } = montarApp({
+  ...persistencia,
+  debug,
+  consultaDeEmbargos: embargos,
+});
 if (await embargos.recarregarSeMudou()) {
   app.log.info('Base de embargos do Ibama carregada.');
 } else {
@@ -79,4 +83,5 @@ for (const sinal of ['SIGINT', 'SIGTERM'] as const) {
 
 await app.listen({ port: Number(process.env.PORTA ?? 3333), host: '0.0.0.0' });
 // O debug fica FORA da API principal: outra porta, só em loopback (nunca 0.0.0.0).
-if (appDebug) await appDebug.listen({ port: debug.porta ?? PORTA_PADRAO_DO_DEBUG, host: '127.0.0.1' });
+if (appDebug)
+  await appDebug.listen({ port: debug.porta ?? PORTA_PADRAO_DO_DEBUG, host: '127.0.0.1' });

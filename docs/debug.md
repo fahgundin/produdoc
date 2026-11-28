@@ -28,12 +28,12 @@ Se o debug estiver desligado na API, a tela avisa como ligar.
 
 Só com **todas** as condições (`configDoDebug`, em `apps/api/src/composicao.ts`):
 
-| Condição                                                        | Por quê                                                                                                         |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `DEBUG_PAINEL=sim`                                              | desligado por padrão                                                                                            |
+| Condição                                                        | Por quê                                                                                                                                 |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `DEBUG_PAINEL=sim`                                              | desligado por padrão                                                                                                                    |
 | `NODE_ENV` igual a `development` ou `test` (lista de permissão) | ausente ou qualquer outro valor desliga; `pnpm dev` já define `development`; `pnpm start` também lê o `.env`, onde se define `NODE_ENV` |
-| `DADOS_FICTICIOS` ligado                                        | a conversa simulada só pode envolver famílias fictícias                                                         |
-| sem `DATABASE_URL`, **ou** `DEBUG_PERMITIR_BANCO=sim`           | banco compartilhado só entra com consentimento explícito (e mesmo assim só fichas fictícias, ver abaixo)        |
+| `DADOS_FICTICIOS` ligado                                        | a conversa simulada só pode envolver famílias fictícias                                                                                 |
+| sem `DATABASE_URL`, **ou** `DEBUG_PERMITIR_BANCO=sim`           | banco compartilhado só entra com consentimento explícito (e mesmo assim só fichas fictícias, ver abaixo)                                |
 
 Com o debug ligado, o mensageiro e o transcritor da API inteira (inclusive do webhook e do painel) são
 trocados pelos de desenvolvimento: **nada é enviado de verdade**, e as respostas aparecem na conversa

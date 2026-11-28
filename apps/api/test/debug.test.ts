@@ -138,7 +138,6 @@ const confereErro = (r: { statusCode: number; json: () => unknown }, codigo: str
 };
 
 describe('acesso ao debug', () => {
-  
   it('desligado, não existe listener de debug e a API principal responde 404', async () => {
     const { principal, appDebug } = await montar({ habilitado: false, painelUrl: '' });
     expect(appDebug).toBeUndefined();
@@ -183,20 +182,26 @@ describe('acesso ao debug', () => {
     confereErro(remoto, 'DEBUG_RESTRITO');
   });
 
-  it.each(['localhost', 'localhost:3334', '127.0.0.1', '[::1]', '[::1]:3334', 'LOCALHOST:3334', 'LocalHost'])(
-    'aceita Host %s',
-    async (host) => {
-      const { app } = await montar();
-      expect(
-        (await app.inject(local({ url: '/debug/estado', headers: { host } }))).statusCode,
-      ).toBe(200);
-    },
-  );
+  it.each([
+    'localhost',
+    'localhost:3334',
+    '127.0.0.1',
+    '[::1]',
+    '[::1]:3334',
+    'LOCALHOST:3334',
+    'LocalHost',
+  ])('aceita Host %s', async (host) => {
+    const { app } = await montar();
+    expect((await app.inject(local({ url: '/debug/estado', headers: { host } }))).statusCode).toBe(
+      200,
+    );
+  });
 
   it.each([
     'atacante.example',
     'atacante.example:3334',
-    'localhost:9999', 'localhost:3333',
+    'localhost:9999',
+    'localhost:3333',
     '127.0.0.1.atacante.example',
   ])('recusa Host %s (DNS rebinding)', async (host) => {
     const { app } = await montar();
@@ -566,12 +571,18 @@ describe('falhas simuladas', () => {
 
 describe('contrato OpenAPI do debug', () => {
   const doc = gerarDocumentoOpenApi();
+  interface Operacao {
+    parameters?: { in: string; name: string }[];
+    responses: Record<string, { description: string }>;
+  }
   const operacao = (metodo: 'get' | 'post' | 'put', caminho: string) =>
-    (doc.paths as Record<string, Record<string, any>>)[caminho]?.[metodo];
+    (doc.paths as unknown as Record<string, Record<string, Operacao | undefined>>)[caminho]?.[
+      metodo
+    ] as Operacao;
 
   it('POST e PUT declaram o cabeçalho x-produdoc-debug; GET não', () => {
-    const cabecalhos = (op: any) =>
-      (op?.parameters ?? []).filter((p: any) => p.in === 'header').map((p: any) => p.name);
+    const cabecalhos = (op: Operacao) =>
+      (op.parameters ?? []).filter((p) => p.in === 'header').map((p) => p.name);
     expect(cabecalhos(operacao('post', '/debug/mensagens'))).toContain('x-produdoc-debug');
     expect(cabecalhos(operacao('put', '/debug/simulacoes'))).toContain('x-produdoc-debug');
     expect(cabecalhos(operacao('post', '/debug/cenarios/{cenario}'))).toContain('x-produdoc-debug');
@@ -583,8 +594,8 @@ describe('contrato OpenAPI do debug', () => {
       operacao('post', '/debug/mensagens'),
       operacao('get', '/debug/conversas/{telefone}'),
     ])
-      expect(op.responses['403'].description).toContain('DEBUG_SO_FICTICIO');
-    expect(operacao('get', '/debug/estado').responses['403'].description).toContain(
+      expect(op.responses['403']?.description).toContain('DEBUG_SO_FICTICIO');
+    expect(operacao('get', '/debug/estado').responses['403']?.description).toContain(
       'DEBUG_RESTRITO',
     );
   });

@@ -18,8 +18,8 @@ import {
   type ResultadoDoDebugDto,
 } from '@produdoc/contratos';
 
-/** Corpo já validado (com os padrões aplicados). */
-type MensagemSimuladaEntrada = z.output<typeof MensagemSimuladaEntradaSchema>;
+/** Corpo já validado pela rota (o `tipo` pode faltar: os cenários não o informam). */
+type MensagemSimuladaEntrada = z.input<typeof MensagemSimuladaEntradaSchema>;
 import { Telefone } from '@produdoc/dominio';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -160,30 +160,28 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
     /** Simula uma mensagem do agricultor montando o payload da Evolution e passando pelo processamento do webhook. */
     let contador = 0;
     const simularMensagem = async (entrada: MensagemSimuladaEntrada) => {
+      const tipo = entrada.tipo ?? 'texto';
       const telefone = normalizar(entrada.telefone);
       // No áudio, o `key.id` é a referência que o transcritor simulado conhece.
       const id =
-        entrada.tipo === 'audio'
-          ? d.audios.registrarAudio(entrada.texto)
-          : `debug-${(contador += 1)}`;
+        tipo === 'audio' ? d.audios.registrarAudio(entrada.texto) : `debug-${(contador += 1)}`;
       const payload = {
         event: 'messages.upsert',
         instance: 'debug',
         data: {
           key: { remoteJid: `${telefone}@s.whatsapp.net`, fromMe: false, id },
           ...(entrada.nomePerfil ? { pushName: entrada.nomePerfil } : {}),
-          message:
-            entrada.tipo === 'audio' ? { audioMessage: {} } : { conversation: entrada.texto },
+          message: tipo === 'audio' ? { audioMessage: {} } : { conversation: entrada.texto },
         },
       };
       const { execucao } = await d.rastreador.executar(
-        `mensagem de ${entrada.tipo} simulada`,
+        `mensagem de ${tipo} simulada`,
         async () => {
           const correlacao = d.rastreador.correlacaoAtual();
           d.conversas.registrar({
             telefone,
             direcao: 'recebida',
-            texto: entrada.tipo === 'audio' ? `🎤 ${entrada.texto}` : entrada.texto,
+            texto: tipo === 'audio' ? `🎤 ${entrada.texto}` : entrada.texto,
             em: d.relogio.agora(),
             ...(correlacao ? { correlacao } : {}),
           });

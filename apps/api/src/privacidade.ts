@@ -23,7 +23,10 @@ export function semDadosDeConexao(texto: string): string {
     texto
       .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[url]')
       .replace(/\b(user|role|database|usuário|banco)\s+"[^"]*"/gi, '$1 "***"')
-      .replace(/\b(password|senha|user|usuario|dbname|database|host|hostaddr)\s*=\s*\S+/gi, '$1=***')
+      .replace(
+        /\b(password|senha|user|usuario|dbname|database|host|hostaddr)\s*=\s*\S+/gi,
+        '$1=***',
+      )
       .replace(/\b(ENOTFOUND|EAI_AGAIN)\s+\S+/g, '$1 [host]')
       .replace(/\bhost\s+"?[^\s",]+"?/gi, 'host [host]')
       .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?/g, '[ip]')
