@@ -54,6 +54,7 @@ const fichaCompleta = () => {
   f.mudarEtapa('em-validacao', 'sistema', t1);
   f.mudarEtapa('novo-lead', 'sistema', t1);
   f.atribuir({ instituicaoId: 'coop-1', intermediarioId: 'tec-1' }, 'tec-1', t1, 'Assumi');
+  f.registrarBoasVindas('tec-1', t1);
   return f;
 };
 
