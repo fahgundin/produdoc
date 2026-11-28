@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type {
   AtenderMensagemWhatsApp,
   Ator,
@@ -143,7 +143,7 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
                   messages: [
                     {
                       from: telefone,
-                      id: `debug-${Date.now()}`,
+                      id: `debug-${randomUUID()}`,
                       timestamp: String(Date.now()),
                       ...mensagem,
                     },
@@ -161,6 +161,10 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
           if (!r.valido) return { ok: false, erro: 'Payload fora do contrato do webhook' };
           const primeiro = r.resultados[0];
           if (!primeiro) return { ok: false, erro: 'Nenhuma mensagem extraída do payload' };
+          // Mensagem salva, mas a resposta do bot não saiu: para quem depura, é uma falha do envio.
+          if (primeiro.ok && primeiro.resultado.acao === 'recebida-sem-resposta') {
+            return { ok: false, erro: primeiro.resultado.motivo };
+          }
           return primeiro.ok
             ? {
                 acao: primeiro.resultado.acao,
