@@ -1,11 +1,11 @@
 import type { FichaFamilia, SituacaoDeDocumento, TipoDeDocumento } from '@produdoc/dominio';
-import { ErroDeAplicacao } from '../erros';
+import type { AcessoAFichas, Ator } from '../acesso';
 import type { Mensageiro } from '../portas/mensageiro';
 import type { Relogio } from '../portas/relogio';
-import type { RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 import { textoDoProximoPasso } from './textos';
 
 export interface EntradaAtualizarDocumento {
+  ator: Ator;
   fichaId: string;
   tipo: TipoDeDocumento;
   situacao: SituacaoDeDocumento;
@@ -18,14 +18,13 @@ export interface EntradaAtualizarDocumento {
  */
 export class AtualizarDocumento {
   constructor(
-    private readonly repositorio: RepositorioDeFichas,
+    private readonly acesso: AcessoAFichas,
     private readonly mensageiro: Mensageiro,
     private readonly relogio: Relogio,
   ) {}
 
   async executar(entrada: EntradaAtualizarDocumento): Promise<FichaFamilia> {
-    const ficha = await this.repositorio.buscarPorId(entrada.fichaId);
-    if (!ficha) throw new ErroDeAplicacao('FICHA_NAO_ENCONTRADA', 'Ficha não encontrada');
+    const ficha = await this.acesso.abrir(entrada.ator, entrada.fichaId, 'alterou');
 
     const passoAntes = ficha.proximoPasso();
     ficha.atualizarDocumento(
@@ -34,7 +33,7 @@ export class AtualizarDocumento {
       this.relogio.agora(),
       entrada.observacao,
     );
-    await this.repositorio.salvar(ficha);
+    await this.acesso.salvar(ficha);
 
     const passoDepois = ficha.proximoPasso();
     const mudou =

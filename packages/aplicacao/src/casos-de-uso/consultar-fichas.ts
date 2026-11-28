@@ -1,25 +1,26 @@
 import type { FichaFamilia } from '@produdoc/dominio';
-import { ErroDeAplicacao } from '../erros';
+import { podeVerFicha, type AcessoAFichas, type Ator } from '../acesso';
 import type { FiltroDeFichas, RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 
 export class ConsultarFicha {
-  constructor(private readonly repositorio: RepositorioDeFichas) {}
+  constructor(private readonly acesso: AcessoAFichas) {}
 
-  async executar(id: string): Promise<FichaFamilia> {
-    const ficha = await this.repositorio.buscarPorId(id);
-    if (!ficha) throw new ErroDeAplicacao('FICHA_NAO_ENCONTRADA', 'Ficha não encontrada');
-    return ficha;
+  async executar(ator: Ator, id: string): Promise<FichaFamilia> {
+    return this.acesso.abrir(ator, id, 'visualizou');
   }
 }
 
-/** Fila do intermediário: fichas com pendência irregular primeiro, depois as menos avançadas. */
+/**
+ * Fila do intermediário: só fichas que ele pode ver (as da instituição dele e os leads da fila geral),
+ * com pendência irregular primeiro, depois as menos avançadas.
+ */
 export class ListarFichas {
   constructor(private readonly repositorio: RepositorioDeFichas) {}
 
-  async executar(filtro?: FiltroDeFichas): Promise<FichaFamilia[]> {
-    const fichas = await this.repositorio.listar(filtro);
+  async executar(ator: Ator, filtro?: FiltroDeFichas): Promise<FichaFamilia[]> {
+    const fichas = (await this.repositorio.listar(filtro)).filter((f) => podeVerFicha(ator, f));
     const temIrregular = (f: FichaFamilia) => f.proximoPasso()?.situacao === 'irregular';
-    return [...fichas].sort(
+    return fichas.sort(
       (a, b) => Number(temIrregular(b)) - Number(temIrregular(a)) || a.progresso() - b.progresso(),
     );
   }

@@ -1,4 +1,12 @@
-import { FichaFamilia, type FotoDaFicha } from '@produdoc/dominio';
+import { FichaFamilia, Usuario, type FotoDaFicha, type FotoDoUsuario } from '@produdoc/dominio';
+import type { Ator } from '../acesso';
+import type {
+  CifradorDeSenha,
+  RegistroDeAcesso,
+  RepositorioDeUsuarios,
+  Sessoes,
+  TrilhaDeAuditoria,
+} from '../portas/acesso';
 import type { FiltroDeFichas, RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 import type { Mensageiro } from '../portas/mensageiro';
 import type { Transcritor } from '../portas/transcritor';
@@ -75,3 +83,69 @@ function copiar(foto: FotoDaFicha): FotoDaFicha {
     atualizadaEm: new Date(foto.atualizadaEm),
   };
 }
+
+export class RepositorioDeUsuariosEmMemoria implements RepositorioDeUsuarios {
+  private readonly fotos = new Map<string, FotoDoUsuario>();
+
+  async salvar(usuario: Usuario): Promise<void> {
+    this.fotos.set(usuario.id, usuario.foto());
+  }
+
+  async buscarPorId(id: string): Promise<Usuario | undefined> {
+    const f = this.fotos.get(id);
+    return f ? Usuario.restaurar({ ...f }) : undefined;
+  }
+
+  async buscarPorEmail(email: string): Promise<Usuario | undefined> {
+    const f = [...this.fotos.values()].find((u) => u.email === email);
+    return f ? Usuario.restaurar({ ...f }) : undefined;
+  }
+}
+
+/** Cifrador previsível para testes. NUNCA usar fora de teste. */
+export class CifradorDeSenhaFalso implements CifradorDeSenha {
+  async cifrar(senha: string): Promise<string> {
+    return `falso:${senha}`;
+  }
+  async conferir(senha: string, cifrada: string): Promise<boolean> {
+    return cifrada === `falso:${senha}`;
+  }
+}
+
+export class SessoesEmMemoria implements Sessoes {
+  private readonly tokens = new Map<string, string>();
+  private n = 0;
+  async emitir(usuarioId: string) {
+    this.n += 1;
+    const token = `token-${this.n}`;
+    this.tokens.set(token, usuarioId);
+    return { token, expiraEm: new Date('2026-12-31T00:00:00Z') };
+  }
+  async validar(token: string) {
+    return this.tokens.get(token);
+  }
+  revogar(token: string) {
+    this.tokens.delete(token);
+  }
+}
+
+export class TrilhaDeAuditoriaEmMemoria implements TrilhaDeAuditoria {
+  readonly registros: RegistroDeAcesso[] = [];
+  async registrar(registro: RegistroDeAcesso): Promise<void> {
+    this.registros.push({ ...registro });
+  }
+  async daFicha(fichaId: string): Promise<RegistroDeAcesso[]> {
+    return this.registros.filter((r) => r.fichaId === fichaId).map((r) => ({ ...r }));
+  }
+}
+
+/** Atores prontos para testes: duas instituições fictícias. */
+export const ATORES = {
+  tecnicaDaCooperativa: { usuarioId: 'tec-coop', instituicaoId: 'coop-1', papel: 'intermediario' },
+  adminDaCooperativa: {
+    usuarioId: 'adm-coop',
+    instituicaoId: 'coop-1',
+    papel: 'administrador-da-instituicao',
+  },
+  tecnicoDaEmpaer: { usuarioId: 'tec-empaer', instituicaoId: 'empaer', papel: 'intermediario' },
+} as const satisfies Record<string, Ator>;

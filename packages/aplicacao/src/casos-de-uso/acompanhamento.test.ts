@@ -1,94 +1,106 @@
-import { FichaFamilia } from '@produdoc/dominio';
+import { Usuario } from '@produdoc/dominio';
 import { describe, expect, it } from 'vitest';
-import { RelogioFixo, RepositorioDeFichasEmMemoria } from '../testes/dubles';
+import { ATORES, RepositorioDeUsuariosEmMemoria } from '../testes/dubles';
+import { INSTANTE, cenario, novaFicha } from '../testes/cenario';
 import { AtribuirFicha, MudarEtapa } from './acompanhamento';
-import { ListarFichas } from './consultar-fichas';
 
-const agora = new Date('2026-11-28T12:00:00Z');
-const nova = (id: string, telefone: string, origem: 'whatsapp' | 'painel') =>
-  FichaFamilia.criar({
+const {
+  tecnicaDaCooperativa: tecnica,
+  adminDaCooperativa: admin,
+  tecnicoDaEmpaer: empaer,
+} = ATORES;
+
+const usuario = (id: string, instituicaoId: string) =>
+  Usuario.criar({
     id,
-    nomeResponsavel: `Família ${id}`,
-    telefone,
-    municipio: 'Poconé',
-    uf: 'MT',
-    origem,
-    agora,
+    nome: `Usuário ${id}`,
+    email: `${id}@exemplo.org`,
+    instituicaoId,
+    papel: 'intermediario',
+    senhaCifrada: 'x',
   });
 
 const montar = async () => {
-  const repositorio = new RepositorioDeFichasEmMemoria();
-  await repositorio.salvar(nova('w', '65999990001', 'whatsapp'));
-  await repositorio.salvar(nova('p', '65999990002', 'painel'));
-  const relogio = new RelogioFixo(new Date('2026-11-29T12:00:00Z'));
+  const { repositorio, relogio, acesso } = cenario();
+  const usuarios = new RepositorioDeUsuariosEmMemoria();
+  await usuarios.salvar(usuario('tec-coop', 'coop-1'));
+  await usuarios.salvar(usuario('colega-coop', 'coop-1'));
+  await usuarios.salvar(usuario('tec-empaer', 'empaer'));
+
+  const lead = novaFicha({ id: 'lead', telefone: '65999990001', origem: 'whatsapp' });
+  lead.mudarEtapa('em-validacao', 'sistema', INSTANTE);
+  lead.mudarEtapa('novo-lead', 'sistema', INSTANTE);
+  await repositorio.salvar(lead);
   return {
     repositorio,
-    mudar: new MudarEtapa(repositorio, relogio),
-    atribuir: new AtribuirFicha(repositorio, relogio),
-    listar: new ListarFichas(repositorio),
+    mudar: new MudarEtapa(acesso, relogio),
+    atribuir: new AtribuirFicha(acesso, usuarios, relogio),
   };
 };
 
 describe('MudarEtapa', () => {
-  it('persiste a etapa e o evento', async () => {
+  it('o autor do evento é o usuário da sessão', async () => {
     const { repositorio, mudar } = await montar();
-    await mudar.executar({ fichaId: 'w', etapa: 'em-validacao', autor: 'sistema' });
-    const f = await repositorio.buscarPorId('w');
-    expect(f?.etapa).toBe('em-validacao');
+    await mudar.executar({
+      ator: tecnica,
+      fichaId: 'lead',
+      etapa: 'em-conferencia',
+      observacao: 'Vou visitar',
+    });
+    const f = await repositorio.buscarPorId('lead');
+    expect(f?.etapa).toBe('em-conferencia');
     expect(f?.eventos.at(-1)).toMatchObject({
       tipo: 'etapa-alterada',
-      de: 'em-coleta',
-      para: 'em-validacao',
+      autor: 'tec-coop',
+      de: 'novo-lead',
     });
   });
 
   it('propaga transição inválida do domínio', async () => {
     const { mudar } = await montar();
     await expect(
-      mudar.executar({ fichaId: 'w', etapa: 'pronto-para-proposta', autor: 'x' }),
+      mudar.executar({ ator: tecnica, fichaId: 'lead', etapa: 'pronto-para-proposta' }),
     ).rejects.toMatchObject({
       codigo: 'TRANSICAO_INVALIDA',
-    });
-  });
-
-  it('falha para ficha inexistente', async () => {
-    const { mudar } = await montar();
-    await expect(
-      mudar.executar({ fichaId: 'nada', etapa: 'encerrado', autor: 'x' }),
-    ).rejects.toMatchObject({
-      codigo: 'FICHA_NAO_ENCONTRADA',
     });
   });
 });
 
 describe('AtribuirFicha', () => {
-  it('persiste a atribuição', async () => {
+  it('intermediário assume um lead da fila geral para a própria instituição', async () => {
     const { repositorio, atribuir } = await montar();
-    await atribuir.executar({
-      fichaId: 'w',
-      instituicaoId: 'coop-1',
-      intermediarioId: 'tec-1',
-      autor: 'sistema',
-    });
-    const f = await repositorio.buscarPorId('w');
-    expect([f?.instituicaoId, f?.intermediarioId]).toEqual(['coop-1', 'tec-1']);
+    await atribuir.executar({ ator: tecnica, fichaId: 'lead' });
+    const f = await repositorio.buscarPorId('lead');
+    expect([f?.instituicaoId, f?.intermediarioId]).toEqual(['coop-1', 'tec-coop']);
   });
 
-  it('falha para ficha inexistente', async () => {
+  it('depois de assumido, o lead some para as outras instituições', async () => {
     const { atribuir } = await montar();
-    await expect(
-      atribuir.executar({ fichaId: 'nada', instituicaoId: 'c', autor: 'x' }),
-    ).rejects.toMatchObject({
+    await atribuir.executar({ ator: tecnica, fichaId: 'lead' });
+    await expect(atribuir.executar({ ator: empaer, fichaId: 'lead' })).rejects.toMatchObject({
       codigo: 'FICHA_NAO_ENCONTRADA',
     });
   });
-});
 
-describe('fila por etapa e instituição', () => {
-  it('filtra por etapa e por instituição', async () => {
-    const { listar, atribuir } = await montar();
-    await atribuir.executar({ fichaId: 'p', instituicaoId: 'coop-1', autor: 'sistema' });
-    expect((await listar.executar({ etapa: 'em-coleta' })).map((f) => f.id)).toEqual(['w']);
-    expect((await listar.executar({ instituicaoId: 'coop-1' })).map((f) => f.id)).toEqual(['p']);
+  it('intermediário comum não atribui a colega', async () => {
+    const { atribuir } = await montar();
+    await expect(
+      atribuir.executar({ ator: tecnica, fichaId: 'lead', intermediarioId: 'colega-coop' }),
+    ).rejects.toMatchObject({
+      codigo: 'ACESSO_NEGADO',
+    });
+  });
+
+  it('administrador distribui para colega da mesma instituição, e só para ela', async () => {
+    const { repositorio, atribuir } = await montar();
+    await atribuir.executar({ ator: admin, fichaId: 'lead', intermediarioId: 'colega-coop' });
+    expect((await repositorio.buscarPorId('lead'))?.intermediarioId).toBe('colega-coop');
+    for (const id of ['tec-empaer', 'nao-existe']) {
+      await expect(
+        atribuir.executar({ ator: admin, fichaId: 'lead', intermediarioId: id }),
+      ).rejects.toMatchObject({
+        codigo: 'INTERMEDIARIO_INVALIDO',
+      });
+    }
   });
 });

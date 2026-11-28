@@ -1,63 +1,83 @@
-import type { Autor, Etapa, FichaFamilia } from '@produdoc/dominio';
+import type { Etapa, FichaFamilia } from '@produdoc/dominio';
+import type { AcessoAFichas, Ator } from '../acesso';
 import { ErroDeAplicacao } from '../erros';
+import type { RepositorioDeUsuarios } from '../portas/acesso';
 import type { Relogio } from '../portas/relogio';
-import type { RepositorioDeFichas } from '../portas/repositorio-de-fichas';
-
-const buscar = async (repositorio: RepositorioDeFichas, id: string) => {
-  const ficha = await repositorio.buscarPorId(id);
-  if (!ficha) throw new ErroDeAplicacao('FICHA_NAO_ENCONTRADA', 'Ficha não encontrada');
-  return ficha;
-};
 
 export interface EntradaMudarEtapa {
+  ator: Ator;
   fichaId: string;
   etapa: Etapa;
-  autor: Autor;
   observacao?: string;
 }
 
-/** Move a ficha no acompanhamento do cadastro (pelo intermediário ou por automação). */
+/** O intermediário move a ficha no acompanhamento do cadastro. O autor é o usuário da sessão. */
 export class MudarEtapa {
   constructor(
-    private readonly repositorio: RepositorioDeFichas,
+    private readonly acesso: AcessoAFichas,
     private readonly relogio: Relogio,
   ) {}
 
   async executar(entrada: EntradaMudarEtapa): Promise<FichaFamilia> {
-    const ficha = await buscar(this.repositorio, entrada.fichaId);
-    ficha.mudarEtapa(entrada.etapa, entrada.autor, this.relogio.agora(), entrada.observacao);
-    await this.repositorio.salvar(ficha);
+    const ficha = await this.acesso.abrir(entrada.ator, entrada.fichaId, 'alterou');
+    ficha.mudarEtapa(
+      entrada.etapa,
+      entrada.ator.usuarioId,
+      this.relogio.agora(),
+      entrada.observacao,
+    );
+    await this.acesso.salvar(ficha);
     return ficha;
   }
 }
 
 export interface EntradaAtribuirFicha {
+  ator: Ator;
   fichaId: string;
-  instituicaoId: string;
+  /** Sem valor: o próprio ator assume a ficha. */
   intermediarioId?: string;
-  autor: Autor;
   observacao?: string;
 }
 
-/** Atribui a ficha a uma instituição (e, se houver, a um intermediário). Base do roteamento (#27). */
+/**
+ * Atribui a ficha à instituição do ator.
+ * - Intermediário: só assume para si.
+ * - Administrador da instituição: distribui para qualquer colega ativo da mesma instituição.
+ * Passar ficha para outra instituição fica com o roteamento (#27).
+ */
 export class AtribuirFicha {
   constructor(
-    private readonly repositorio: RepositorioDeFichas,
+    private readonly acesso: AcessoAFichas,
+    private readonly usuarios: RepositorioDeUsuarios,
     private readonly relogio: Relogio,
   ) {}
 
   async executar(entrada: EntradaAtribuirFicha): Promise<FichaFamilia> {
-    const ficha = await buscar(this.repositorio, entrada.fichaId);
+    const { ator } = entrada;
+    const intermediarioId = entrada.intermediarioId ?? ator.usuarioId;
+    if (intermediarioId !== ator.usuarioId) {
+      if (ator.papel !== 'administrador-da-instituicao') {
+        throw new ErroDeAplicacao(
+          'ACESSO_NEGADO',
+          'Só o administrador distribui fichas para colegas',
+        );
+      }
+      const colega = await this.usuarios.buscarPorId(intermediarioId);
+      if (!colega?.ativo || colega.instituicaoId !== ator.instituicaoId) {
+        throw new ErroDeAplicacao(
+          'INTERMEDIARIO_INVALIDO',
+          'Intermediário não é da sua instituição',
+        );
+      }
+    }
+    const ficha = await this.acesso.abrir(ator, entrada.fichaId, 'alterou');
     ficha.atribuir(
-      {
-        instituicaoId: entrada.instituicaoId,
-        ...(entrada.intermediarioId ? { intermediarioId: entrada.intermediarioId } : {}),
-      },
-      entrada.autor,
+      { instituicaoId: ator.instituicaoId, intermediarioId },
+      ator.usuarioId,
       this.relogio.agora(),
       entrada.observacao,
     );
-    await this.repositorio.salvar(ficha);
+    await this.acesso.salvar(ficha);
     return ficha;
   }
 }
