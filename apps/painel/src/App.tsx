@@ -1,5 +1,6 @@
 import type { FichaDetalheDto, FichaResumoDto, UsuarioDto } from '@produdoc/contratos';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CatalogoChecklist } from './componentes/CatalogoChecklist';
 import { FichaDaFamilia } from './componentes/FichaDaFamilia';
 import { FilaDeFichas } from './componentes/FilaDeFichas';
 import { mensagemDeConclusao, NovaFicha } from './componentes/NovaFicha';
@@ -16,6 +17,7 @@ interface Props {
 export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
   const [usuario, setUsuario] = useState<UsuarioDto | null | undefined>(undefined);
   const [fichas, setFichas] = useState<FichaResumoDto[]>([]);
+  const [catalogoAberto, setCatalogoAberto] = useState(false);
   const [aberta, setAbertaNoEstado] = useState<FichaDetalheDto | null>(null);
   // Id da ficha aberta agora: resposta que chega depois de o usuário voltar ou abrir outra ficha é descartada.
   const abertaId = useRef<string | null>(null);
@@ -37,6 +39,7 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
     (e: unknown, complemento?: string) => {
       if (sessaoExpirou(e)) {
         setUsuario(null);
+        setCatalogoAberto(false);
         setAberta(null);
         setCriando(false);
         setAviso(null);
@@ -132,6 +135,7 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
             onClick={() => {
               api.sair();
               setUsuario(null);
+              setCatalogoAberto(false);
               setAberta(null);
               setCriando(false);
               setAviso(null);
@@ -141,6 +145,15 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
             Sair
           </button>
         </p>
+        <button
+          type="button"
+          onClick={() => {
+            setCatalogoAberto(!catalogoAberto);
+            setErro(null);
+          }}
+        >
+          {catalogoAberto ? 'Voltar às fichas' : 'Regulamentações e modelos'}
+        </button>
       </header>
       {erro && <p role="alert">{erro}</p>}
       {textoDoAviso && <p role="status">{textoDoAviso}</p>}
@@ -151,8 +164,21 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
           </button>
         </p>
       )}
-      {aberta ? (
+      {catalogoAberto ? (
+        <CatalogoChecklist
+          api={api.catalogo}
+          podeEditar={usuario.papel === 'administrador-da-instituicao'}
+          aoFalhar={tratar}
+        />
+      ) : aberta ? (
         <FichaDaFamilia
+          key={aberta.id}
+          catalogo={api.catalogo}
+          aoFalhar={tratar}
+          aoAjustar={(ficha) => {
+            if (abertaId.current === ficha.id) setAberta(ficha);
+            setErro(null);
+          }}
           revisao={{
             salvar: (campo, valor, versao) =>
               aplicarRevisao(api.registrarDado(aberta.id, campo, valor, versao)),

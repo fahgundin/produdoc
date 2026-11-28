@@ -33,6 +33,7 @@ describe('contratos', () => {
       '/modelos-de-checklist/{id}',
       '/modelos-de-checklist/{id}/situacao',
       '/requisitos',
+      '/requisitos/previsao-de-aplicabilidade',
       '/requisitos/{id}',
       '/requisitos/{id}/situacao',
       '/sessoes',

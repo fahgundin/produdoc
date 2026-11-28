@@ -16,6 +16,9 @@ export interface EntradaMontarChecklist {
   fichaId: string;
   /** Sem valor: o sistema escolhe o modelo pela UF e pela linha de crédito da ficha. */
   modeloId?: string;
+  simular?: boolean;
+  itensPrevistos?: string[];
+  modeloPrevisto?: string | null;
 }
 
 /** Monta ou completa o checklist da ficha com o catálogo de hoje. Nunca remove nem reabre itens. */
@@ -26,10 +29,33 @@ export class MontarChecklistDaFicha {
     private readonly relogio: Relogio,
   ) {}
 
-  async executar({ ator, fichaId, modeloId }: EntradaMontarChecklist): Promise<FichaFamilia> {
-    const ficha = await this.acesso.abrir(ator, fichaId, 'alterou');
-    await this.montador.aplicar(ficha, this.relogio.agora(), ator.usuarioId, modeloId);
-    await this.acesso.salvar(ficha);
+  async executar({
+    ator,
+    fichaId,
+    modeloId,
+    simular,
+    itensPrevistos,
+    modeloPrevisto,
+  }: EntradaMontarChecklist): Promise<FichaFamilia> {
+    const ficha = await this.acesso.abrir(ator, fichaId, simular ? 'visualizou' : 'alterou');
+    const adicionados = await this.montador.aplicar(
+      ficha,
+      this.relogio.agora(),
+      ator.usuarioId,
+      modeloId,
+    );
+    if (
+      (modeloPrevisto !== undefined && (ficha.checklist.modeloId ?? null) !== modeloPrevisto) ||
+      (itensPrevistos &&
+        (adicionados.length !== itensPrevistos.length ||
+          adicionados.some((id, posicao) => id !== itensPrevistos[posicao])))
+    ) {
+      throw new ErroDeAplicacao(
+        'PREVISAO_DESATUALIZADA',
+        'O checklist mudou. Gere uma nova prévia.',
+      );
+    }
+    if (!simular) await this.acesso.salvar(ficha);
     return ficha;
   }
 }

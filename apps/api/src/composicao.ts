@@ -30,6 +30,7 @@ import {
   IdentificarSessao,
   ListarAcessosDaFicha,
   ListarFichas,
+  PreverAplicabilidade,
   ListarModelos,
   ListarRequisitos,
   MontadorDeChecklist,
@@ -583,6 +584,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       reativarItem: new ReativarItemDoChecklist(acesso, d.relogio),
     });
     rotasDoCatalogo(painel, {
+      preverAplicabilidade: new PreverAplicabilidade(new ListarFichas(d.repositorio)),
       cadastrarRequisito: new CadastrarRequisito(d.requisitos, d.ids, d.relogio),
       revisarRequisito: new RevisarRequisito(d.requisitos, d.relogio),
       situacaoDoRequisito: new AlterarSituacaoDoRequisito(d.requisitos, d.relogio),

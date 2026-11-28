@@ -1,5 +1,21 @@
 import {
   BoasVindasEnviadasSchema,
+  ListaDeRequisitosSchema,
+  RequisitoSchema,
+  ListaDeModelosSchema,
+  ModeloDeChecklistSchema,
+  PrevisaoDeAplicabilidadeSchema,
+  type RequisitoDto,
+  type ModeloDeChecklistDto,
+  type CriarRequisitoEntradaDto,
+  type RevisarRequisitoEntradaDto,
+  type CriarModeloEntradaDto,
+  type RevisarModeloEntradaDto,
+  type SituacaoDoRequisitoDto,
+  type PreverAplicabilidadeEntradaDto,
+  type PrevisaoDeAplicabilidadeDto,
+  type AcrescentarItemEntradaDto,
+  type MontarChecklistEntradaDto,
   ErroSchema,
   FichaAposAtualizarDocumentoSchema,
   EventoDaFichaSchema,
@@ -61,7 +77,24 @@ function lerFicha(corpo: unknown): FichaDetalheDto {
  * Porta do painel para a API. Toda resposta é validada pelo contrato: se a API mudar
  * sem atualizar o contrato, o painel falha de forma explícita em vez de mostrar dado errado.
  */
+export interface ClienteApiCatalogo {
+  listarRequisitos(): Promise<RequisitoDto[]>;
+  salvarRequisito(id: undefined, entrada: CriarRequisitoEntradaDto): Promise<RequisitoDto>;
+  salvarRequisito(id: string, entrada: RevisarRequisitoEntradaDto): Promise<RequisitoDto>;
+  situacaoDoRequisito(id: string, situacao: SituacaoDoRequisitoDto): Promise<RequisitoDto>;
+  listarModelos(): Promise<ModeloDeChecklistDto[]>;
+  salvarModelo(id: undefined, entrada: CriarModeloEntradaDto): Promise<ModeloDeChecklistDto>;
+  salvarModelo(id: string, entrada: RevisarModeloEntradaDto): Promise<ModeloDeChecklistDto>;
+  preverAplicabilidade(
+    entrada: PreverAplicabilidadeEntradaDto,
+  ): Promise<PrevisaoDeAplicabilidadeDto>;
+  montar(fichaId: string, entrada: MontarChecklistEntradaDto): Promise<FichaDetalheDto>;
+  acrescentar(fichaId: string, entrada: AcrescentarItemEntradaDto): Promise<FichaDetalheDto>;
+  dispensar(fichaId: string, itemId: string, motivo: string): Promise<FichaDetalheDto>;
+}
+
 export interface ClienteApi {
+  catalogo: ClienteApiCatalogo;
   entrar(email: string, senha: string): Promise<UsuarioDto>;
   /** Usuário da sessão guardada, ou `null` se não houver sessão válida. */
   usuarioAtual(): Promise<UsuarioDto | null>;
@@ -131,7 +164,51 @@ export function criarClienteHttp(
   const dado = (id: string, campo: NomeDoCampoDto) =>
     `/fichas/${encodeURIComponent(id)}/dados/${campo}`;
 
+  const enviar = (caminho: string, method: 'POST' | 'PUT', corpo: unknown) =>
+    pedir(caminho, { method, body: JSON.stringify(corpo) });
+  const caminhoDoItem = (base: string, id: string) => `${base}/${encodeURIComponent(id)}`;
+  const checklist = (id: string) => caminhoDoItem('/fichas', id) + '/checklist';
+
   return {
+    catalogo: {
+      listarRequisitos: async () => ListaDeRequisitosSchema.parse(await pedir('/requisitos')).itens,
+      salvarRequisito: async (id, entrada) =>
+        RequisitoSchema.parse(
+          await enviar(
+            id === undefined ? '/requisitos' : caminhoDoItem('/requisitos', id),
+            id === undefined ? 'POST' : 'PUT',
+            entrada,
+          ),
+        ),
+      situacaoDoRequisito: async (id, situacao) =>
+        RequisitoSchema.parse(
+          await enviar(caminhoDoItem('/requisitos', id) + '/situacao', 'PUT', { situacao }),
+        ),
+      listarModelos: async () =>
+        ListaDeModelosSchema.parse(await pedir('/modelos-de-checklist')).itens,
+      salvarModelo: async (id, entrada) =>
+        ModeloDeChecklistSchema.parse(
+          await enviar(
+            id === undefined ? '/modelos-de-checklist' : caminhoDoItem('/modelos-de-checklist', id),
+            id === undefined ? 'POST' : 'PUT',
+            entrada,
+          ),
+        ),
+      preverAplicabilidade: async (entrada) =>
+        PrevisaoDeAplicabilidadeSchema.parse(
+          await enviar('/requisitos/previsao-de-aplicabilidade', 'POST', entrada),
+        ),
+      montar: async (id, entrada) =>
+        lerFicha(await enviar(checklist(id) + '/montagem', 'POST', entrada)),
+      acrescentar: async (id, entrada) =>
+        lerFicha(await enviar(checklist(id) + '/itens', 'POST', entrada)),
+      dispensar: async (id, itemId, motivo) =>
+        lerFicha(
+          await enviar(caminhoDoItem(checklist(id) + '/itens', itemId) + '/dispensa', 'PUT', {
+            motivo,
+          }),
+        ),
+    },
     entrar: async (email, senha) => {
       const sessao = SessaoSchema.parse(
         await pedir('/sessoes', { method: 'POST', body: JSON.stringify({ email, senha }) }),

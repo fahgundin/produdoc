@@ -22,6 +22,7 @@ import {
   ListaDeRequisitosSchema,
   ModeloDeChecklistSchema,
   RequisitoSchema,
+  PrevisaoDeAplicabilidadeSchema,
   SituacaoDoRequisitoSchema,
   ConfirmacaoSchema,
   EtapaSchema,
@@ -1070,6 +1071,78 @@ describe('checklist próprio da ficha', () => {
     expect(FichaDetalheSchema.parse(r.json()).dadosCadastrais.linhaDeCredito?.valor).toBe(
       'pronaf-custeio',
     );
+  });
+
+  it('simula a montagem sem alterar a ficha e recusa uma confirmação desatualizada', async () => {
+    const { pedir } = await montar();
+    const url = '/fichas/demo-1/checklist/montagem';
+    const antes = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+    const { id } = RequisitoSchema.parse(
+      (
+        await pedir(
+          {
+            method: 'POST',
+            url: '/requisitos',
+            payload: {
+              nome: 'Requisito de teste',
+              nomeSimples: 'o requisito de teste',
+              camada: 1,
+              linkDeReferencia: 'https://example.org/norma',
+            },
+          },
+          'gestora',
+        )
+      ).json(),
+    );
+    const modelo = ModeloDeChecklistSchema.parse(
+      (
+        await pedir(
+          {
+            method: 'POST',
+            url: '/modelos-de-checklist',
+            payload: { nome: 'Modelo de teste', uf: 'MT', requisitoIds: [id] },
+          },
+          'gestora',
+        )
+      ).json(),
+    );
+    const simulado = await pedir({
+      method: 'POST',
+      url,
+      payload: { simular: true, modeloId: modelo.id },
+    });
+    expect(simulado.statusCode).toBe(200);
+    expect(ids(FichaDetalheSchema.parse(simulado.json()))).toContain(id);
+    expect(FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json())).toEqual(
+      antes,
+    );
+    const desatualizado = await pedir({
+      method: 'POST',
+      url,
+      payload: { itensPrevistos: ['antigo'] },
+    });
+    expect(desatualizado.statusCode).toBe(409);
+    expect(ErroSchema.parse(desatualizado.json()).codigo).toBe('PREVISAO_DESATUALIZADA');
+    const confirmada = await pedir({
+      method: 'POST',
+      url,
+      payload: { modeloId: modelo.id, itensPrevistos: [id], modeloPrevisto: modelo.id },
+    });
+    expect(confirmada.statusCode).toBe(200);
+    expect(ids(FichaDetalheSchema.parse(confirmada.json()))).toContain(id);
+  });
+
+  it('prevê aplicabilidade somente nas fichas visíveis com o perfil correspondente', async () => {
+    const { pedir } = await montar();
+    const resposta = await pedir({
+      method: 'POST',
+      url: '/requisitos/previsao-de-aplicabilidade',
+      payload: { regras: [{ municipios: ['Poconé', 'Nossa Senhora do Livramento'] }] },
+    });
+    expect(resposta.statusCode).toBe(200);
+    const previsao = PrevisaoDeAplicabilidadeSchema.parse(resposta.json());
+    expect(previsao.passamAAtender.map(({ id }) => id)).toEqual(['demo-1']);
+    expect(previsao.deixamDeAtender).toEqual([]);
   });
 
   it('POST .../checklist/montagem completa o checklist; modelo inexistente → 404', async () => {

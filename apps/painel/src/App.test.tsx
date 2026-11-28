@@ -3,6 +3,7 @@ import type { FichaDetalheDto, FichaResumoDto } from '@produdoc/contratos';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { catalogoFalso } from './servicos/catalogo-falso';
 import { ErroDaApi, type ClienteApi } from './servicos/cliente-api';
 
 const doc = (
@@ -59,6 +60,7 @@ const usuario = {
 };
 
 const apiFalsa = (logado = true): ClienteApi => ({
+  catalogo: catalogoFalso(),
   entrar: vi.fn().mockResolvedValue(usuario),
   usuarioAtual: vi.fn().mockResolvedValue(logado ? usuario : null),
   sair: vi.fn(),
@@ -155,6 +157,77 @@ describe('Login', () => {
 });
 
 describe('Painel', () => {
+  it('acrescenta um requisito avulso e dispensa um item com motivo', async () => {
+    const api = apiFalsa();
+    const novo = doc('termo', 'pendente', 'Termo de teste');
+    const itens = [...detalhe.checklist.itens, novo];
+    const ajustada = { ...detalhe, checklist: { ...detalhe.checklist, itens } };
+    vi.mocked(api.catalogo.acrescentar).mockResolvedValue(ajustada);
+    vi.mocked(api.catalogo.dispensar).mockResolvedValue({
+      ...ajustada,
+      checklist: {
+        ...ajustada.checklist,
+        itens: itens.map((item) =>
+          item.id === 'cpf'
+            ? {
+                ...item,
+                dispensa: {
+                  motivo: 'Justificativa de teste',
+                  por: usuario.id,
+                  em: resumo.atualizadaEm,
+                },
+              }
+            : item,
+        ),
+      },
+    });
+    render(<App api={api} fichaInicial="f1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Acrescentar requisito' }));
+    const formulario = screen.getByRole('form', { name: 'Acrescentar requisito' });
+    fireEvent.click(
+      within(formulario).getByRole('checkbox', { name: 'Criar requisito avulso nesta ficha' }),
+    );
+    fireEvent.change(within(formulario).getByLabelText('Nome'), {
+      target: { value: 'Termo de teste' },
+    });
+    fireEvent.change(within(formulario).getByLabelText('Nome para o agricultor'), {
+      target: { value: 'o termo' },
+    });
+    fireEvent.click(within(formulario).getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('Termo de teste')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Dispensar CPF' }));
+    const dispensa = screen.getByRole('form', { name: 'Dispensar item' });
+    fireEvent.change(within(dispensa).getByLabelText('Motivo da dispensa'), {
+      target: { value: 'Justificativa de teste' },
+    });
+    fireEvent.click(within(dispensa).getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('Dispensado: Justificativa de teste')).toBeTruthy();
+    expect(api.catalogo.dispensar).toHaveBeenCalledWith('f1', 'cpf', 'Justificativa de teste');
+  });
+
+  it('exige ver a prévia do modelo antes de aplicar e mostra os itens novos', async () => {
+    const api = apiFalsa();
+    const novo = { ...detalhe.checklist.itens[0]!, id: 'cadastro-novo', nome: 'Cadastro novo' };
+    const alterada = {
+      ...detalhe,
+      checklist: { ...detalhe.checklist, itens: [...detalhe.checklist.itens, novo] },
+    };
+    vi.mocked(api.catalogo.montar).mockResolvedValue(alterada);
+    render(<App api={api} fichaInicial="f1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Reaplicar modelo' }));
+    expect(api.catalogo.montar).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Gerar prévia' }));
+    expect(await screen.findByText('Cadastro novo')).toBeTruthy();
+    expect(api.catalogo.montar).toHaveBeenNthCalledWith(1, 'f1', { simular: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar reaplicação' }));
+    await waitFor(() =>
+      expect(api.catalogo.montar).toHaveBeenNthCalledWith(2, 'f1', {
+        itensPrevistos: ['cadastro-novo'],
+        modeloPrevisto: detalhe.checklist.modeloId,
+      }),
+    );
+  });
+
   it('mostra o trecho e permite marcar, corrigir e confirmar um dado cadastral', async () => {
     const api = apiFalsa();
     const area = {
