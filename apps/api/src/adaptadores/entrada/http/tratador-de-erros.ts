@@ -1,0 +1,35 @@
+import { ErroDeAplicacao } from '@produdoc/aplicacao';
+import type { ErroDto } from '@produdoc/contratos';
+import { ErroDeDominio } from '@produdoc/dominio';
+import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
+import { ZodError } from 'zod';
+
+const STATUS_DA_APLICACAO: Record<ErroDeAplicacao['codigo'], number> = {
+  FICHA_NAO_ENCONTRADA: 404,
+  TELEFONE_JA_CADASTRADO: 409,
+};
+
+export function tratarErro(
+  erro: FastifyError | Error,
+  _req: FastifyRequest,
+  resposta: FastifyReply,
+) {
+  const enviar = (status: number, corpo: ErroDto) => resposta.status(status).send(corpo);
+  if (erro instanceof ErroDeAplicacao) {
+    return enviar(STATUS_DA_APLICACAO[erro.codigo], {
+      codigo: erro.codigo,
+      mensagem: erro.message,
+    });
+  }
+  if (erro instanceof ErroDeDominio) {
+    return enviar(422, { codigo: erro.codigo, mensagem: erro.message });
+  }
+  if (erro instanceof ZodError) {
+    return enviar(422, {
+      codigo: 'ENTRADA_INVALIDA',
+      mensagem: erro.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
+    });
+  }
+  resposta.log.error(erro);
+  return enviar(500, { codigo: 'ERRO_INTERNO', mensagem: 'Erro interno' });
+}
