@@ -27,7 +27,7 @@ import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '1.1.0';
+export const VERSAO_DO_CONTRATO = '1.2.0';
 
 const erro = (description: string) => ({
   description,

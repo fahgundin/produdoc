@@ -27,7 +27,7 @@ válida: **401 `SESSAO_INVALIDA`**. Públicas: `POST /sessoes`, `/webhooks/whats
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v1.1.0)
+### Rotas (v1.2.0)
 
 | Método | Rota                             | Quem usa       | Descrição                                                                                                                                                      |
 | ------ | -------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -57,9 +57,9 @@ Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis
 `eventos`, a linha do tempo, do mais antigo ao mais novo. O `autor` de cada evento é o usuário da sessão
 (até a v0.3.0 ele vinha no corpo), `sistema` (bot e automações) ou `agricultor` (mensagem recebida).
 
-### Linha do tempo (v1.1.0, #21)
+### Linha do tempo (v1.2.0, #21)
 
-Tipos de evento: `ficha-criada`, `etapa-alterada`, `ficha-atribuida` e, desde a v1.1.0,
+Tipos de evento: `ficha-criada`, `etapa-alterada`, `ficha-atribuida` e, desde a v1.2.0,
 `mensagem-recebida` (`formato`: `texto` ou `transcricao`, esta é rascunho), `mensagem-enviada`
 (`automatica`: `true` para o bot e avisos), `documento-alterado` (`documento`, `de`, `para`) e
 `dado-alterado` (`campo`, `acao`: `registrado` ou `confirmado`; **nunca traz o valor**, porque pode ser CPF).
