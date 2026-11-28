@@ -22,3 +22,9 @@ export {
   type EntradaRegistrarDado,
   type EntradaConfirmarDado,
 } from './casos-de-uso/dados-cadastrais';
+export {
+  MudarEtapa,
+  AtribuirFicha,
+  type EntradaMudarEtapa,
+  type EntradaAtribuirFicha,
+} from './casos-de-uso/acompanhamento';

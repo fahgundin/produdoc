@@ -30,6 +30,8 @@ export class RepositorioDeFichasEmMemoria implements RepositorioDeFichas {
     return [...this.fotos.values()]
       .filter((f) => !filtro.uf || f.uf === filtro.uf.toUpperCase())
       .filter((f) => !filtro.municipio || f.municipio === filtro.municipio)
+      .filter((f) => !filtro.etapa || f.etapa === filtro.etapa)
+      .filter((f) => !filtro.instituicaoId || f.instituicaoId === filtro.instituicaoId)
       .map((f) => FichaFamilia.restaurar(copiar(f)));
   }
 }
@@ -68,6 +70,7 @@ function copiar(foto: FotoDaFicha): FotoDaFicha {
   return {
     ...foto,
     documentos: foto.documentos.map((d) => ({ ...d, atualizadoEm: new Date(d.atualizadoEm) })),
+    eventos: foto.eventos.map((e) => ({ ...e, em: new Date(e.em) })),
     criadaEm: new Date(foto.criadaEm),
     atualizadaEm: new Date(foto.atualizadaEm),
   };

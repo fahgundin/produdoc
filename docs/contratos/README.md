@@ -14,7 +14,7 @@ Há dois tipos de contrato no projeto, e os dois são documentados e testados.
     do contrato, o painel mostra erro em vez de dado errado.
 - **Versão:** `VERSAO_DO_CONTRATO` em `packages/contratos/src/openapi.ts` (semver).
 
-### Rotas (v0.2.0)
+### Rotas (v0.3.0)
 
 | Método | Rota                             | Quem usa       | Descrição                                                          |
 | ------ | -------------------------------- | -------------- | ------------------------------------------------------------------ |
@@ -31,7 +31,15 @@ Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis
 `UF_INVALIDA`, `OBSERVACAO_OBRIGATORIA`, `ERRO_INTERNO` e, dos dados cadastrais, `CAMPO_VAZIO`,
 `CAMPO_CONFERIDO_PELO_INTERMEDIARIO`, `AREA_INVALIDA`, `RENDA_INVALIDA`, `TEXTO_VAZIO`,
 `TIPO_DE_POSSE_INVALIDO`, `ATIVIDADES_VAZIAS`, `ATIVIDADE_INVALIDA`, `PARENTESCO_INVALIDO`,
-`IDADE_INVALIDA`, `DATA_INVALIDA`, `MAIS_DE_UM_RESPONSAVEL`.
+`IDADE_INVALIDA`, `DATA_INVALIDA`, `MAIS_DE_UM_RESPONSAVEL` e, do acompanhamento,
+`TRANSICAO_INVALIDA`, `MOTIVO_OBRIGATORIO`, `PENDENCIAS_ABERTAS`, `INSTITUICAO_OBRIGATORIA`,
+`AUTOR_OBRIGATORIO`.
+
+### Acompanhamento do cadastro
+
+`FichaResumo` traz `etapa`, `instituicaoId` e `intermediarioId`; `FichaDetalhe` traz `eventos`, a linha do
+tempo (`ficha-criada`, `etapa-alterada`, `ficha-atribuida`), do mais antigo ao mais novo.
+Enquanto não houver login (#16, pós-MVP), `autor` vem no corpo; depois passa a ser o usuário da sessão.
 
 ### Dados cadastrais (`FichaDetalhe.dadosCadastrais`)
 

@@ -23,6 +23,9 @@ const resumo: FichaResumoDto = {
   origem: 'whatsapp',
   progresso: 0,
   proximoPasso: { ...doc('car', 'irregular'), observacao: 'CAR suspenso' },
+  etapa: 'novo-lead',
+  instituicaoId: null,
+  intermediarioId: null,
   atualizadaEm: '2026-11-28T12:00:00.000Z',
 };
 
@@ -32,6 +35,7 @@ const detalhe: FichaDetalheDto = {
   cpfMascarado: null,
   documentos: [doc('cpf'), doc('car', 'irregular')],
   dadosCadastrais: {},
+  eventos: [],
   criadaEm: '2026-11-28T12:00:00.000Z',
 };
 

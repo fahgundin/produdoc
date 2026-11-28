@@ -56,5 +56,18 @@ export async function carregarDadosFicticios(repo: RepositorioDeFichas, agora = 
   ana.registrarDado('comunidade', 'Assentamento Exemplo', 'audio', agora);
   ana.registrarDado('tipoDePosse', 'assentamento', 'audio', agora);
 
+  // Acompanhamento: Maria já está com a cooperativa; Ana validada e aguardando quem a atenda.
+  maria.mudarEtapa('em-validacao', 'sistema', agora);
+  maria.mudarEtapa('novo-lead', 'sistema', agora);
+  maria.atribuir(
+    { instituicaoId: 'cooperativa-exemplo', intermediarioId: 'tecnico-exemplo' },
+    'sistema',
+    agora,
+  );
+  maria.mudarEtapa('em-conferencia', 'tecnico-exemplo', agora, 'Assumi o atendimento');
+  jose.atribuir({ instituicaoId: 'empaer-exemplo' }, 'tecnico-exemplo-2', agora);
+  ana.mudarEtapa('em-validacao', 'sistema', agora);
+  ana.mudarEtapa('novo-lead', 'sistema', agora);
+
   for (const f of fichas) await repo.salvar(f);
 }

@@ -8,12 +8,13 @@ import {
   ListaDeFichasSchema,
   TipoDeDocumentoSchema,
 } from './fichas';
+import { AtribuirFichaEntradaSchema, MudarEtapaEntradaSchema } from './acompanhamento';
 import { NomeDoCampoSchema, RegistrarDadoEntradaSchema } from './dados-cadastrais';
 import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '0.2.0';
+export const VERSAO_DO_CONTRATO = '0.3.0';
 
 const erro = (description: string) => ({
   description,
@@ -122,6 +123,44 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       },
       404: erro('Não encontrada'),
       422: erro('Campo vazio'),
+    },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/fichas/{id}/etapa',
+    tags: ['Painel'],
+    summary: 'Move a ficha no acompanhamento do cadastro',
+    request: {
+      params: IdDaFicha,
+      body: { content: { 'application/json': { schema: MudarEtapaEntradaSchema } } },
+    },
+    responses: {
+      200: {
+        description: 'Ficha atualizada',
+        content: { 'application/json': { schema: FichaDetalheSchema } },
+      },
+      404: erro('Não encontrada'),
+      422: erro('TRANSICAO_INVALIDA, MOTIVO_OBRIGATORIO, PENDENCIAS_ABERTAS ou entrada inválida'),
+    },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/fichas/{id}/atribuicao',
+    tags: ['Painel'],
+    summary: 'Atribui a ficha a uma instituição e, opcionalmente, a um intermediário',
+    request: {
+      params: IdDaFicha,
+      body: { content: { 'application/json': { schema: AtribuirFichaEntradaSchema } } },
+    },
+    responses: {
+      200: {
+        description: 'Ficha atualizada',
+        content: { 'application/json': { schema: FichaDetalheSchema } },
+      },
+      404: erro('Não encontrada'),
+      422: erro('Entrada inválida'),
     },
   });
 

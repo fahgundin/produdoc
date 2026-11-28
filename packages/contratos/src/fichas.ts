@@ -1,3 +1,4 @@
+import { EtapaSchema, EventoDaFichaSchema } from './acompanhamento';
 import { DadosCadastraisSchema } from './dados-cadastrais';
 import { z } from './zod';
 
@@ -46,6 +47,9 @@ export const FichaResumoSchema = z
       .max(100)
       .openapi({ description: '% de documentos conferidos' }),
     proximoPasso: DocumentoSchema.nullable(),
+    etapa: EtapaSchema,
+    instituicaoId: z.string().nullable(),
+    intermediarioId: z.string().nullable(),
     atualizadaEm: z.iso.datetime(),
   })
   .openapi('FichaResumo');
@@ -55,6 +59,9 @@ export const FichaDetalheSchema = FichaResumoSchema.extend({
   cpfMascarado: z.string().nullable().openapi({ example: '***.982.247-**' }),
   documentos: z.array(DocumentoSchema),
   dadosCadastrais: DadosCadastraisSchema,
+  eventos: z
+    .array(EventoDaFichaSchema)
+    .openapi({ description: 'Linha do tempo, do mais antigo ao mais novo' }),
   criadaEm: z.iso.datetime(),
 }).openapi('FichaDetalhe');
 
@@ -65,6 +72,8 @@ export const ListaDeFichasSchema = z
 export const FiltroDeFichasSchema = z.object({
   uf: z.string().length(2).optional(),
   municipio: z.string().optional(),
+  etapa: EtapaSchema.optional(),
+  instituicaoId: z.string().optional(),
 });
 
 export const CriarFichaEntradaSchema = z

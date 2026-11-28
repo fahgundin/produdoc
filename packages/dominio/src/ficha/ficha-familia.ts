@@ -1,3 +1,12 @@
+import {
+  ETAPA_INICIAL,
+  TRANSICOES,
+  type Atribuicao,
+  type Autor,
+  type Etapa,
+  type EventoDaFicha,
+  type OrigemDaFicha,
+} from './acompanhamento';
 import { Cpf } from '../compartilhado/cpf';
 import { ErroDeDominio } from '../compartilhado/erro-de-dominio';
 import { Telefone } from '../compartilhado/telefone';
@@ -16,8 +25,7 @@ import {
   type TipoDeDocumento,
 } from './documento';
 
-/** Por onde a ficha nasceu. A ficha pode ser criada sem WhatsApp, direto pelo intermediário. */
-export type OrigemDaFicha = 'whatsapp' | 'painel';
+export type { OrigemDaFicha };
 
 export interface DadosNovaFicha {
   id: string;
@@ -40,6 +48,10 @@ export interface FotoDaFicha {
   origem: OrigemDaFicha;
   documentos: Documento[];
   dadosCadastrais: FotoDosDadosCadastrais;
+  etapa: Etapa;
+  instituicaoId?: string;
+  intermediarioId?: string;
+  eventos: EventoDaFicha[];
   criadaEm: Date;
   atualizadaEm: Date;
 }
@@ -62,6 +74,9 @@ export class FichaFamilia {
     readonly dados: DadosCadastrais,
     readonly criadaEm: Date,
     private _atualizadaEm: Date,
+    private _etapa: Etapa,
+    private _atribuicao: Atribuicao | undefined,
+    private readonly _eventos: EventoDaFicha[],
   ) {}
 
   static criar(dados: DadosNovaFicha): FichaFamilia {
@@ -91,6 +106,9 @@ export class FichaFamilia {
       DadosCadastrais.vazio(),
       dados.agora,
       dados.agora,
+      ETAPA_INICIAL[dados.origem],
+      undefined,
+      [{ tipo: 'ficha-criada', em: dados.agora, autor: 'sistema', origem: dados.origem }],
     );
   }
 
@@ -108,6 +126,14 @@ export class FichaFamilia {
       DadosCadastrais.restaurar(foto.dadosCadastrais ?? {}),
       foto.criadaEm,
       foto.atualizadaEm,
+      foto.etapa ?? ETAPA_INICIAL[foto.origem],
+      foto.instituicaoId
+        ? {
+            instituicaoId: foto.instituicaoId,
+            ...(foto.intermediarioId ? { intermediarioId: foto.intermediarioId } : {}),
+          }
+        : undefined,
+      [...(foto.eventos ?? [])],
     );
   }
 
@@ -121,6 +147,22 @@ export class FichaFamilia {
 
   get atualizadaEm(): Date {
     return this._atualizadaEm;
+  }
+
+  get etapa(): Etapa {
+    return this._etapa;
+  }
+
+  get instituicaoId(): string | undefined {
+    return this._atribuicao?.instituicaoId;
+  }
+
+  get intermediarioId(): string | undefined {
+    return this._atribuicao?.intermediarioId;
+  }
+
+  get eventos(): readonly EventoDaFicha[] {
+    return this._eventos;
   }
 
   get documentos(): Documento[] {
@@ -146,6 +188,66 @@ export class FichaFamilia {
       ...(observacao?.trim() ? { observacao: observacao.trim() } : {}),
     });
     this._atualizadaEm = agora;
+  }
+
+  /** Move a ficha no acompanhamento. Transições fora de `TRANSICOES` são recusadas. */
+  mudarEtapa(para: Etapa, autor: Autor, agora: Date, observacao?: string): void {
+    const quem = FichaFamilia.autorValido(autor);
+    if (!TRANSICOES[this._etapa].includes(para)) {
+      throw new ErroDeDominio(
+        'TRANSICAO_INVALIDA',
+        `Não é possível ir de ${this._etapa} para ${para}`,
+      );
+    }
+    const obs = observacao?.trim();
+    if (para === 'encerrado' && !obs) {
+      throw new ErroDeDominio('MOTIVO_OBRIGATORIO', 'Informe o motivo do encerramento');
+    }
+    if (
+      para === 'pronto-para-proposta' &&
+      this.documentos.some((d) => d.situacao !== 'conferido')
+    ) {
+      throw new ErroDeDominio(
+        'PENDENCIAS_ABERTAS',
+        'Só fica pronta para proposta com todos os documentos conferidos',
+      );
+    }
+    this._eventos.push({
+      tipo: 'etapa-alterada',
+      em: agora,
+      autor: quem,
+      de: this._etapa,
+      para,
+      ...(obs ? { observacao: obs } : {}),
+    });
+    this._etapa = para;
+    this._atualizadaEm = agora;
+  }
+
+  /** Atribui a ficha a uma instituição e, opcionalmente, a um intermediário dela. */
+  atribuir(atribuicao: Atribuicao, autor: Autor, agora: Date, observacao?: string): void {
+    const quem = FichaFamilia.autorValido(autor);
+    const instituicaoId = atribuicao.instituicaoId.trim();
+    if (!instituicaoId) {
+      throw new ErroDeDominio('INSTITUICAO_OBRIGATORIA', 'Informe a instituição');
+    }
+    const intermediarioId = atribuicao.intermediarioId?.trim();
+    const obs = observacao?.trim();
+    this._atribuicao = { instituicaoId, ...(intermediarioId ? { intermediarioId } : {}) };
+    this._eventos.push({
+      tipo: 'ficha-atribuida',
+      em: agora,
+      autor: quem,
+      ...this._atribuicao,
+      ...(obs ? { observacao: obs } : {}),
+    });
+    this._atualizadaEm = agora;
+  }
+
+  private static autorValido(autor: Autor): Autor {
+    const quem = autor.trim();
+    if (!quem) throw new ErroDeDominio('AUTOR_OBRIGATORIO', 'Informe quem fez a ação');
+    return quem;
   }
 
   registrarDado<C extends NomeDoCampo>(
@@ -192,6 +294,9 @@ export class FichaFamilia {
       origem: this.origem,
       documentos: this.documentos,
       dadosCadastrais: this.dados.foto(),
+      etapa: this._etapa,
+      ...(this._atribuicao ?? {}),
+      eventos: [...this._eventos],
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,
     };

@@ -2,6 +2,7 @@ import type {
   CampoCadastral,
   DadosCadastrais,
   Documento,
+  EventoDaFicha,
   FichaFamilia,
   MembroDaFamilia,
   NomeDoCampo,
@@ -11,6 +12,7 @@ import { CAMADA_DO_DOCUMENTO, NOMES_DOS_CAMPOS } from '@produdoc/dominio';
 import type {
   DadosCadastraisDto,
   DocumentoDto,
+  EventoDaFichaDto,
   FichaDetalheDto,
   FichaResumoDto,
   MembroDto,
@@ -60,6 +62,8 @@ export const paraDadosCadastrais = (dados: DadosCadastrais): DadosCadastraisDto 
     }),
   ) as DadosCadastraisDto;
 
+const evento = (e: EventoDaFicha): EventoDaFichaDto => ({ ...e, em: e.em.toISOString() });
+
 export const paraResumo = (f: FichaFamilia): FichaResumoDto => {
   const passo = f.proximoPasso();
   return {
@@ -70,6 +74,9 @@ export const paraResumo = (f: FichaFamilia): FichaResumoDto => {
     origem: f.origem,
     progresso: f.progresso(),
     proximoPasso: passo ? documento(passo) : null,
+    etapa: f.etapa,
+    instituicaoId: f.instituicaoId ?? null,
+    intermediarioId: f.intermediarioId ?? null,
     atualizadaEm: f.atualizadaEm.toISOString(),
   };
 };
@@ -80,5 +87,6 @@ export const paraDetalhe = (f: FichaFamilia): FichaDetalheDto => ({
   cpfMascarado: f.cpf?.mascarado() ?? null,
   documentos: f.documentos.map(documento),
   dadosCadastrais: paraDadosCadastrais(f.dados),
+  eventos: f.eventos.map(evento),
   criadaEm: f.criadaEm.toISOString(),
 });

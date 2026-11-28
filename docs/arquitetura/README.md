@@ -59,6 +59,20 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
   confirmação nunca rebaixa (agricultor não desfaz a conferência do intermediário).
 - **`Documento`**: tipo (7 tipos, camadas 1 a 4), situação (`pendente`, `enviado`, `conferido`,
   `irregular`), observação.
+- **Acompanhamento** (`acompanhamento.ts`): etapa da ficha, atribuição (instituição e intermediário) e
+  eventos append-only. Transições permitidas:
+
+  ```
+  em-coleta ──▶ em-validacao ──▶ novo-lead ──▶ em-conferencia ⇄ aguardando-agricultor
+      ▲              │                               │
+      └──────────────┘                               ▼
+                                          pronto-para-proposta (todos os documentos conferidos)
+  qualquer etapa ──▶ encerrado (com motivo) ──▶ em-conferencia (reabrir)
+  ```
+
+  Ficha do WhatsApp começa em `em-coleta` e só vira `novo-lead` depois da validação (#26); ficha
+  criada pelo intermediário começa em `em-conferencia`.
+
 - **Regra "um passo por vez"**: `proximoPasso()` = primeiro documento `irregular`; se não houver,
   primeiro `pendente`, na ordem das camadas.
 - **Fila do intermediário**: fichas com irregular primeiro, depois as de menor progresso.
