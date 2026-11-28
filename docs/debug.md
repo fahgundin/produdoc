@@ -95,5 +95,5 @@ Reiniciar a API volta as fichas `demo-*` ao estado inicial e limpa conversas e e
 
 - Só texto e "áudio" simulado por texto. Fotos, extração por áudio (#11), validação por IA (#26) e
   roteamento (#27) entram no debug quando essas issues forem entregues.
-- Não há adaptador real de WhatsApp (#8) nem de transcrição (#10) para verificar: aparecem como `simulado`.
+- Não há adaptador real de WhatsApp (Evolution API, #8) nem de transcrição (#10) para verificar: aparecem como `simulado`.
 - Conversas e execuções ficam só em memória (últimas 50 execuções).

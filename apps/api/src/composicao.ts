@@ -182,7 +182,8 @@ function prepararDebug(d: Dependencias) {
       porta: 'mensageiro (WhatsApp)',
       adaptador: 'desenvolvimento: guarda as respostas, não envia',
       tipo: 'simulado',
-      observacao: 'WhatsApp Cloud API ainda não implementada (#8); nada é enviado de verdade',
+      observacao:
+        'Adaptador real de WhatsApp (Evolution API, #8) ainda não implementado; nada é enviado de verdade',
     },
     {
       porta: 'transcritor de áudio',
