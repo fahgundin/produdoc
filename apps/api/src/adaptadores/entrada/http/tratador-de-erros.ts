@@ -14,6 +14,7 @@ const STATUS_DA_APLICACAO: Record<ErroDeAplicacao['codigo'], number> = {
   CPF_NAO_INFORMADO: 422,
   CONSENTIMENTO_AUSENTE: 403,
   BASE_DE_EMBARGOS_INDISPONIVEL: 503,
+  CONSENTIMENTO_NAO_CONFIRMADO: 422,
 };
 
 export function tratarErro(

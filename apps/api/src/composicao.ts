@@ -9,6 +9,7 @@ import {
   ConfirmarDadoCadastral,
   ConsultarFicha,
   CriarFicha,
+  EnviarBoasVindas,
   Entrar,
   IdentificarSessao,
   ListarAcessosDaFicha,
@@ -161,6 +162,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     exigirSessao(painel, new IdentificarSessao(d.usuarios, d.sessoes));
     rotasDeFichas(painel, {
       criarFicha: new CriarFicha(d.repositorio, d.ids, d.relogio),
+      enviarBoasVindas: new EnviarBoasVindas(acesso, d.mensageiro, d.relogio),
       consultarFicha: new ConsultarFicha(acesso),
       listarFichas: new ListarFichas(d.repositorio),
       atualizarDocumento,

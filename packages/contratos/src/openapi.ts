@@ -1,7 +1,9 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import {
   AtualizarDocumentoEntradaSchema,
+  BoasVindasEnviadasSchema,
   CriarFichaEntradaSchema,
+  EnviarBoasVindasEntradaSchema,
   ErroSchema,
   FichaDetalheSchema,
   FiltroDeFichasSchema,
@@ -100,6 +102,25 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       },
       409: erro('Telefone já cadastrado'),
       422: erro('Dados inválidos'),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/boas-vindas',
+    tags: ['Painel'],
+    summary: 'Convida a família para o WhatsApp (só com o consentimento confirmado)',
+    request: {
+      params: IdDaFicha,
+      body: { content: { 'application/json': { schema: EnviarBoasVindasEntradaSchema } } },
+    },
+    responses: {
+      200: {
+        description: 'Mensagem enviada ao telefone cadastrado',
+        content: { 'application/json': { schema: BoasVindasEnviadasSchema } },
+      },
+      404: erro('Não encontrada'),
+      422: erro('Consentimento não confirmado ou corpo inválido'),
     },
   });
 

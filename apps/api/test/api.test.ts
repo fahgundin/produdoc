@@ -11,6 +11,7 @@ import {
 } from '@produdoc/aplicacao/testes';
 import {
   AtividadeProdutivaSchema,
+  BoasVindasEnviadasSchema,
   ConfirmacaoSchema,
   EtapaSchema,
   ErroSchema,
@@ -165,6 +166,112 @@ describe('API do painel', () => {
     });
     expect(r.statusCode).toBe(status);
     expect(ErroSchema.parse(r.json()).codigo).toBe(codigo);
+  });
+
+  it('ficha criada pelo painel nasce com origem painel na instituição de quem criou e entra na fila dele', async () => {
+    const { pedir } = await montar();
+    const criada = FichaDetalheSchema.parse(
+      (
+        await pedir({
+          method: 'POST',
+          url: '/fichas',
+          payload: {
+            nomeResponsavel: 'Nova Família',
+            telefone: '65999990099',
+            municipio: 'Cáceres',
+            uf: 'MT',
+          },
+        })
+      ).json(),
+    );
+    expect(criada).toMatchObject({
+      origem: 'painel',
+      instituicaoId: 'cooperativa-exemplo',
+      intermediarioId: 'tecnico-exemplo',
+    });
+    const fila = ListaDeFichasSchema.parse((await pedir({ url: '/fichas' })).json());
+    expect(fila.itens.find((f) => f.id === criada.id)).toMatchObject({
+      origem: 'painel',
+      instituicaoId: 'cooperativa-exemplo',
+    });
+    // Outra instituição não a vê.
+    const filaDaEmpaer = ListaDeFichasSchema.parse(
+      (await pedir({ url: '/fichas' }, 'empaer')).json(),
+    );
+    expect(filaDaEmpaer.itens.map((f) => f.id)).not.toContain(criada.id);
+  });
+
+  describe('POST /fichas/:id/boas-vindas', () => {
+    const criar = async (pedir: Awaited<ReturnType<typeof montar>>['pedir']) =>
+      FichaDetalheSchema.parse(
+        (
+          await pedir({
+            method: 'POST',
+            url: '/fichas',
+            payload: {
+              nomeResponsavel: 'Nova Família',
+              telefone: '65999990099',
+              municipio: 'Cáceres',
+              uf: 'MT',
+            },
+          })
+        ).json(),
+      );
+
+    it('com consentimento envia ao telefone cadastrado (200, no contrato)', async () => {
+      const { pedir, mensageiro } = await montar();
+      const ficha = await criar(pedir);
+      const r = await pedir({
+        method: 'POST',
+        url: `/fichas/${ficha.id}/boas-vindas`,
+        payload: { consentimentoConfirmado: true },
+      });
+      expect(r.statusCode).toBe(200);
+      expect(BoasVindasEnviadasSchema.parse(r.json()).enviadaEm).toBeTruthy();
+      expect(mensageiro.enviadas).toHaveLength(1);
+      expect(mensageiro.enviadas[0]?.telefone).toBe('5565999990099');
+    });
+
+    it.each([[{ consentimentoConfirmado: false }], [{}]])(
+      'sem consentimento (%o) → 422 e nada é enviado',
+      async (payload) => {
+        const { pedir, mensageiro } = await montar();
+        const ficha = await criar(pedir);
+        const r = await pedir({
+          method: 'POST',
+          url: `/fichas/${ficha.id}/boas-vindas`,
+          payload,
+        });
+        expect(r.statusCode).toBe(422);
+        expect(mensageiro.enviadas).toEqual([]);
+      },
+    );
+
+    it('o código do erro sem consentimento é estável', async () => {
+      const { pedir } = await montar();
+      const ficha = await criar(pedir);
+      const r = await pedir({
+        method: 'POST',
+        url: `/fichas/${ficha.id}/boas-vindas`,
+        payload: { consentimentoConfirmado: false },
+      });
+      expect(ErroSchema.parse(r.json()).codigo).toBe('CONSENTIMENTO_NAO_CONFIRMADO');
+    });
+
+    it('ficha de outra instituição → 404 e nada é enviado', async () => {
+      const { pedir, mensageiro } = await montar();
+      const ficha = await criar(pedir);
+      const r = await pedir(
+        {
+          method: 'POST',
+          url: `/fichas/${ficha.id}/boas-vindas`,
+          payload: { consentimentoConfirmado: true },
+        },
+        'empaer',
+      );
+      expect(r.statusCode).toBe(404);
+      expect(mensageiro.enviadas).toEqual([]);
+    });
   });
 
   it('GET /fichas/:id inexistente → 404 no contrato de erro', async () => {

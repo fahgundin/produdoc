@@ -873,6 +873,30 @@
           "uf"
         ]
       },
+      "BoasVindasEnviadas": {
+        "type": "object",
+        "properties": {
+          "enviadaEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "enviadaEm"
+        ]
+      },
+      "EnviarBoasVindasEntrada": {
+        "type": "object",
+        "properties": {
+          "consentimentoConfirmado": {
+            "type": "boolean",
+            "description": "O intermediário confirma que a família autorizou receber mensagens neste WhatsApp. Sem `true`, nada é enviado (422 CONSENTIMENTO_NAO_CONFIRMADO)."
+          }
+        },
+        "required": [
+          "consentimentoConfirmado"
+        ]
+      },
       "AtualizarDocumentoEntrada": {
         "type": "object",
         "properties": {
@@ -1704,6 +1728,80 @@
           },
           "422": {
             "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/boas-vindas": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Convida a família para o WhatsApp (só com o consentimento confirmado)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnviarBoasVindasEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Mensagem enviada ao telefone cadastrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoasVindasEnviadas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Consentimento não confirmado ou corpo inválido",
             "content": {
               "application/json": {
                 "schema": {
