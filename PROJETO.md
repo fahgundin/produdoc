@@ -44,11 +44,12 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
 
 ### Frente 1 — WhatsApp do agricultor
 
-- [x] Webhook da WhatsApp Cloud API (verificação + recebimento de texto e áudio) — contrato documentado
+- [x] Webhook no formato da WhatsApp Cloud API (verificação + texto e áudio), a substituir pelo da Evolution API
 - [x] Número novo cria ficha rascunho e recebe boas-vindas + próximo passo
 - [x] Número conhecido recebe o próximo passo; "ajuda", "não entendi", "medo" → encaminha para pessoa
 - [x] Aviso automático quando o intermediário muda o próximo passo
-- [ ] Adaptador real de envio (Cloud API) no lugar do `MensageiroConsole`
+- [ ] Adaptador da Evolution API (webhook de entrada e envio no lugar do `MensageiroConsole`), ver
+      [docs/integracoes/whatsapp.md](docs/integracoes/whatsapp.md)
 - [ ] Receber foto de documento e marcar como `enviado`
 - [ ] Transcrição de áudio (adaptador da porta `Transcritor`)
 - [ ] Fila de atendimento humano para mensagens encaminhadas
@@ -77,8 +78,8 @@ sistemas de bancos ou órgãos; assistente de IA com resposta livre; app nativo.
 Vindas da análise crítica da pesquisa (`analise-ideia-central-projeto.md`):
 
 - Quais cadastros oficiais têm API ou dado aberto (Sicar, SIGEF, CAF, Ibama)? Define as checagens.
-- Regras e custo da API do WhatsApp para mensagens iniciadas pela empresa (modelos aprovados, janela de
-  24 h). Define o desenho dos avisos.
+- Risco de bloqueio do número com a Evolution API (não oficial): aceitável só na demonstração; o canal
+  de um piloto continua em aberto.
 - LGPD: base legal, consentimento por intermediário, guarda de áudio. Condição para piloto com dado real.
 - Vínculo telefone ↔ CPF com confirmação humana (celular compartilhado na família).
 
