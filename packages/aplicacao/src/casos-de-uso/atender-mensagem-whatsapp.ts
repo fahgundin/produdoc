@@ -6,6 +6,7 @@ import type { RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 import type { Transcritor } from '../portas/transcritor';
 import type { RegistrarRelatoDoAgricultor } from './registrar-relato-do-agricultor';
 import { textoDoProximoPasso } from './textos';
+import type { ValidarCadastro } from './validar-cadastro';
 
 /** `id`: identificador da mensagem no WhatsApp; a mesma mensagem pode ser entregue mais de uma vez. */
 export type MensagemRecebida =
@@ -43,6 +44,8 @@ export class AtenderMensagemWhatsApp {
     private readonly ids: GeradorDeId,
     private readonly relogio: Relogio,
     private readonly relato: RegistrarRelatoDoAgricultor,
+    /** Valida o cadastro quando os campos mínimos chegam (#26). Opcional: sem ele, nada é validado. */
+    private readonly validar?: ValidarCadastro,
   ) {}
 
   async executar(mensagem: MensagemRecebida): Promise<ResultadoDoAtendimento> {
@@ -138,5 +141,11 @@ export class AtenderMensagemWhatsApp {
 
   private async registrarRelato(fichaId: string, texto: string, tipo: 'audio' | 'texto') {
     await this.relato.executar({ fichaId, texto, origem: tipo });
+    // A validação nunca derruba o atendimento: sem ela a ficha só fica em coleta até a próxima mensagem.
+    try {
+      await this.validar?.executar(fichaId);
+    } catch {
+      // ignorado de propósito
+    }
   }
 }

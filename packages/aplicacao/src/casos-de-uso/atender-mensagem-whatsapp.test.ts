@@ -3,12 +3,15 @@ import {
   ExtratorFixo,
   GeradorDeIdSequencial,
   MensageiroEspiao,
+  PoliticaDeProvedorFixa,
   RelogioFixo,
   RepositorioDeFichasEmMemoria,
   TranscritorFixo,
+  ValidadorFixo,
 } from '../testes/dubles';
 import { AtenderMensagemWhatsApp } from './atender-mensagem-whatsapp';
 import { RegistrarRelatoDoAgricultor } from './registrar-relato-do-agricultor';
+import { ValidarCadastro } from './validar-cadastro';
 
 const montar = (transcricao = 'oi', extrator = new ExtratorFixo()) => {
   const repositorio = new RepositorioDeFichasEmMemoria();
@@ -244,5 +247,72 @@ describe('AtenderMensagemWhatsApp', () => {
       );
       expect(eventos.filter((e) => e.tipo === 'mensagem-enviada')).toHaveLength(3);
     });
+  });
+});
+
+describe('AtenderMensagemWhatsApp: validação do cadastro (#26)', () => {
+  const completo = new ExtratorFixo({
+    sugestoes: [
+      { campo: 'areaHectares', valor: 10, confianca: 0.9, trecho: 'dez hectares' },
+      { campo: 'tipoDePosse', valor: 'propria', confianca: 0.9, trecho: 'terra própria' },
+      { campo: 'atividades', valor: ['horticultura'], confianca: 0.9, trecho: 'horta' },
+    ],
+    naoSabe: [],
+  });
+
+  const montarComValidacao = (extrator: ExtratorFixo, validador = new ValidadorFixo()) => {
+    const repositorio = new RepositorioDeFichasEmMemoria();
+    const relogio = new RelogioFixo();
+    const caso = new AtenderMensagemWhatsApp(
+      repositorio,
+      new MensageiroEspiao(),
+      new TranscritorFixo(),
+      new GeradorDeIdSequencial(),
+      relogio,
+      new RegistrarRelatoDoAgricultor(repositorio, extrator, relogio),
+      new ValidarCadastro(repositorio, validador, new PoliticaDeProvedorFixa(), relogio),
+    );
+    return { repositorio, caso, validador };
+  };
+
+  it('com os campos mínimos no primeiro relato, a ficha vira novo-lead com o relatório', async () => {
+    const { repositorio, caso } = montarComValidacao(completo);
+    await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'tenho dez hectares' });
+    const ficha = (await repositorio.buscarPorId('ficha-1'))!;
+    expect(ficha.etapa).toBe('novo-lead');
+    expect(ficha.validacao?.indicador).toBe('precisa-de-atencao');
+  });
+
+  it('sem os campos mínimos a ficha continua em coleta, sem chamar o validador', async () => {
+    const { repositorio, caso, validador } = montarComValidacao(new ExtratorFixo());
+    await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi' });
+    await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi de novo' });
+    expect((await repositorio.buscarPorId('ficha-1'))!.etapa).toBe('em-coleta');
+    expect(validador.entradas).toHaveLength(0);
+  });
+
+  it('falha inesperada da validação não derruba o atendimento', async () => {
+    const repositorio = new RepositorioDeFichasEmMemoria();
+    const relogio = new RelogioFixo();
+    const explode = { executar: async () => Promise.reject(new Error('boom')) };
+    const caso = new AtenderMensagemWhatsApp(
+      repositorio,
+      new MensageiroEspiao(),
+      new TranscritorFixo(),
+      new GeradorDeIdSequencial(),
+      relogio,
+      new RegistrarRelatoDoAgricultor(repositorio, completo, relogio),
+      explode as unknown as ValidarCadastro,
+    );
+    const r = await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi' });
+    expect(r.acao).toBe('ficha-criada');
+  });
+
+  it('pedido de ajuda não dispara a validação', async () => {
+    const { caso, validador } = montarComValidacao(completo);
+    await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'oi' });
+    validador.entradas.length = 0;
+    await caso.executar({ tipo: 'texto', telefone: '5565999990009', texto: 'socorro' });
+    expect(validador.entradas).toHaveLength(0);
   });
 });
