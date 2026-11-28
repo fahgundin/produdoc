@@ -62,7 +62,11 @@ export class ChecarEmbargoDaFicha {
 
   async executar(entrada: EntradaChecarEmbargo): Promise<ResultadoDaChecagemDeEmbargo> {
     this.politica.exigirLigada();
-    const ficha = await this.acesso.abrir(entrada.ator, entrada.fichaId, 'alterou');
+    // A política vale antes da trilha: ficha recusada não ganha um "alterou" que não aconteceu, e a
+    // visibilidade vem antes (ficha de outra instituição segue 404).
+    const ficha = await this.acesso.abrir(entrada.ator, entrada.fichaId, 'alterou', (f) =>
+      this.politica.exigirPermitida(f),
+    );
     return this.checar(ficha);
   }
 
@@ -76,11 +80,11 @@ export class ChecarEmbargoDaFicha {
         'Sem consentimento registrado para consultar cadastros oficiais',
       );
     }
+    this.politica.exigirPermitida(ficha);
     return this.checar(ficha);
   }
 
   private async checar(ficha: FichaFamilia): Promise<ResultadoDaChecagemDeEmbargo> {
-    this.politica.exigirPermitida(ficha);
     if (!ficha.cpf) {
       throw new ErroDeAplicacao(
         'CPF_NAO_INFORMADO',

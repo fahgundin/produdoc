@@ -143,6 +143,8 @@ export interface Dependencias {
   consultaDeEmbargos: ConsultaDeEmbargos;
   consentimento: ConsentimentoDeConsulta;
   politicaDeEmbargo: PoliticaDeChecagemDeEmbargo;
+  /** Config dos embargos, lida uma vez (o servidor também a usa para montar a consulta e a recarga). */
+  embargos: ConfigDosEmbargos;
   transcritor: Transcritor;
   extrator: ExtratorDeDados;
   relogio: Relogio;
@@ -230,6 +232,7 @@ function extratorPadrao(relogio: Relogio, aoFalhar: (erro: unknown) => void): Ex
 export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
   const relogio = sobrescritas.relogio ?? new RelogioDoSistema();
   const registro: { log?: FastifyBaseLogger } = {};
+  const configEmbargos = sobrescritas.embargos ?? configDosEmbargos(process.env);
   const d: Dependencias = {
     extrator:
       sobrescritas.extrator ??
@@ -247,13 +250,12 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     sessoes: new SessoesAssinadas(segredoDaSessao(), relogio),
     mensageiro: sobrescritas.mensageiro ?? mensageiroDoAmbiente(process.env, relogio),
     consultaDeEmbargos: new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos(), {
-      idadeMaximaDias: configDosEmbargos(process.env).idadeMaximaDias,
+      idadeMaximaDias: configEmbargos.idadeMaximaDias,
       agora: () => relogio.agora(),
     }),
     consentimento: new SemConsentimentoRegistrado(),
-    politicaDeEmbargo: new PoliticaDeEmbargoDeDemonstracao(
-      configDosEmbargos(process.env).checagemLigada,
-    ),
+    politicaDeEmbargo: new PoliticaDeEmbargoDeDemonstracao(configEmbargos.checagemLigada),
+    embargos: configEmbargos,
     transcritor: new TranscritorIndisponivel(),
     relogio,
     ids: new GeradorDeUuid(),
@@ -278,6 +280,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
 
   const app = Fastify({ logger: d.log });
   registro.log = app.log;
+  for (const aviso of d.embargos.avisos) app.log.warn(aviso);
   app.setErrorHandler(tratarErro);
   app.get('/saude', async () => ({ ok: true }));
 
