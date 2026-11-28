@@ -33,7 +33,7 @@ válida: **401 `SESSAO_INVALIDA`**. Públicas: `POST /sessoes`, `/webhooks/whats
 | ------ | -------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/fichas?uf=&municipio=`         | painel         | fila priorizada                                                                                                                                                |
 | POST   | `/fichas`                        | painel         | cria ficha sem WhatsApp (201, 409 telefone repetido, 422 inválido)                                                                                             |
-| POST   | `/fichas/{id}/boas-vindas`       | painel         | convida a família ao WhatsApp (ver abaixo) |
+| POST   | `/fichas/{id}/boas-vindas`       | painel         | convida a família ao WhatsApp (ver abaixo)                                                                                                                     |
 | GET    | `/fichas/{id}`                   | painel         | ficha completa (404)                                                                                                                                           |
 | PUT    | `/fichas/{id}/documentos/{tipo}` | painel         | muda situação; avisa o agricultor se o próximo passo mudar                                                                                                     |
 | POST   | `/fichas/{id}/checagens/embargo` | painel         | checa o embargo do Ibama pelo CPF da ficha e grava `consulta-embargo` (200, 404, 422 `CPF_NAO_INFORMADO`, 503 `BASE_DE_EMBARGOS_INDISPONIVEL`); desde a v1.1.0 |
