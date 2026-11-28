@@ -47,3 +47,9 @@ e hectare. Os áudios não entram no repositório.
   resposta demora, a transcrição precisa sair do ciclo da requisição.
 - Vários áudios ao mesmo tempo abrem vários processos, sem limite.
 - Só há transcrição depois do aceite (`consentimento.md`).
+
+## Download
+
+Com `WHATSAPP_MODO=evolution` e `AUDIO_PASTA`, o áudio é baixado como `<id da mensagem>.ogg` (exige o
+salvamento de mensagens ligado na Evolution). Número novo não tem o primeiro áudio baixado. Fora desse
+modo, ponha o arquivo na pasta à mão.
