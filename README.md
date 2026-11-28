@@ -29,7 +29,7 @@ A API sobe com três famílias **fictícias** de MT e com os logins de demonstra
 iriam para o WhatsApp aparecem no log.
 
 Para testar as frentes de ponta a ponta (conversa simulada, ficha, diagnóstico dos adaptadores), há um
-**painel de debug só para desenvolvimento**: `DEBUG_PAINEL=sim` no `.env` e <http://127.0.0.1:5174>.
+**painel de debug só para desenvolvimento**: `DEBUG_PAINEL=sim` no `.env` e <http://127.0.0.1:5174> (a API de debug fica em outra porta, 127.0.0.1:3334).
 Ver [docs/debug.md](docs/debug.md).
 
 ## Logins de demonstração

@@ -88,6 +88,12 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
 - No HTTP, `exigirSessao` protege o escopo do painel e preenche `req.ator`. Login e webhook ficam fora
   desse escopo.
 
+## Debug (só desenvolvimento)
+
+A raiz de composição monta **dois** listeners Fastify no mesmo processo: a API principal (3333, painel e
+webhook) e, só com o debug ligado, o listener de debug (`127.0.0.1:DEBUG_PORTA`, padrão 3334), com as mesmas
+dependências. As rotas `/debug/*` existem só no segundo (ADR 0010).
+
 ## Decisões
 
 Ver [`docs/adr/`](../adr/). Mudanças nas regras acima exigem um novo ADR.

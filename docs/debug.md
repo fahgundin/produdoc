@@ -18,7 +18,9 @@ pnpm dev
 ```
 
 - Painel de debug: <http://127.0.0.1:5174>
-- Painel do intermediário: <http://localhost:5173> (logins de demonstração no README)
+- API de debug: `127.0.0.1:3334` (`DEBUG_PORTA`), só em loopback. O app de debug acessa por proxy (`/api/*`).
+- Painel do intermediário: <http://localhost:5173> (logins de demonstração no README). **Ele não alcança o
+  debug**: o proxy dele aponta só para a API principal (3333).
 
 Se o debug estiver desligado na API, a tela avisa como ligar.
 
@@ -29,7 +31,7 @@ Só com **todas** as condições (`configDoDebug`, em `apps/api/src/composicao.t
 | Condição                                                        | Por quê                                                                                                         |
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `DEBUG_PAINEL=sim`                                              | desligado por padrão                                                                                            |
-| `NODE_ENV` igual a `development` ou `test` (lista de permissão) | ausente ou qualquer outro valor desliga; `pnpm dev` já define `development`; com `pnpm start`, defina no `.env` |
+| `NODE_ENV` igual a `development` ou `test` (lista de permissão) | ausente ou qualquer outro valor desliga; `pnpm dev` já define `development`; `pnpm start` também lê o `.env`, onde se define `NODE_ENV` |
 | `DADOS_FICTICIOS` ligado                                        | a conversa simulada só pode envolver famílias fictícias                                                         |
 | sem `DATABASE_URL`, **ou** `DEBUG_PERMITIR_BANCO=sim`           | banco compartilhado só entra com consentimento explícito (e mesmo assim só fichas fictícias, ver abaixo)        |
 
@@ -45,21 +47,40 @@ Definição única em `apps/api/src/dados-ficticios.ts`: fichas `demo-*`, os tel
 
 - `GET /debug/familias` não devolve outras fichas;
 - `POST /debug/mensagens` e `GET /debug/conversas/:telefone` fora da faixa respondem 403 `DEBUG_SO_FICTICIO`;
+- **Risco conhecido da faixa:** não existe faixa de celular reservada à ficção. `65 99999-0900..0999` são
+  números válidos do DDD 65 e, com `DEBUG_PERMITIR_BANCO=sim` num banco compartilhado, uma ficha real
+  cadastrada com um desses números passaria a ser tratada como fictícia (apareceria em `/debug/familias`,
+  poderia ser alterada pelo debug e teria a fala guardada em `Conversas`). A chance é baixa; por isso o
+  banco só entra com consentimento explícito. Não cadastre fichas reais nessa faixa;
 - o mensageiro de desenvolvimento **não guarda** mensagens de telefones fora da faixa (por exemplo, de
   um webhook real que chegue com o debug ligado).
 
 ## Acesso
 
-- **Sem `DEBUG_TOKEN`:** só pela máquina local, e as quatro checagens valem juntas (403 `DEBUG_RESTRITO`):
+As rotas `/debug/*` **não existem na API principal** (3333, a que o proxy do painel do intermediário
+alcança): quem pede `/debug/*` lá recebe 404. Elas são servidas por um **segundo listener** do mesmo
+processo (mesmos casos de uso, mesmo rastreador), escutando **só em `127.0.0.1`**, na porta `DEBUG_PORTA`
+(padrão 3334). Decisão na [ADR 0010](adr/0010-debug-em-porta-propria.md). Consequências:
+
+- o proxy do painel (`apps/painel`) e o `vite --host` dele não chegam ao debug, mesmo com `Host: localhost`;
+- o `vite --host` do **app de debug** continua sendo um risco: o proxy dele chega à porta de debug.
+  Não use `--host` nele; o `vite.config.ts` já fixa `127.0.0.1`.
+
+Dentro do listener de debug, as checagens valem juntas (403 `DEBUG_RESTRITO`):
+
+- **Sem `DEBUG_TOKEN`:**
   1. IP de origem `127.0.0.1`/`::1`;
-  2. cabeçalho `Host` em `localhost`, `127.0.0.1` ou `[::1]`, sem porta ou com a porta da API (contra DNS rebinding);
-  3. sem `x-forwarded-for`, `x-forwarded-host` nem `forwarded` (um proxy local, como o `vite --host` do
-     painel, não libera o debug para a rede);
-  4. rotas que mudam estado (POST/PUT) exigem o cabeçalho `x-produdoc-debug: 1` (o app de debug envia) ou
-     `Origin` do app de debug (`localhost`/`127.0.0.1` na porta 5174), contra CSRF.
-- **Com `DEBUG_TOKEN`** (ambiente compartilhado de desenvolvimento): toda chamada `/debug/*` exige o
-  cabeçalho `x-debug-token`, inclusive da máquina local. O `vite.config.ts` do app de debug lê o
-  `DEBUG_TOKEN` do `.env` e o injeta no proxy: a interface continua funcionando e o token não chega ao navegador.
+  2. cabeçalho `Host` em `localhost`, `127.0.0.1` ou `[::1]` (sem diferenciar maiúsculas), sem porta ou com a
+     `DEBUG_PORTA` (contra DNS rebinding);
+  3. sem `x-forwarded-for`, `x-forwarded-host` nem `forwarded` (defesa em profundidade: um proxy no meio
+     não vira "máquina local").
+- **Com `DEBUG_TOKEN`** (ambiente compartilhado de desenvolvimento): toda chamada exige `x-debug-token`. O
+  `vite.config.ts` do app de debug lê o `DEBUG_TOKEN` do `.env` e o injeta no proxy (o token não chega ao
+  navegador). O listener continua em `127.0.0.1`: o token não abre acesso pela rede.
+- **Com ou sem token**, rotas que mudam estado (POST/PUT) exigem o cabeçalho `x-produdoc-debug: 1` (o app de
+  debug envia) ou `Origin` do app de debug (`localhost`/`127.0.0.1` na porta 5174), contra CSRF. Isso vale
+  também com token, porque o proxy do app de debug injeta o token em toda requisição: sem a regra, uma
+  página qualquer no navegador do desenvolvedor conseguiria executar um cenário. `Origin: null` é recusado.
 - **Login de intermediário não dá acesso ao debug.** Os dois acessos são independentes.
 
 ## O que dá para fazer
@@ -107,6 +128,8 @@ Reiniciar a API volta as fichas `demo-*` ao estado inicial e limpa conversas e e
 
 - As etapas registram só o **nome da operação**, a duração e o erro, nunca argumentos (telefone, CPF,
   falas). Sequências longas de dígitos são trocadas por `***` nos erros.
+- O saneamento (`apps/api/src/privacidade.ts`) preserva datas ISO, horários e identificadores com ponto
+  (`public.fichas`) e remove `user=`, `password=`, `host=`, `dbname=` de strings de conexão chave=valor.
 - Os logs do webhook trazem só `acao`, `fichaId` e, nas falhas, nome, código e mensagem sanitizada do erro:
   nunca a fala do produtor nem o `detail` do PostgreSQL.
 - Horários vêm da porta `Relogio`; a correlação de cada mensagem vem da execução corrente (não de índice).
