@@ -10,3 +10,4 @@ Append-only. Formato: `- AAAA-MM-DD — decisão — quem decidiu`. Decisões de
 - 2026-11-28 — Persistência em PostgreSQL com `pg` e SQL à mão; ficha guardada como documento JSONB; mesma bateria de testes para memória e PostgreSQL, obrigatória no CI (ADR 0006) — fahgundin
 - 2026-11-28 — WhatsApp pela Evolution API v2.3.8 (não oficial) no lugar da Cloud API; chip exclusivo e dados fictícios na demonstração — Cuasare
 - 2026-11-28 — Painel de debug só para desenvolvimento (#32, pedido de simoisPRIME): app separado `apps/debug`, rotas `/debug` desligadas por padrão e inexistentes em produção, webhook com processamento compartilhado `processarWebhook` (ADR 0007) — fahgundin
+- 2026-11-28 — Checagem de embargo do Ibama sobre base aberta carregada por comando e guardada em arquivo indexado (sem nome de pessoa), não no PostgreSQL; até o consentimento (#9) só roda acionada pelo intermediário, sem checagem automática ou em lote — fahgundin

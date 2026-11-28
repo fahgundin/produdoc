@@ -65,7 +65,7 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
 
 ### Checagens automáticas
 
-- [ ] Consulta de embargo nos dados abertos do Ibama (porta + adaptador)
+- [x] Consulta de embargo nos dados abertos do Ibama (porta + adaptador), acionada pelo intermediário; automática só após o consentimento (#9), ver [docs/integracoes/embargos-ibama.md](docs/integracoes/embargos-ibama.md)
 
 ### Ferramenta de desenvolvimento
 

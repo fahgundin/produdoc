@@ -8,6 +8,7 @@ import {
   ListaDeFichasSchema,
   TipoDeDocumentoSchema,
 } from './fichas';
+import { ChecagemDeEmbargoSchema } from './checagens';
 import { AtribuirFichaEntradaSchema, MudarEtapaEntradaSchema } from './acompanhamento';
 import { NomeDoCampoSchema, RegistrarDadoEntradaSchema } from './dados-cadastrais';
 import { AcessosDaFichaSchema, EntrarEntradaSchema, SessaoSchema, UsuarioSchema } from './sessao';
@@ -206,6 +207,24 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       },
       404: erro('Não encontrada'),
       422: erro('Entrada inválida'),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/checagens/embargo',
+    tags: ['Painel'],
+    summary:
+      'Intermediário checa o embargo do Ibama pelo CPF da ficha (base aberta, carga periódica) e o resultado vira o documento consulta-embargo',
+    request: { params: IdDaFicha },
+    responses: {
+      200: {
+        description: 'Checagem feita (conferido ou irregular) e gravada na ficha',
+        content: { 'application/json': { schema: ChecagemDeEmbargoSchema } },
+      },
+      404: erro('Não encontrada'),
+      422: erro('CPF_NAO_INFORMADO: a ficha não tem CPF'),
+      503: erro('BASE_DE_EMBARGOS_INDISPONIVEL: a base do Ibama ainda não foi carregada'),
     },
   });
 

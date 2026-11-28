@@ -29,15 +29,16 @@ válida: **401 `SESSAO_INVALIDA`**. Públicas: `POST /sessoes`, `/webhooks/whats
 
 ### Rotas (v1.1.0)
 
-| Método | Rota                             | Quem usa       | Descrição                                                          |
-| ------ | -------------------------------- | -------------- | ------------------------------------------------------------------ |
-| GET    | `/fichas?uf=&municipio=`         | painel         | fila priorizada                                                    |
-| POST   | `/fichas`                        | painel         | cria ficha sem WhatsApp (201, 409 telefone repetido, 422 inválido) |
-| GET    | `/fichas/{id}`                   | painel         | ficha completa (404)                                               |
-| PUT    | `/fichas/{id}/documentos/{tipo}` | painel         | muda situação; avisa o agricultor se o próximo passo mudar         |
-| GET    | `/webhooks/whatsapp`             | Meta           | verificação (`hub.challenge`)                                      |
-| POST   | `/webhooks/whatsapp`             | Meta           | mensagens recebidas; responde sempre 200                           |
-| GET    | `/saude`                         | infraestrutura | `{ ok: true }`                                                     |
+| Método | Rota                             | Quem usa       | Descrição                                                                                                                                                      |
+| ------ | -------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/fichas?uf=&municipio=`         | painel         | fila priorizada                                                                                                                                                |
+| POST   | `/fichas`                        | painel         | cria ficha sem WhatsApp (201, 409 telefone repetido, 422 inválido)                                                                                             |
+| GET    | `/fichas/{id}`                   | painel         | ficha completa (404)                                                                                                                                           |
+| PUT    | `/fichas/{id}/documentos/{tipo}` | painel         | muda situação; avisa o agricultor se o próximo passo mudar                                                                                                     |
+| POST   | `/fichas/{id}/checagens/embargo` | painel         | checa o embargo do Ibama pelo CPF da ficha e grava `consulta-embargo` (200, 404, 422 `CPF_NAO_INFORMADO`, 503 `BASE_DE_EMBARGOS_INDISPONIVEL`); desde a v1.1.0 |
+| GET    | `/webhooks/whatsapp`             | Meta           | verificação (`hub.challenge`)                                                                                                                                  |
+| POST   | `/webhooks/whatsapp`             | Meta           | mensagens recebidas; responde sempre 200                                                                                                                       |
+| GET    | `/saude`                         | infraestrutura | `{ ok: true }`                                                                                                                                                 |
 
 Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis: `FICHA_NAO_ENCONTRADA`,
 `TELEFONE_JA_CADASTRADO`, `ENTRADA_INVALIDA`, `CPF_INVALIDO`, `TELEFONE_INVALIDO`, `NOME_INVALIDO`,
@@ -47,7 +48,7 @@ Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis
 `IDADE_INVALIDA`, `DATA_INVALIDA`, `MAIS_DE_UM_RESPONSAVEL` e, do acompanhamento,
 `TRANSICAO_INVALIDA`, `MOTIVO_OBRIGATORIO`, `PENDENCIAS_ABERTAS`, `INSTITUICAO_OBRIGATORIA`,
 `AUTOR_OBRIGATORIO` e, de acesso, `CREDENCIAIS_INVALIDAS` (401), `SESSAO_INVALIDA` (401),
-`ACESSO_NEGADO` (403), `INTERMEDIARIO_INVALIDO` (422).
+`ACESSO_NEGADO` (403), `INTERMEDIARIO_INVALIDO` (422) e, das checagens, `CPF_NAO_INFORMADO` (422), `CONSENTIMENTO_AUSENTE` (403, só na checagem automática, sem rota ainda) e `BASE_DE_EMBARGOS_INDISPONIVEL` (503).
 
 ### Acompanhamento do cadastro
 
@@ -80,12 +81,14 @@ Membros saem com `cpfMascarado`; o CPF aberto só é aceito na entrada.
 As interfaces em [`packages/aplicacao/src/portas`](../../packages/aplicacao/src/portas) são o contrato
 entre o núcleo e a infraestrutura. Cada porta tem um comentário com o que garante.
 
-| Porta                    | Garante                                                                                          | Adaptadores                      |
-| ------------------------ | ------------------------------------------------------------------------------------------------ | -------------------------------- |
-| `RepositorioDeFichas`    | salvar/buscar por id e telefone/listar com filtro; devolve cópias (sem referência compartilhada) | em memória (MVP)                 |
-| `Mensageiro`             | envia texto a um telefone no formato `55DDDNÚMERO`                                               | console (dev), espião (teste)    |
-| `Transcritor`            | devolve texto de um áudio; o resultado é **rascunho**                                            | indisponível (MVP), fixo (teste) |
-| `Relogio`, `GeradorDeId` | tempo e ids injetáveis para testes determinísticos                                               | sistema/UUID, fixo/sequencial    |
+| Porta                     | Garante                                                                                                                | Adaptadores                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `RepositorioDeFichas`     | salvar/buscar por id e telefone/listar com filtro; devolve cópias (sem referência compartilhada)                       | em memória (MVP)                                      |
+| `Mensageiro`              | envia texto a um telefone no formato `55DDDNÚMERO`                                                                     | console (dev), espião (teste)                         |
+| `ConsultaDeEmbargos`      | embargos ativos do Ibama por CPF sobre base já carregada, com a data da base; base ausente = erro, nunca "sem embargo" | arquivo indexado (`embargos:atualizar`), fixo (teste) |
+| `ConsentimentoDeConsulta` | se a ficha consentiu com consultas automáticas (#9)                                                                    | nenhum consentimento (até a #9), fixo (teste)         |
+| `Transcritor`             | devolve texto de um áudio; o resultado é **rascunho**                                                                  | indisponível (MVP), fixo (teste)                      |
+| `Relogio`, `GeradorDeId`  | tempo e ids injetáveis para testes determinísticos                                                                     | sistema/UUID, fixo/sequencial                         |
 
 Mudar a assinatura de uma porta exige atualizar todos os adaptadores e dublês no mesmo PR.
 Adaptador novo de persistência tem de passar na bateria `apps/api/test/contratos-das-portas.ts`, que roda contra a memória e o PostgreSQL ([docs/persistencia.md](../persistencia.md)).

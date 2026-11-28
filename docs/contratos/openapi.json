@@ -997,6 +997,62 @@
         },
         "description": "A ficha vai sempre para a instituição de quem está logado."
       },
+      "ChecagemDeEmbargo": {
+        "type": "object",
+        "properties": {
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "conferido",
+              "irregular"
+            ],
+            "description": "conferido = sem embargo ativo; irregular = há termo ativo"
+          },
+          "dataDaBase": {
+            "type": "string",
+            "description": "Data (AAAA-MM-DD) da base do Ibama usada",
+            "example": "2026-11-27"
+          },
+          "termos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TermoDeEmbargo"
+            }
+          },
+          "ficha": {
+            "$ref": "#/components/schemas/FichaDetalhe"
+          }
+        },
+        "required": [
+          "situacao",
+          "dataDaBase",
+          "termos",
+          "ficha"
+        ]
+      },
+      "TermoDeEmbargo": {
+        "type": "object",
+        "properties": {
+          "numero": {
+            "type": "string",
+            "example": "569404-E"
+          },
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD",
+            "example": "2025-01-10"
+          },
+          "uf": {
+            "type": "string"
+          },
+          "municipio": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "numero"
+        ]
+      },
       "Sessao": {
         "type": "object",
         "properties": {
@@ -2088,6 +2144,81 @@
           },
           "422": {
             "description": "Entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/checagens/embargo": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Intermediário checa o embargo do Ibama pelo CPF da ficha (base aberta, carga periódica) e o resultado vira o documento consulta-embargo",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checagem feita (conferido ou irregular) e gravada na ficha",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecagemDeEmbargo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "CPF_NAO_INFORMADO: a ficha não tem CPF",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BASE_DE_EMBARGOS_INDISPONIVEL: a base do Ibama ainda não foi carregada",
             "content": {
               "application/json": {
                 "schema": {

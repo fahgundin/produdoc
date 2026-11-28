@@ -14,7 +14,9 @@ trocar o canal ou a persistência sem tocar na regra de negócio, e testar tudo 
   Painel ────▶ rotas-fichas.ts ───┘   │    USO     │   │
   (React,                             │ (aplicacao)│   ├──▶ Transcritor ─────────▶ indisponível / serviço de voz
    via HTTP +                         │     │      │   │
-   contratos)                         │  DOMÍNIO   │   └──▶ Relogio, GeradorDeId
+   contratos)                         │  DOMÍNIO   │   ├──▶ ConsultaDeEmbargos ──▶ base do Ibama em arquivo
+                                      │            │   │
+                                      │            │   └──▶ Relogio, GeradorDeId
                                       └────────────┘
                                    portas = interfaces em packages/aplicacao/src/portas
 

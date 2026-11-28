@@ -13,6 +13,17 @@ export { ListarAcessosDaFicha } from './casos-de-uso/acessos-da-ficha';
 export type { RepositorioDeFichas, FiltroDeFichas } from './portas/repositorio-de-fichas';
 export type { Mensageiro } from './portas/mensageiro';
 export type { Transcritor } from './portas/transcritor';
+export type {
+  ConsultaDeEmbargos,
+  ConsentimentoDeConsulta,
+  ResultadoDaConsultaDeEmbargos,
+  TermoDeEmbargo,
+} from './portas/consulta-de-embargos';
+export {
+  ChecarEmbargoDaFicha,
+  type EntradaChecarEmbargo,
+  type ResultadoDaChecagemDeEmbargo,
+} from './casos-de-uso/checar-embargo';
 export type { Relogio } from './portas/relogio';
 export type { GeradorDeId } from './portas/gerador-de-id';
 export { CriarFicha, type EntradaCriarFicha } from './casos-de-uso/criar-ficha';

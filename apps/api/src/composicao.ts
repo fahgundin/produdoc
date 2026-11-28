@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import {
   AcessoAFichas,
   AtenderMensagemWhatsApp,
   AtribuirFicha,
   AtualizarDocumento,
+  ChecarEmbargoDaFicha,
   ConfirmarDadoCadastral,
   ConsultarFicha,
   CriarFicha,
@@ -14,6 +16,8 @@ import {
   MudarEtapa,
   RegistrarDadoCadastral,
   type CifradorDeSenha,
+  type ConsentimentoDeConsulta,
+  type ConsultaDeEmbargos,
   type GeradorDeId,
   type Mensageiro,
   type Relogio,
@@ -41,6 +45,8 @@ import {
   MensageiroDeDesenvolvimento,
   TranscritorDeDesenvolvimento,
 } from './adaptadores/saida/desenvolvimento/simulacoes';
+import { ConsultaDeEmbargosEmArquivo } from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
+import { SemConsentimentoRegistrado } from './adaptadores/saida/sem-consentimento-registrado';
 import { MensageiroConsole } from './adaptadores/saida/mensageiro-console';
 import { SessoesAssinadas } from './adaptadores/saida/sessoes-assinadas';
 import { TranscritorIndisponivel } from './adaptadores/saida/transcritor-indisponivel';
@@ -77,6 +83,8 @@ export interface Dependencias {
   cifrador: CifradorDeSenha;
   sessoes: Sessoes;
   mensageiro: Mensageiro;
+  consultaDeEmbargos: ConsultaDeEmbargos;
+  consentimento: ConsentimentoDeConsulta;
   transcritor: Transcritor;
   relogio: Relogio;
   ids: GeradorDeId;
@@ -86,6 +94,11 @@ export interface Dependencias {
   /** Como a persistência aparece no diagnóstico do debug (o servidor informa quando usa PostgreSQL). */
   diagnosticoDaPersistencia: AdaptadorDiagnosticavel;
 }
+
+/** Base de embargos indexada por `embargos:atualizar`; o caminho padrão não depende do diretório atual. */
+export const caminhoDaBaseDeEmbargos = () =>
+  process.env.EMBARGOS_BASE_ARQUIVO ??
+  fileURLToPath(new URL('../dados/embargos-ibama.json', import.meta.url));
 
 /** Sem SESSAO_SEGREDO (dev), gera um segredo por execução: as sessões caem ao reiniciar. */
 const segredoDaSessao = () => process.env.SESSAO_SEGREDO ?? randomBytes(48).toString('base64url');
@@ -103,6 +116,8 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     cifrador: new CifradorScrypt(),
     sessoes: new SessoesAssinadas(segredoDaSessao(), relogio),
     mensageiro: new MensageiroConsole(),
+    consultaDeEmbargos: new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos()),
+    consentimento: new SemConsentimentoRegistrado(),
     transcritor: new TranscritorIndisponivel(),
     relogio,
     ids: new GeradorDeUuid(),
@@ -154,6 +169,13 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       mudarEtapa: new MudarEtapa(acesso, d.relogio),
       atribuirFicha: new AtribuirFicha(acesso, d.usuarios, d.relogio),
       listarAcessos: new ListarAcessosDaFicha(acesso, d.trilha),
+      checarEmbargo: new ChecarEmbargoDaFicha(
+        acesso,
+        d.repositorio,
+        d.consultaDeEmbargos,
+        d.consentimento,
+        d.relogio,
+      ),
     });
   });
 
@@ -192,6 +214,24 @@ function prepararDebug(d: Dependencias) {
       observacao: 'Serviço real ainda não implementado (#10)',
     },
     {
+      porta: 'consulta de embargos (Ibama)',
+      adaptador: 'base aberta em arquivo, indexada em memória',
+      tipo: 'real',
+      observacao:
+        'Precisa de "pnpm --filter @produdoc/api embargos:atualizar" (docs/integracoes/embargos-ibama.md)',
+      verificar: async () => {
+        const { dataDaBase } = await d.consultaDeEmbargos.consultarPorCpf('00000000000');
+        return `base de ${dataDaBase} carregada`;
+      },
+    },
+    {
+      porta: 'consentimento para consulta automática',
+      adaptador: 'nenhum consentimento registrado',
+      tipo: 'nao-configurado',
+      observacao:
+        'Registro de consentimento (#9) ainda não implementado: só a checagem acionada pelo intermediário roda',
+    },
+    {
       porta: 'sessões do painel',
       adaptador: 'token assinado (HMAC)',
       tipo: 'real',
@@ -228,6 +268,7 @@ function prepararDebug(d: Dependencias) {
         new MensageiroDeDesenvolvimento(simulacoes, conversas),
       ),
       transcritor: rastreador.rastrear('transcritor', transcritor),
+      consultaDeEmbargos: rastreador.rastrear('embargos', d.consultaDeEmbargos),
     },
   };
 }
