@@ -5,9 +5,10 @@ Um arquivo por decisão: `NNNN-titulo-curto.md`, com **Contexto**, **Decisão**,
 decisão nova substitui a antiga. Crie um ADR quando mudar camada, pacote, regra de dependência,
 contrato incompatível ou tecnologia central.
 
-| ADR                                   | Decisão                                         |
-| ------------------------------------- | ----------------------------------------------- |
-| [0001](0001-monorepo-typescript.md)   | Monorepo TypeScript com pnpm workspaces         |
-| [0002](0002-arquitetura-hexagonal.md) | Arquitetura hexagonal verificada por ferramenta |
-| [0003](0003-contratos-zod-openapi.md) | Contratos em Zod, OpenAPI gerado e versionado   |
-| [0004](0004-tdd-e-cobertura.md)       | TDD com dublês e cobertura mínima por camada    |
+| ADR                                         | Decisão                                                                                  |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [0001](0001-monorepo-typescript.md)         | Monorepo TypeScript com pnpm workspaces                                                  |
+| [0002](0002-arquitetura-hexagonal.md)       | Arquitetura hexagonal verificada por ferramenta                                          |
+| [0003](0003-contratos-zod-openapi.md)       | Contratos em Zod, OpenAPI gerado e versionado                                            |
+| [0004](0004-tdd-e-cobertura.md)             | TDD com dublês e cobertura mínima por camada                                             |
+| [0005](0005-autenticacao-e-visibilidade.md) | Login do intermediário, visibilidade por instituição e trilha de acesso (contrato 1.0.0) |

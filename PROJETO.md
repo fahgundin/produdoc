@@ -59,7 +59,7 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
 - [x] Ficha completa com documentos por camada; mudar situação (irregular pede observação)
 - [x] Criar ficha sem WhatsApp (API)
 - [ ] Formulário de criação de ficha no painel
-- [ ] Autenticação do intermediário e visibilidade por área/instituição
+- [x] Autenticação do intermediário e visibilidade por instituição (logins de demonstração no README)
 - [ ] Persistência real (PostgreSQL) no lugar do repositório em memória
 
 ### Checagens automáticas

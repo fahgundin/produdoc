@@ -77,6 +77,15 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
   primeiro `pendente`, na ordem das camadas.
 - **Fila do intermediário**: fichas com irregular primeiro, depois as de menor progresso.
 
+## Acesso
+
+- **`Usuario`** (`dominio/src/acesso`): intermediário ou administrador da instituição.
+- **`Ator`** (`aplicacao/src/acesso.ts`): quem está logado. Todo caso de uso do painel recebe um.
+- **`podeVerFicha`**: ficha de instituição → só ela; ficha sem instituição → todos, depois de virar lead.
+- **`AcessoAFichas`**: abre a ficha conferindo a visibilidade e registrando a trilha de acesso.
+- No HTTP, `exigirSessao` protege o escopo do painel e preenche `req.ator`. Login e webhook ficam fora
+  desse escopo.
+
 ## Decisões
 
 Ver [`docs/adr/`](../adr/). Mudanças nas regras acima exigem um novo ADR.

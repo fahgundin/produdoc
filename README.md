@@ -22,7 +22,31 @@ pnpm dev          # API em http://localhost:3333 · painel em http://localhost:5
 pnpm verificar    # tudo o que o CI roda
 ```
 
-A API sobe com três famílias **fictícias** de MT. As mensagens que iriam para o WhatsApp aparecem no log.
+A API sobe com três famílias **fictícias** de MT e com os logins de demonstração abaixo. As mensagens que
+iriam para o WhatsApp aparecem no log.
+
+## Logins de demonstração
+
+Contas **fictícias**, só para desenvolvimento e apresentação. Senha de todas: **`demo-produdoc`**.
+
+| E-mail                            | Papel                        | Instituição           | O que vê                                                                     |
+| --------------------------------- | ---------------------------- | --------------------- | ---------------------------------------------------------------------------- |
+| `tecnica@cooperativa-exemplo.org` | intermediário                | `cooperativa-exemplo` | fichas da cooperativa + leads da fila geral                                  |
+| `gestora@cooperativa-exemplo.org` | administrador da instituição | `cooperativa-exemplo` | o mesmo, e ainda distribui fichas entre colegas e vê quem acessou cada ficha |
+| `tecnico@empaer-exemplo.org`      | intermediário                | `empaer-exemplo`      | fichas da Empaer + leads da fila geral (não vê as da cooperativa)            |
+
+- Definidas em [`apps/api/src/dados-ficticios.ts`](apps/api/src/dados-ficticios.ts). Em desenvolvimento, a tela de
+  entrada do painel mostra atalhos para esses e-mails.
+- **Nunca use essas contas com dados reais.** Fora da demonstração, suba com `DADOS_FICTICIOS=nao` e defina um
+  `SESSAO_SEGREDO` próprio (ver `.env.exemplo`).
+
+Entrar pela API:
+
+```bash
+curl -X POST localhost:3333/sessoes -H 'content-type: application/json' \
+  -d '{"email":"tecnica@cooperativa-exemplo.org","senha":"demo-produdoc"}'
+# use o "token" devolvido em: -H "authorization: Bearer <token>"
+```
 
 Simular uma mensagem de WhatsApp chegando:
 
