@@ -4,6 +4,7 @@ import type { Mensageiro } from '../portas/mensageiro';
 import type { Relogio } from '../portas/relogio';
 import type { RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 import type { Transcritor } from '../portas/transcritor';
+import type { RegistrarRelatoDoAgricultor } from './registrar-relato-do-agricultor';
 import { textoDoProximoPasso } from './textos';
 
 export type MensagemRecebida =
@@ -22,7 +23,8 @@ const PEDIDOS_DE_AJUDA = /\b(ajuda|socorro|n[aã]o entendi|falar com algu[eé]m|
  * Atende uma mensagem que chegou pelo WhatsApp.
  * - Número desconhecido: cria ficha rascunho (origem whatsapp) e dá boas-vindas.
  * - Pedido de ajuda: encaminha para uma pessoa (o bot resolve o simples e passa o resto adiante).
- * - Demais casos: responde com o próximo passo, um por vez.
+ * - Demais casos: o que o agricultor contou vira rascunho nos dados cadastrais (RegistrarRelato...) e
+ *   a resposta é o próximo passo, um por vez. A devolutiva do que foi entendido é de outra issue.
  */
 export class AtenderMensagemWhatsApp {
   constructor(
@@ -31,6 +33,7 @@ export class AtenderMensagemWhatsApp {
     private readonly transcritor: Transcritor,
     private readonly ids: GeradorDeId,
     private readonly relogio: Relogio,
+    private readonly relato: RegistrarRelatoDoAgricultor,
   ) {}
 
   async executar(mensagem: MensagemRecebida): Promise<ResultadoDoAtendimento> {
@@ -59,6 +62,7 @@ export class AtenderMensagemWhatsApp {
         agora: this.relogio.agora(),
       });
       await this.repositorio.salvar(ficha);
+      await this.registrarRelato(ficha.id, texto, mensagem.tipo);
       await this.mensageiro.enviarTexto(
         telefone,
         'Olá! Aqui a gente ajuda você a juntar os documentos para o crédito, um passo de cada vez. ' +
@@ -76,7 +80,13 @@ export class AtenderMensagemWhatsApp {
       return { acao: 'encaminhado-para-humano', fichaId: existente.id, texto };
     }
 
-    await this.mensageiro.enviarTexto(telefone, textoDoProximoPasso(existente));
+    await this.registrarRelato(existente.id, texto, mensagem.tipo);
+    const atual = (await this.repositorio.buscarPorId(existente.id)) ?? existente;
+    await this.mensageiro.enviarTexto(telefone, textoDoProximoPasso(atual));
     return { acao: 'proximo-passo-enviado', fichaId: existente.id };
+  }
+
+  private async registrarRelato(fichaId: string, texto: string, tipo: 'audio' | 'texto') {
+    await this.relato.executar({ fichaId, texto, origem: tipo });
   }
 }

@@ -98,6 +98,16 @@ interface Registro<V> {
   readonly confirmacao: Confirmacao;
   readonly registradoEm: Date;
   readonly confirmadoEm?: Date;
+  /**
+   * Confiança baixa na extração (áudio/texto): o intermediário deve conferir. Ausente em dados
+   * antigos, que valem como `false`. Sai quando o intermediário confirma ou corrige o campo.
+   */
+  readonly precisaRevisao?: boolean;
+}
+
+/** Opções ao registrar um dado do agricultor. */
+export interface OpcoesDoRegistro {
+  precisaRevisao?: boolean;
 }
 
 export interface VersaoAnterior<V> extends Registro<V> {
@@ -230,6 +240,7 @@ export class DadosCadastrais {
     entrada: EntradaDoCampo[C],
     origem: OrigemDoDado,
     agora: Date,
+    opcoes: OpcoesDoRegistro = {},
   ): void {
     const valor = NORMALIZAR[nome](entrada);
     const atual = this.campo(nome);
@@ -253,6 +264,7 @@ export class DadosCadastrais {
       confirmacao: doIntermediario ? 'confirmado-pelo-intermediario' : 'rascunho',
       registradoEm: agora,
       ...(doIntermediario ? { confirmadoEm: agora } : {}),
+      ...(!doIntermediario && opcoes.precisaRevisao ? { precisaRevisao: true } : {}),
       historico:
         atual && !igual
           ? [
@@ -269,7 +281,12 @@ export class DadosCadastrais {
     const nova: Confirmacao =
       por === 'intermediario' ? 'confirmado-pelo-intermediario' : 'confirmado-pelo-agricultor';
     if (NIVEL[nova] <= NIVEL[atual.confirmacao]) return;
-    this.campos[nome] = { ...atual, confirmacao: nova, confirmadoEm: agora };
+    this.campos[nome] = {
+      ...atual,
+      confirmacao: nova,
+      confirmadoEm: agora,
+      ...(por === 'intermediario' ? { precisaRevisao: false } : {}),
+    };
   }
 
   foto(): FotoDosDadosCadastrais {
