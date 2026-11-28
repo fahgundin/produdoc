@@ -99,7 +99,10 @@ export function rotasDoWhatsApp(
       const resumo = resumoParaLog(r.resultado);
       if (r.resultado.acao === 'recebida-sem-resposta') {
         // Mensagem salva, resposta do bot não saiu: segue 200 para a Meta não reenviar.
-        req.log.warn({ ...resumo, motivo: r.resultado.motivo }, 'resposta do bot ao WhatsApp falhou');
+        req.log.warn(
+          { ...resumo, motivo: r.resultado.motivo },
+          'resposta do bot ao WhatsApp falhou',
+        );
       } else {
         req.log.info(resumo, 'mensagem do WhatsApp atendida');
       }
