@@ -31,26 +31,30 @@ recorte abaixo: o produto entrega ao intermediário **leads** (famílias que che
 4. **O bot resolve o simples e passa o resto adiante:** dúvida, medo e caso complexo vão para uma pessoa.
 5. **Áudio e transcrição são rascunho**; nada vai para documento sem confirmação humana. O que foi
    extraído **volta ao agricultor** (devolutiva) para ele confirmar ou corrigir.
-6. **Orientação é conteúdo curado** com fonte, nunca resposta livre de IA. A única IA do MVP é o agente
-   validador do lead (seção abaixo), que só valida e aponta.
-7. **Privacidade por padrão:** CPF mascarado, cada intermediário vê só as fichas da própria instituição
-   (pós-MVP: por área). O MVP roda só com **dados fictícios**.
+6. **Orientação é conteúdo curado** com fonte, nunca resposta livre de IA. IA só atrás de uma porta e com
+   saída revisada por humano: transcrição e extração geram só rascunho; o agente validador do lead
+   (seção abaixo) só valida e aponta.
+7. **Privacidade por padrão:** CPF mascarado, cada intermediário vê só as fichas da própria instituição e
+   os leads da fila geral (pós-MVP: por área). O MVP roda só com **dados fictícios**.
 
 ## Leads e acompanhamento de cadastro
 
 O WhatsApp foca em **áudio**: o agricultor fala e o produto **extrai os dados** da família. Ele devolve ao
-agricultor o que entendeu (**devolutiva**) e só considera o dado confirmado depois da resposta dele. A
-ficha passa por etapas até chegar ao intermediário (`em-coleta` → `em-validacao` → `novo-lead` →
-`em-conferencia` → `pronto-para-proposta`; o modelo está em `docs/arquitetura/README.md`).
+agricultor o que entendeu (**devolutiva**) e só considera o dado confirmado depois da resposta dele ou da
+conferência do intermediário. A ficha passa por etapas até chegar ao intermediário. O **fluxo principal**
+é `em-coleta` → `em-validacao` → `novo-lead` → `em-conferencia` → `pronto-para-proposta`, com
+`aguardando-agricultor` quando falta resposta dele e `encerrado` (com motivo) em qualquer etapa; o modelo
+está em `docs/arquitetura/README.md`.
 
 - **Lead:** ficha criada pelo WhatsApp que já passou da validação. Antes disso o intermediário não a vê.
 - **Agente de IA validador** (#26): antes de o lead chegar ao intermediário, confere se o cadastro está
   consistente e aponta o que falta. **Só valida e aponta:** não altera dados nem orienta o agricultor. É
   a exceção explícita à regra de não usar IA com resposta livre (ver "Fora do escopo"); a saída é sempre
   revisada por humano e a IA fica atrás de uma porta.
-- **Roteamento do lead** (#27): pela **localização** (áudio, texto ou localização do WhatsApp) ou pelo
-  **intermediário citado** pelo agricultor, o lead vai direto para esse intermediário. Sem nenhum dos
-  dois, fica na fila geral, visível a todas as instituições.
+- **Roteamento do lead** (#27): depois da validação, o lead vai direto para a **instituição (ou
+  intermediário)** certa. Ordem: **convite** (link ou QR code do intermediário), **intermediário citado**
+  pelo agricultor, **localização** (áudio, texto ou localização do WhatsApp) e, por fim, a fila geral,
+  visível a todas as instituições.
 - **Regulamentações e checklist** (#5, #25): as regulamentações e os modelos de checklist são
   **cadastrados na plataforma**, com base nas documentações oficiais. Cada ficha tem **checklist próprio
   de pendências** (documentos e regularizações), que o intermediário ajusta.
@@ -118,7 +122,7 @@ Não implementar sem decisão em `DECISOES.md`: outras UFs; camadas 5 a 7 (fisca
 crédito); mapa/perímetro do imóvel; emissão de documentos em nome do agricultor; integração com
 sistemas de bancos ou órgãos; assistente de IA com resposta livre ao agricultor ou ao intermediário (a
 única exceção é o agente validador do lead, que só valida e aponta, não altera dados nem orienta, e tem
-saída revisada por humano); app nativo.
+saída revisada por humano; transcrição e extração geram só rascunho); app nativo.
 
 ## Perguntas em aberto (afetam o código)
 
