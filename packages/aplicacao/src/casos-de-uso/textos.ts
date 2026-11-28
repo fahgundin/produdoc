@@ -58,7 +58,10 @@ export function textoDoProximoPasso(ficha: FichaFamilia): string {
   const passo = ficha.proximoPasso();
   const primeiroNome = ficha.nomeResponsavel.split(' ')[0];
   if (!passo) {
-    return `${primeiroNome}, seus documentos estão em dia por aqui. O técnico vai falar com você sobre o próximo passo.`;
+    // Fonte (#53): PROJETO.md, "um passo por vez" e situações do documento (enviado não é conferido).
+    return ficha.situacaoDoChecklist() === 'aguardando-conferencia'
+      ? `${primeiroNome}, tem documento aguardando a conferência. Agora é com o técnico: você não precisa mandar de novo.`
+      : `${primeiroNome}, o técnico já conferiu os documentos da lista e vai falar com você sobre o próximo passo. Isso ainda não é a aprovação do crédito.`;
   }
   if (passo.situacao === 'irregular') {
     return `${primeiroNome}, tem um problema com ${NOME_SIMPLES[passo.tipo]}: ${passo.observacao ?? ''}. Responda "ajuda" que um técnico fala com você.`;

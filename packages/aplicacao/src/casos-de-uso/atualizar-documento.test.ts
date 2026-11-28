@@ -89,6 +89,16 @@ describe('AtualizarDocumento', () => {
     expect(devolvida.eventos.at(-1)?.tipo).toBe('mensagem-enviada');
   });
 
+  it('avisa quando a conferência do último documento enviado conclui a lista', async () => {
+    const { repositorio, mensageiro, caso } = await montar();
+    const ficha = (await repositorio.buscarPorId('f1'))!;
+    for (const d of ficha.documentos) ficha.atualizarDocumento(d.tipo, 'conferido', INSTANTE);
+    ficha.atualizarDocumento('car', 'enviado', INSTANTE);
+    await repositorio.salvar(ficha);
+    await caso.executar({ ator, fichaId: 'f1', tipo: 'car', situacao: 'conferido' });
+    expect(mensageiro.enviadas[0]?.texto).toContain('já conferiu');
+  });
+
   it('ficha de outra instituição é inexistente para o ator', async () => {
     const { caso } = await montar();
     await expect(

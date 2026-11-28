@@ -81,6 +81,8 @@ export interface FotoDaFicha {
  * Ficha da família agricultora: o registro único alimentado pelo WhatsApp (agricultor)
  * e pelo painel (intermediário). É o agregado raiz do domínio.
  */
+export type SituacaoDoChecklist = 'com-a-familia' | 'aguardando-conferencia' | 'concluido';
+
 export class FichaFamilia {
   private constructor(
     readonly id: string,
@@ -565,6 +567,17 @@ export class FichaFamilia {
     return (
       docs.find((d) => d.situacao === 'irregular') ?? docs.find((d) => d.situacao === 'pendente')
     );
+  }
+
+  /**
+   * De quem é a próxima ação sobre os documentos. Enviado não é conferido: sem nada pendente ou
+   * irregular, a lista só está concluída quando uma pessoa conferiu tudo.
+   */
+  situacaoDoChecklist(): SituacaoDoChecklist {
+    if (this.proximoPasso()) return 'com-a-familia';
+    return this.documentos.some((d) => d.situacao === 'enviado')
+      ? 'aguardando-conferencia'
+      : 'concluido';
   }
 
   /** Percentual de documentos conferidos (0 a 100). */
