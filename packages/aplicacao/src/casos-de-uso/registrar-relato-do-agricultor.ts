@@ -70,7 +70,8 @@ export class RegistrarRelatoDoAgricultor {
     const ficha = await this.repositorio.buscarPorId(entrada.fichaId);
     if (!ficha) return vazio();
 
-    const vazios = NOMES_DOS_CAMPOS.filter((n) => !ficha.dados.campo(n));
+    // A linha de crédito é definida com o intermediário: não se extrai da fala.
+    const vazios = NOMES_DOS_CAMPOS.filter((n) => n !== 'linhaDeCredito' && !ficha.dados.campo(n));
     if (vazios.length === 0) return vazio();
 
     let extraido;

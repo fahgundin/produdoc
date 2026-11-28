@@ -3,6 +3,10 @@ import { setTimeout as esperar } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import {
   AcessoAFichas,
+  AcrescentarItemAoChecklist,
+  AlterarItemDoChecklist,
+  AlterarSituacaoDoModelo,
+  AlterarSituacaoDoRequisito,
   AtenderMensagemWhatsApp,
   AtribuirFicha,
   AtualizarDocumento,
@@ -13,18 +17,30 @@ import {
   type CaixaDeEntrada,
   type CaixaDeSaida,
   type PoliticaDeTentativas,
+  CadastrarModelo,
+  CadastrarRequisito,
   ConfirmarDadoCadastral,
   ConsultarFicha,
+  ConsultarModelo,
+  ConsultarRequisito,
   CriarFicha,
   EnviarBoasVindas,
+  DispensarItemDoChecklist,
   Entrar,
   IdentificarSessao,
   ListarAcessosDaFicha,
   ListarFichas,
+  ListarModelos,
+  ListarRequisitos,
+  MontadorDeChecklist,
+  MontarChecklistDaFicha,
   MudarEtapa,
+  ReativarItemDoChecklist,
   RegistrarDadoCadastral,
   RegistrarRelatoDoAgricultor,
   ResponderAoAgricultor,
+  RevisarModelo,
+  RevisarRequisito,
   type CifradorDeSenha,
   type ConsentimentoDeConsulta,
   type ConsultaDeEmbargos,
@@ -43,6 +59,7 @@ import {
   type Mensageiro,
   type Relogio,
   type RepositorioDeFichas,
+  type RepositorioDeRequisitos,
   type RepositorioDeUsuarios,
   type Sessoes,
   type Transcritor,
@@ -51,6 +68,8 @@ import {
 } from '@produdoc/aplicacao';
 import Fastify, { type FastifyBaseLogger } from 'fastify';
 import { rotasDeDebug } from './adaptadores/entrada/http/rotas-debug';
+import { rotasDoCatalogo } from './adaptadores/entrada/http/rotas-catalogo';
+import { rotasDoChecklist } from './adaptadores/entrada/http/rotas-checklist';
 import { rotasDeFichas } from './adaptadores/entrada/http/rotas-fichas';
 import { registrarResultado, rotasDoWhatsApp } from './adaptadores/entrada/http/rotas-whatsapp';
 import { exigirSessao, rotasDeSessao } from './adaptadores/entrada/http/sessao';
@@ -66,6 +85,7 @@ import {
   RegistroDeTranscricoesEmMemoria,
   RelogioDoSistema,
   RepositorioDeFichasEmMemoria,
+  RepositorioDeRequisitosEmMemoria,
   RepositorioDeUsuariosEmMemoria,
   TrilhaDeAuditoriaEmMemoria,
 } from './adaptadores/saida/infra';
@@ -207,6 +227,7 @@ export function transcritorDoAmbiente(env: Record<string, string | undefined>): 
 
 export interface Dependencias {
   repositorio: RepositorioDeFichas;
+  requisitos: RepositorioDeRequisitos;
   usuarios: RepositorioDeUsuarios;
   trilha: TrilhaDeAuditoria;
   cifrador: CifradorDeSenha;
@@ -413,6 +434,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     caixaDeSaida: new CaixaDeSaidaEmMemoria(),
     tentativas: configDasTentativas(process.env),
     repositorio: new RepositorioDeFichasEmMemoria(),
+    requisitos: new RepositorioDeRequisitosEmMemoria(),
     usuarios: new RepositorioDeUsuariosEmMemoria(),
     trilha: new TrilhaDeAuditoriaEmMemoria(),
     cifrador: new CifradorScrypt(),
@@ -439,7 +461,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     log: true,
     debug: { habilitado: false, painelUrl: 'http://localhost:5173' },
     diagnosticoDaPersistencia: {
-      porta: 'persistência (fichas, usuários, trilha)',
+      porta: 'persistência (fichas, catálogo, usuários, trilha)',
       adaptador: 'memória',
       tipo: 'simulado',
       observacao: 'Sem DATABASE_URL: os dados se perdem ao reiniciar',
@@ -453,6 +475,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
   if (ferramentasDeDebug) Object.assign(d, ferramentasDeDebug.portas);
 
   const acesso = new AcessoAFichas(d.repositorio, d.trilha, d.relogio);
+  const montador = new MontadorDeChecklist(d.requisitos);
 
   const app = Fastify({ logger: d.log });
   registro.log = app.log;
@@ -491,6 +514,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     d.debug.habilitado ? SEM_DOWNLOAD : d.midia,
     d.debug.habilitado ? SEM_LEITOR : d.leitor,
     respostas,
+    montador,
   );
   const entradas = new ProcessarEntrada(
     d.caixaDeEntrada,
@@ -510,13 +534,13 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
   void app.register(async (painel) => {
     exigirSessao(painel, new IdentificarSessao(d.usuarios, d.sessoes));
     rotasDeFichas(painel, {
-      criarFicha: new CriarFicha(d.repositorio, d.ids, d.relogio),
+      criarFicha: new CriarFicha(d.repositorio, d.ids, d.relogio, montador),
       enviarBoasVindas: new EnviarBoasVindas(acesso, d.mensageiro, d.relogio),
       consultarFicha: new ConsultarFicha(acesso),
       listarFichas: new ListarFichas(d.repositorio),
       atualizarDocumento,
-      registrarDado: new RegistrarDadoCadastral(acesso, d.relogio),
-      confirmarDado: new ConfirmarDadoCadastral(acesso, d.relogio),
+      registrarDado: new RegistrarDadoCadastral(acesso, d.relogio, montador),
+      confirmarDado: new ConfirmarDadoCadastral(acesso, d.relogio, montador),
       mudarEtapa: new MudarEtapa(acesso, d.relogio),
       atribuirFicha: new AtribuirFicha(acesso, d.usuarios, d.relogio),
       responderAoAgricultor: new ResponderAoAgricultor(acesso, d.mensageiro, d.relogio),
@@ -529,6 +553,25 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
         d.relogio,
         d.politicaDeEmbargo,
       ),
+    });
+    rotasDoChecklist(painel, {
+      montarChecklist: new MontarChecklistDaFicha(acesso, montador, d.relogio),
+      acrescentarItem: new AcrescentarItemAoChecklist(acesso, d.requisitos, d.ids, d.relogio),
+      alterarItem: new AlterarItemDoChecklist(acesso, d.relogio),
+      dispensarItem: new DispensarItemDoChecklist(acesso, d.relogio),
+      reativarItem: new ReativarItemDoChecklist(acesso, d.relogio),
+    });
+    rotasDoCatalogo(painel, {
+      cadastrarRequisito: new CadastrarRequisito(d.requisitos, d.ids, d.relogio),
+      revisarRequisito: new RevisarRequisito(d.requisitos, d.relogio),
+      situacaoDoRequisito: new AlterarSituacaoDoRequisito(d.requisitos, d.relogio),
+      listarRequisitos: new ListarRequisitos(d.requisitos),
+      consultarRequisito: new ConsultarRequisito(d.requisitos),
+      cadastrarModelo: new CadastrarModelo(d.requisitos, d.ids, d.relogio),
+      revisarModelo: new RevisarModelo(d.requisitos, d.relogio),
+      situacaoDoModelo: new AlterarSituacaoDoModelo(d.requisitos, d.relogio),
+      listarModelos: new ListarModelos(d.requisitos),
+      consultarModelo: new ConsultarModelo(d.requisitos),
     });
   });
 

@@ -28,7 +28,7 @@ export interface EntradaDoValidador {
   /** Dos membros da família só se sabe o parentesco e a idade: nomes e CPF ficam de fora. */
   membros: { parentesco: Parentesco; idade?: number }[];
   /** Situação de cada documento (sem as observações do intermediário). */
-  documentos: { tipo: TipoDeDocumento; situacao: SituacaoDeDocumento }[];
+  documentos: { tipo: TipoDeDocumento | 'item-personalizado'; situacao: SituacaoDeDocumento }[];
   /** O que o agricultor escreveu ou falou, do mais antigo ao mais novo (CPF já mascarado). */
   falas: string[];
   /** O que as verificações determinísticas já concluíram: o validador não precisa repetir. */
@@ -57,8 +57,7 @@ export interface ResultadoDoValidador {
  * - com `podeUsarProvedorExterno: false`, não usa rede;
  * - cada item traz justificativa e evidência; o caso de uso descarta o que vier fora do formato;
  * - falha lança exceção (o caso de uso segue só com as verificações determinísticas).
- * Nesta primeira versão a porta recebe os documentos fixos e os dados cadastrais; o checklist
- * cadastrável da ficha (#5) entra como um campo novo da entrada.
+ * Recebe somente itens ativos. Itens personalizados não expõem identificadores nem nomes.
  */
 export interface ValidadorDeCadastro {
   validar(entrada: EntradaDoValidador): Promise<ResultadoDoValidador>;

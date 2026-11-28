@@ -230,11 +230,11 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
           return d.atualizarDocumento.executar({
             ator,
             fichaId: ficha.id,
-            tipo: passo.tipo,
+            itemId: passo.id,
             situacao: 'conferido',
           });
         },
-        (f) => ({ fichaId: f.id, acao: `documento ${passo?.tipo ?? ''} conferido` }),
+        (f) => ({ fichaId: f.id, acao: `documento ${passo?.id ?? ''} conferido` }),
       );
       return execucao;
     };

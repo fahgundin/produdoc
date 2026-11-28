@@ -3,6 +3,8 @@ import type { FichaFamilia, TipoDeDocumento } from '@produdoc/dominio';
 /**
  * Textos curtos e sem jargão para o agricultor (PROJETO.md, princípio 1).
  * Conteúdo de orientação é curado por humano: alterar estes textos exige revisão no PR.
+ * A apresentação dos itens da ficha usa o `nomeSimples` cadastrado.
+ * Fonte: https://github.com/fahgundin/desafio3-hackathon-impacthub/blob/main/pesquisa/analises/analise-ideia-central-projeto.md
  */
 export const NOME_SIMPLES: Record<TipoDeDocumento, string> = {
   cpf: 'o CPF',
@@ -32,9 +34,18 @@ export const PEDIDO_DE_EXCLUSAO_ANOTADO =
 const COM_ARQUIVO = Object.entries(NOME_SIMPLES).filter(([tipo]) => tipo !== 'consulta-embargo');
 /** Opções numeradas, na ordem de `NOME_SIMPLES` (a consulta de embargo não é um arquivo da família). */
 export const TIPOS_POR_NUMERO = COM_ARQUIVO.map(([tipo]) => tipo as TipoDeDocumento);
-export const PERGUNTA_QUAL_DOCUMENTO = `Recebi, mas não reconheci. Isso é o quê? Responda o número: ${COM_ARQUIVO.map(
-  ([, nome], i) => `${i + 1}) ${nome}`,
-).join('; ')}.`;
+export function textoParaClassificarArquivo(
+  opcoes: readonly { numero: number; nome: string }[],
+): string {
+  if (!opcoes.length) return 'Recebi o arquivo. Responda "ajuda" para falar com um técnico.';
+  return `Recebi, mas não reconheci. Isso é o quê? Responda o número: ${opcoes
+    .map(({ numero, nome }) => `${numero}) ${nome}`)
+    .join('; ')}.`;
+}
+
+export const textoDeArquivoRecebido = (nome: string, outroLado: string, ficha: FichaFamilia) =>
+  `Recebi ${nome}. Um técnico vai conferir.${outroLado} ${textoDoProximoPasso(ficha)}`;
+
 export const ARQUIVO_GRANDE_DEMAIS =
   'Esse arquivo é grande demais. Pode mandar uma foto ou PDF de até 10 MB?';
 export const FORMATO_NAO_ACEITO = 'Só consigo receber foto ou PDF. Pode mandar de novo?';
@@ -57,6 +68,10 @@ export const PEDIDO_PARA_REPETIR =
 export function textoDoProximoPasso(ficha: FichaFamilia): string {
   const passo = ficha.proximoPasso();
   const primeiroNome = ficha.nomeResponsavel.split(' ')[0];
+  // Sem itens no checklist (UF sem modelo ou tudo dispensado) não se pode dizer que está em dia.
+  if (ficha.checklist.ativos.length === 0) {
+    return `${primeiroNome}, o técnico vai falar com você sobre o próximo passo.`;
+  }
   if (!passo) {
     // Fonte (#53): PROJETO.md, "um passo por vez" e situações do documento (enviado não é conferido).
     return ficha.situacaoDoChecklist() === 'aguardando-conferencia'
@@ -64,18 +79,18 @@ export function textoDoProximoPasso(ficha: FichaFamilia): string {
       : `${primeiroNome}, o técnico já conferiu os documentos da lista e vai falar com você sobre o próximo passo. Isso ainda não é a aprovação do crédito.`;
   }
   if (passo.situacao === 'irregular') {
-    return `${primeiroNome}, tem um problema com ${NOME_SIMPLES[passo.tipo]}: ${passo.observacao ?? ''}. Responda "ajuda" que um técnico fala com você.`;
+    return `${primeiroNome}, tem um problema com ${passo.nomeSimples}: ${passo.observacao ?? ''}. Responda "ajuda" que um técnico fala com você.`;
   }
-  if (passo.tipo === 'cpf') {
+  if (passo.id === 'cpf') {
     return `Ótimo, o próximo passo é o número do seu CPF. ${COMO_MANDAR_O_CPF}`;
   }
   const convite =
-    passo.tipo === 'consulta-embargo'
+    passo.id === 'consulta-embargo'
       ? ''
-      : passo.tipo === 'identidade'
+      : passo.id === 'identidade'
         ? ` ${COMO_MANDAR_A_IDENTIDADE}`
         : ' Pode mandar uma foto aqui mesmo.';
-  return `${primeiroNome}, o próximo passo é ${NOME_SIMPLES[passo.tipo]}.${convite}`;
+  return `${primeiroNome}, o próximo passo é ${passo.nomeSimples}.${convite}`;
 }
 
 /**

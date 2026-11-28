@@ -34,7 +34,7 @@ const detalheDaCriada: FichaDetalheDto = {
   ...resumoDaCriada,
   telefone: '5565999990055',
   cpfMascarado: null,
-  documentos: [],
+  checklist: { modeloId: null, itens: [], historico: [] },
   dadosCadastrais: {},
   eventos: [],
   criadaEm: AGORA,

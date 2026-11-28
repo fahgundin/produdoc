@@ -1,7 +1,9 @@
-import type {
-  CifradorDeSenha,
-  RepositorioDeFichas,
-  RepositorioDeUsuarios,
+import {
+  MontadorDeChecklist,
+  type CifradorDeSenha,
+  type RepositorioDeFichas,
+  type RepositorioDeRequisitos,
+  type RepositorioDeUsuarios,
 } from '@produdoc/aplicacao';
 import { FichaFamilia, Usuario, type Papel } from '@produdoc/dominio';
 
@@ -86,8 +88,13 @@ export const ehFichaFicticia = (f: { id: string; telefone: { valor: string } }):
 /**
  * Famílias FICTÍCIAS de MT (Baixada Cuiabana e Araguaia) para demonstração.
  * Proibido usar dados reais de pessoas aqui (AGENTS.md, regra de dados pessoais).
+ * O catálogo já deve ter o seed (`CarregarCatalogoInicial`): cada ficha recebe o checklist do modelo de MT.
  */
-export async function carregarDadosFicticios(repo: RepositorioDeFichas, agora = new Date()) {
+export async function carregarDadosFicticios(
+  repo: RepositorioDeFichas,
+  catalogo: RepositorioDeRequisitos,
+  agora = new Date(),
+) {
   const fichas = [
     {
       id: 'demo-1',
@@ -114,13 +121,23 @@ export async function carregarDadosFicticios(repo: RepositorioDeFichas, agora = 
   ].map((d) => FichaFamilia.criar({ ...d, uf: 'MT', agora }));
 
   const [maria, jose, ana] = fichas as [FichaFamilia, FichaFamilia, FichaFamilia];
+  const montador = new MontadorDeChecklist(catalogo);
+  for (const f of fichas) await montador.aplicar(f, agora, 'sistema');
+  const prepararDocumento = (
+    f: FichaFamilia,
+    id: string,
+    situacao: Parameters<FichaFamilia['atualizarDocumento']>[1],
+    observacao?: string,
+  ) => {
+    if (f.checklist.item(id)) f.atualizarDocumento(id, situacao, agora, observacao);
+  };
   for (const tipo of ['cpf', 'identidade', 'comprovante-residencia', 'caf'] as const) {
-    maria.atualizarDocumento(tipo, 'conferido', agora);
+    prepararDocumento(maria, tipo, 'conferido');
   }
-  maria.atualizarDocumento('comprovante-terra', 'enviado', agora);
-  jose.atualizarDocumento('cpf', 'conferido', agora);
-  ana.atualizarDocumento('cpf', 'conferido', agora);
-  ana.atualizarDocumento('car', 'irregular', agora, 'CAR com notificação pendente de resposta');
+  prepararDocumento(maria, 'comprovante-terra', 'enviado');
+  prepararDocumento(jose, 'cpf', 'conferido');
+  prepararDocumento(ana, 'cpf', 'conferido');
+  prepararDocumento(ana, 'car', 'irregular', 'CAR com notificação pendente de resposta');
 
   // Dados cadastrais fictícios: parte veio por áudio (rascunho), parte conferida pelo intermediário.
   maria.registrarDado('tipoDePosse', 'propria', 'intermediario', agora);

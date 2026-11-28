@@ -67,7 +67,7 @@ export class ChecarEmbargoDaFicha {
     // ausente não alteram nada.
     const ficha = await this.acesso.visivel(entrada.ator, entrada.fichaId);
     this.politica.exigirPermitida(ficha);
-    return this.checar(ficha, () =>
+    return this.checar(ficha, entrada.ator.usuarioId, () =>
       this.acesso.registrar(entrada.ator, entrada.fichaId, 'alterou'),
     );
   }
@@ -83,11 +83,12 @@ export class ChecarEmbargoDaFicha {
       );
     }
     this.politica.exigirPermitida(ficha);
-    return this.checar(ficha);
+    return this.checar(ficha, 'sistema');
   }
 
   private async checar(
     ficha: FichaFamilia,
+    autor: string,
     aoGravar?: () => Promise<void>,
   ): Promise<ResultadoDaChecagemDeEmbargo> {
     if (!ficha.cpf) {
@@ -102,7 +103,7 @@ export class ChecarEmbargoDaFicha {
       termos.length > 0
         ? `Embargo ativo no Ibama: ${termosParaObservacao(termos)}. Base do Ibama de ${dataDaBase}.`
         : `Sem embargo ativo na base do Ibama de ${dataDaBase}.`;
-    ficha.atualizarDocumento('consulta-embargo', situacao, this.relogio.agora(), observacao);
+    ficha.atualizarDocumento('consulta-embargo', situacao, this.relogio.agora(), observacao, autor);
     await aoGravar?.();
     await this.acesso.salvar(ficha);
     return { ficha, situacao, dataDaBase, termos };

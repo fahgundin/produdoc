@@ -11,7 +11,6 @@ import {
   type FichaDetalheDto,
   type FichaResumoDto,
   type SituacaoDeDocumentoDto,
-  type TipoDeDocumentoDto,
   type UsuarioDto,
 } from '@produdoc/contratos';
 
@@ -71,7 +70,8 @@ export interface ClienteApi {
   enviarBoasVindas(id: string, consentimentoConfirmado: boolean): Promise<BoasVindasEnviadasDto>;
   atualizarDocumento(
     id: string,
-    tipo: TipoDeDocumentoDto,
+    /** Id do item no checklist da ficha. */
+    itemId: string,
     situacao: SituacaoDeDocumentoDto,
     observacao?: string,
   ): Promise<FichaDetalheDto>;
@@ -144,9 +144,9 @@ export function criarClienteHttp(
           body: JSON.stringify({ consentimentoConfirmado }),
         }),
       ),
-    atualizarDocumento: async (id, tipo, situacao, observacao) =>
+    atualizarDocumento: async (id, itemId, situacao, observacao) =>
       lerFicha(
-        await pedir(`/fichas/${encodeURIComponent(id)}/documentos/${tipo}`, {
+        await pedir(`/fichas/${encodeURIComponent(id)}/documentos/${encodeURIComponent(itemId)}`, {
           method: 'PUT',
           body: JSON.stringify({ situacao, ...(observacao ? { observacao } : {}) }),
         }),

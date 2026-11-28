@@ -6,13 +6,23 @@ import { App } from './App';
 import { ErroDaApi, type ClienteApi } from './servicos/cliente-api';
 
 const doc = (
-  tipo: FichaDetalheDto['documentos'][number]['tipo'],
-  situacao: FichaDetalheDto['documentos'][number]['situacao'] = 'pendente',
+  id: string,
+  situacao: FichaDetalheDto['checklist']['itens'][number]['situacao'] = 'pendente',
+  nome = id.toUpperCase(),
 ) => ({
-  tipo,
+  id,
+  requisitoId: id,
+  origem: 'modelo' as const,
+  nome,
+  nomeSimples: `o ${nome}`,
+  descricao: '',
   camada: 1,
+  orgaoEmissor: null,
+  linkDeReferencia: 'https://exemplo.org/norma',
+  validadeEmDias: null,
   situacao,
   atualizadoEm: '2026-11-28T12:00:00.000Z',
+  dispensa: null,
 });
 
 const resumo: FichaResumoDto = {
@@ -34,7 +44,7 @@ const detalhe: FichaDetalheDto = {
   ...resumo,
   telefone: '5565999990001',
   cpfMascarado: null,
-  documentos: [doc('cpf'), doc('car', 'irregular')],
+  checklist: { modeloId: 'm1', itens: [doc('cpf'), doc('car', 'irregular')], historico: [] },
   dadosCadastrais: {},
   eventos: [],
   criadaEm: '2026-11-28T12:00:00.000Z',

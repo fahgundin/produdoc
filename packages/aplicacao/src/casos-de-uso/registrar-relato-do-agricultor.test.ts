@@ -56,6 +56,13 @@ describe('RegistrarRelatoDoAgricultor', () => {
     expect(ficha?.dados.campo('areaHectares')?.precisaRevisao).toBe(true);
   });
 
+  it('nunca pede a linha de crédito ao extrator: quem define é o intermediário', async () => {
+    const { caso, fixo } = await montar({ sugestoes: [], naoSabe: [] });
+    await caso.executar({ fichaId: 'ficha-1', texto: 'quero o pronaf custeio', origem: 'texto' });
+    expect(fixo.pedidos[0]?.camposVazios).toContain('areaHectares');
+    expect(fixo.pedidos[0]?.camposVazios).not.toContain('linhaDeCredito');
+  });
+
   it('só pede ao extrator os campos ainda vazios', async () => {
     const { repositorio, caso, fixo } = await montar({ sugestoes: [], naoSabe: [] });
     const ficha = (await repositorio.buscarPorId('ficha-1'))!;
