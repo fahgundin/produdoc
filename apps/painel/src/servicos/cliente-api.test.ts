@@ -99,7 +99,7 @@ describe('cliente da API', () => {
       atualizadaEm: agora,
       telefone: '5565999990001',
       cpfMascarado: null,
-      documentos: [],
+      checklist: { modeloId: null, itens: [], historico: [] },
       dadosCadastrais: {},
       eventos: [],
       criadaEm: agora,
@@ -166,7 +166,7 @@ describe('cliente da API', () => {
       atualizadaEm: '2026-11-28T12:00:00.000Z',
       telefone: '5565999990001',
       cpfMascarado: null,
-      documentos: [],
+      checklist: { modeloId: null, itens: [], historico: [] },
       dadosCadastrais: {},
       eventos: [
         {
@@ -205,7 +205,7 @@ describe('cliente da API', () => {
       atualizadaEm: '2026-11-28T12:00:00.000Z',
       telefone: '5565999990001',
       cpfMascarado: null,
-      documentos: [],
+      checklist: { modeloId: null, itens: [], historico: [] },
       dadosCadastrais: {},
       eventos,
       criadaEm: '2026-11-28T12:00:00.000Z',

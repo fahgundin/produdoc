@@ -1,8 +1,12 @@
 import {
   FichaFamilia,
+  ModeloDeChecklist,
+  Requisito,
   Telefone,
   Usuario,
   type FotoDaFicha,
+  type FotoDoModelo,
+  type FotoDoRequisito,
   type FotoDoUsuario,
 } from '@produdoc/dominio';
 import type { Ator } from '../acesso';
@@ -22,6 +26,11 @@ import type {
   TrilhaDeAuditoria,
 } from '../portas/acesso';
 import type { FiltroDeFichas, RepositorioDeFichas } from '../portas/repositorio-de-fichas';
+import type {
+  FiltroDeModelos,
+  FiltroDeRequisitos,
+  RepositorioDeRequisitos,
+} from '../portas/repositorio-de-requisitos';
 import type { Mensageiro } from '../portas/mensageiro';
 import type { Transcricao, Transcritor } from '../portas/transcritor';
 import type { DescarteDeAudio } from '../portas/descarte-de-audio';
@@ -141,26 +150,63 @@ export class GeradorDeIdSequencial implements GeradorDeId {
 }
 
 /** Cópia defensiva: o repositório em memória não pode compartilhar referências com quem o usa. */
-function copiar(foto: FotoDaFicha): FotoDaFicha {
-  return {
-    ...foto,
-    documentos: foto.documentos.map((d) => ({ ...d, atualizadoEm: new Date(d.atualizadoEm) })),
-    eventos: foto.eventos.map((e) => ({ ...e, em: new Date(e.em) })),
-    ...(foto.consentimento
-      ? { consentimento: { ...foto.consentimento, em: new Date(foto.consentimento.em) } }
-      : {}),
-    ...(foto.validacao
-      ? {
-          validacao: {
-            ...foto.validacao,
-            geradoEm: new Date(foto.validacao.geradoEm),
-            itens: foto.validacao.itens.map((i) => ({ ...i })),
-          },
-        }
-      : {}),
-    criadaEm: new Date(foto.criadaEm),
-    atualizadaEm: new Date(foto.atualizadaEm),
-  };
+function copiar<T>(valor: T): T {
+  if (valor instanceof Date) return new Date(valor) as T;
+  if (Array.isArray(valor)) return valor.map(copiar) as T;
+  if (valor !== null && typeof valor === 'object') {
+    return Object.fromEntries(Object.entries(valor).map(([k, v]) => [k, copiar(v)])) as T;
+  }
+  return valor;
+}
+
+/** Ordem por id, byte a byte (igual ao `collate "C"` do PostgreSQL). */
+const porId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/** Catálogo de requisitos e modelos em memória. Também serve de implementação de dev (ver apps/api). */
+export class RepositorioDeRequisitosEmMemoria implements RepositorioDeRequisitos {
+  private readonly requisitos = new Map<string, FotoDoRequisito>();
+  private readonly modelos = new Map<string, FotoDoModelo>();
+
+  async salvar(requisito: Requisito): Promise<void> {
+    this.requisitos.set(requisito.id, copiar(requisito.foto()));
+  }
+
+  async buscarPorId(id: string): Promise<Requisito | undefined> {
+    const foto = this.requisitos.get(id);
+    return foto ? Requisito.restaurar(copiar(foto)) : undefined;
+  }
+
+  async buscarPorIds(ids: readonly string[]): Promise<Requisito[]> {
+    return ids.flatMap((id) => {
+      const foto = this.requisitos.get(id);
+      return foto ? [Requisito.restaurar(copiar(foto))] : [];
+    });
+  }
+
+  async listar(filtro: FiltroDeRequisitos = {}): Promise<Requisito[]> {
+    return [...this.requisitos.values()]
+      .filter((f) => !filtro.situacao || f.situacao === filtro.situacao)
+      .filter((f) => !filtro.camada || f.camada === filtro.camada)
+      .sort(porId)
+      .map((f) => Requisito.restaurar(copiar(f)));
+  }
+
+  async salvarModelo(modelo: ModeloDeChecklist): Promise<void> {
+    this.modelos.set(modelo.id, copiar(modelo.foto()));
+  }
+
+  async buscarModeloPorId(id: string): Promise<ModeloDeChecklist | undefined> {
+    const foto = this.modelos.get(id);
+    return foto ? ModeloDeChecklist.restaurar(copiar(foto)) : undefined;
+  }
+
+  async listarModelos(filtro: FiltroDeModelos = {}): Promise<ModeloDeChecklist[]> {
+    return [...this.modelos.values()]
+      .filter((f) => !filtro.situacao || f.situacao === filtro.situacao)
+      .filter((f) => !filtro.uf || f.uf === filtro.uf.toUpperCase())
+      .sort(porId)
+      .map((f) => ModeloDeChecklist.restaurar(copiar(f)));
+  }
 }
 
 export class RepositorioDeUsuariosEmMemoria implements RepositorioDeUsuarios {

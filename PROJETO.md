@@ -78,6 +78,10 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
 O MVP roda **só com dados fictícios** (logins de demonstração no README); dado real só depois de resolver
 a base legal da LGPD (ver "Perguntas em aberto").
 
+Os documentos acima são o **modelo inicial de MT** (seed). As exigências são **cadastradas** como requisitos
+(com link da norma, data de revisão e revisor, e regras de aplicabilidade pelo perfil da ficha) e agrupadas em
+modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário pode ajustar (ADR 0014).
+
 ### Frente 1 — WhatsApp do agricultor
 
 - [x] Webhook da Evolution API (texto e áudio), com segredo e sem atender a mesma mensagem duas vezes
@@ -99,7 +103,9 @@ a base legal da LGPD (ver "Perguntas em aberto").
 
 - [x] Fila de fichas (irregular primeiro, depois menor progresso), filtro por UF/município
 - [x] Ficha completa com documentos por camada; mudar situação (irregular pede observação)
+- [x] Revisar dados cadastrais no painel, com origem, confirmação, histórico de correções e áudio quando associado ao campo (#18)
 - [x] Criar ficha sem WhatsApp (API)
+- [x] Catálogo de requisitos, modelos de checklist e checklist próprio de cada ficha (domínio, casos de uso, API; telas na #25)
 - [x] Formulário de criação de ficha no painel, com convite opcional ao WhatsApp (só com consentimento confirmado)
 - [x] Lead e acompanhamento do cadastro: etapas, atribuição à instituição e linha do tempo (domínio e API)
 - [x] Dados cadastrais da família com origem e confirmação de cada campo (domínio e API)

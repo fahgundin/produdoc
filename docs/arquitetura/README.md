@@ -44,7 +44,7 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
 
 | Quero...                                           | Onde                                                                                                                                             |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Nova regra sobre a ficha/documentos                | `packages/dominio` (entidade ou objeto de valor) + teste                                                                                         |
+| Nova regra sobre a ficha/checklist                 | `packages/dominio` (entidade ou objeto de valor) + teste                                                                                         |
 | Nova ação do usuário (agricultor ou intermediário) | novo caso de uso em `packages/aplicacao/src/casos-de-uso` + teste com dublês                                                                     |
 | Falar com um sistema externo                       | nova **porta** em `packages/aplicacao/src/portas` + adaptador em `apps/api/src/adaptadores/saida` + dublê em `packages/aplicacao/src/testes`     |
 | Nova rota HTTP                                     | schema em `packages/contratos` → `pnpm contratos:gerar` → rota em `apps/api/src/adaptadores/entrada/http` → teste de contrato em `apps/api/test` |
@@ -53,7 +53,7 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
 ## Modelo de domínio (MVP)
 
 - **`FichaFamilia`** (agregado raiz): responsável, telefone (`Telefone`), CPF opcional (`Cpf`), município,
-  UF, origem (`whatsapp` | `painel`) e um `Documento` por tipo.
+  UF, origem (`whatsapp` | `painel`) e o próprio checklist (`ChecklistDaFicha`).
 - **`DadosCadastrais`** (dentro da ficha): comunidade, área, tipo de posse, atividades, renda estimada
   e membros da família. Cada campo guarda **origem** e **confirmação** e mantém as versões anteriores.
   Regras: dado do agricultor (áudio, texto, foto) nasce `rascunho`; dado do intermediário nasce
@@ -61,8 +61,19 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
   confirmação nunca rebaixa (agricultor não desfaz a conferência do intermediário). Dado extraído
   com confiança baixa leva `precisaRevisao` até o intermediário confirmar ou corrigir. A fala do
   agricultor chega aos campos por `RegistrarRelatoDoAgricultor` + porta `ExtratorDeDados` (ADR 0008).
-- **`Documento`**: tipo (7 tipos, camadas 1 a 4), situação (`pendente`, `enviado`, `conferido`,
-  `irregular`), observação.
+- **Catálogo** (`dominio/src/checklist`, ADR 0014): `Requisito` (nome, nome simples, camada 1 a 4, órgão
+  emissor, **link de referência obrigatório**, validade, `ativo`/`inativo`, data de revisão e revisor,
+  regras de aplicabilidade) e `ModeloDeChecklist` ("Pronaf custeio — MT": agrupa requisitos, por UF e linha
+  de crédito). O catálogo é global; só o administrador da instituição o altera.
+- **Regras de aplicabilidade**: sobre o perfil da ficha, feito só de dados confirmados (UF, município, tipo de posse, atividades, faixa de
+  área, linha de crédito). Critérios de uma regra em E; regras de um requisito em OU; sem regras, vale para
+  todas as fichas do modelo.
+- **`ChecklistDaFicha`**: cópia independente do catálogo, montada ao criar a ficha e ao mudar o perfil
+  (só inclui requisito ativo que falta; nunca remove nem reabre). O intermediário acrescenta, dispensa
+  (com motivo), reativa e altera itens; tudo vai para o histórico do checklist. Cada item tem situação
+  (`pendente`, `enviado`, `conferido`, `irregular`) e observação.
+- **Seed**: `catalogoInicialDeMT` transforma os 7 documentos antigos no modelo inicial de MT
+  (`CarregarCatalogoInicial`, idempotente).
 - **Acompanhamento** (`acompanhamento.ts`): etapa da ficha, atribuição (instituição e intermediário) e
   eventos append-only. Transições permitidas:
 
@@ -70,15 +81,15 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
   em-coleta ──▶ em-validacao ──▶ novo-lead ──▶ em-conferencia ⇄ aguardando-agricultor
       ▲              │                               │
       └──────────────┘                               ▼
-                                          pronto-para-proposta (todos os documentos conferidos)
+                                          pronto-para-proposta (checklist da ficha conferido)
   qualquer etapa ──▶ encerrado (com motivo) ──▶ em-conferencia (reabrir)
   ```
 
   Ficha do WhatsApp começa em `em-coleta` e só vira `novo-lead` depois da validação (#26); ficha
   criada pelo intermediário começa em `em-conferencia`.
 
-- **Regra "um passo por vez"**: `proximoPasso()` = primeiro documento `irregular`; se não houver,
-  primeiro `pendente`, na ordem das camadas.
+- **Regra "um passo por vez"**: `proximoPasso()` = primeiro item `irregular` do checklist da ficha; se não
+  houver, primeiro `pendente`, na ordem das camadas. Item dispensado não conta, nem no progresso.
 - **Fila do intermediário**: fichas com irregular primeiro, depois as de menor progresso.
 
 ## Acesso

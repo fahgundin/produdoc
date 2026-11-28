@@ -1,11 +1,24 @@
 import type {
   FiltroDeFichas,
+  FiltroDeModelos,
+  FiltroDeRequisitos,
   RegistroDeAcesso,
   RepositorioDeFichas,
+  RepositorioDeRequisitos,
   RepositorioDeUsuarios,
   TrilhaDeAuditoria,
 } from '@produdoc/aplicacao';
-import { FichaFamilia, Telefone, Usuario, type FotoDaFicha, type Papel } from '@produdoc/dominio';
+import {
+  FichaFamilia,
+  ModeloDeChecklist,
+  Requisito,
+  Telefone,
+  Usuario,
+  type FotoDaFicha,
+  type FotoDoModelo,
+  type FotoDoRequisito,
+  type Papel,
+} from '@produdoc/dominio';
 import type { Pool } from 'pg';
 
 /** Campos de data dentro da foto da ficha (em qualquer nível). Viram `Date` ao ler do JSONB. */
@@ -18,6 +31,9 @@ const CAMPOS_DE_DATA = new Set([
   'confirmadoEm',
   'substituidoEm',
   'consentimentoPedidoEm',
+  'geradoEm',
+  'criadoEm',
+  'revisadoEm',
 ]);
 
 const reviverDatas = (valor: unknown): unknown => {
@@ -174,5 +190,96 @@ export class TrilhaDeAuditoriaPostgres implements TrilhaDeAuditoria {
       acao: l.acao,
       em: l.em,
     }));
+  }
+}
+
+const paraRequisito = (documento: unknown) =>
+  Requisito.restaurar(reviverDatas(documento) as FotoDoRequisito);
+const paraModelo = (documento: unknown) =>
+  ModeloDeChecklist.restaurar(reviverDatas(documento) as FotoDoModelo);
+
+/** Catálogo de requisitos e modelos: objeto inteiro em JSONB, colunas só para filtrar. */
+export class RepositorioDeRequisitosPostgres implements RepositorioDeRequisitos {
+  constructor(private readonly pool: Pool) {}
+
+  async salvar(requisito: Requisito): Promise<void> {
+    const foto = requisito.foto();
+    await this.pool.query(
+      `insert into requisitos (id, situacao, camada, documento, criado_em, revisado_em)
+       values ($1, $2, $3, $4, $5, $6)
+       on conflict (id) do update set
+         situacao = excluded.situacao, camada = excluded.camada,
+         documento = excluded.documento, revisado_em = excluded.revisado_em`,
+      [foto.id, foto.situacao, foto.camada, JSON.stringify(foto), foto.criadoEm, foto.revisadoEm],
+    );
+  }
+
+  async buscarPorId(id: string): Promise<Requisito | undefined> {
+    const { rows } = await this.pool.query('select documento from requisitos where id = $1', [id]);
+    return rows[0] ? paraRequisito(rows[0].documento) : undefined;
+  }
+
+  async buscarPorIds(ids: readonly string[]): Promise<Requisito[]> {
+    const { rows } = await this.pool.query('select documento from requisitos where id = any($1)', [
+      [...ids],
+    ]);
+    const porId = new Map(rows.map((r) => [(r.documento as { id: string }).id, r.documento]));
+    return ids.flatMap((id) => (porId.has(id) ? [paraRequisito(porId.get(id))] : []));
+  }
+
+  async listar(filtro: FiltroDeRequisitos = {}): Promise<Requisito[]> {
+    const condicoes: string[] = [];
+    const valores: unknown[] = [];
+    const se = (coluna: string, valor: string | number | undefined) => {
+      if (valor === undefined) return;
+      valores.push(valor);
+      condicoes.push(`${coluna} = $${valores.length}`);
+    };
+    se('situacao', filtro.situacao);
+    se('camada', filtro.camada);
+    const onde = condicoes.length ? `where ${condicoes.join(' and ')}` : '';
+    const { rows } = await this.pool.query(
+      `select documento from requisitos ${onde} order by id collate "C"`,
+      valores,
+    );
+    return rows.map((r) => paraRequisito(r.documento));
+  }
+
+  async salvarModelo(modelo: ModeloDeChecklist): Promise<void> {
+    const foto = modelo.foto();
+    await this.pool.query(
+      `insert into modelos_de_checklist (id, situacao, uf, documento, criado_em, revisado_em)
+       values ($1, $2, $3, $4, $5, $6)
+       on conflict (id) do update set
+         situacao = excluded.situacao, uf = excluded.uf,
+         documento = excluded.documento, revisado_em = excluded.revisado_em`,
+      [foto.id, foto.situacao, foto.uf, JSON.stringify(foto), foto.criadoEm, foto.revisadoEm],
+    );
+  }
+
+  async buscarModeloPorId(id: string): Promise<ModeloDeChecklist | undefined> {
+    const { rows } = await this.pool.query(
+      'select documento from modelos_de_checklist where id = $1',
+      [id],
+    );
+    return rows[0] ? paraModelo(rows[0].documento) : undefined;
+  }
+
+  async listarModelos(filtro: FiltroDeModelos = {}): Promise<ModeloDeChecklist[]> {
+    const condicoes: string[] = [];
+    const valores: unknown[] = [];
+    const se = (coluna: string, valor: string | undefined) => {
+      if (valor === undefined) return;
+      valores.push(valor);
+      condicoes.push(`${coluna} = $${valores.length}`);
+    };
+    se('situacao', filtro.situacao);
+    se('uf', filtro.uf?.toUpperCase());
+    const onde = condicoes.length ? `where ${condicoes.join(' and ')}` : '';
+    const { rows } = await this.pool.query(
+      `select documento from modelos_de_checklist ${onde} order by id collate "C"`,
+      valores,
+    );
+    return rows.map((r) => paraModelo(r.documento));
   }
 }

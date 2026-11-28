@@ -24,11 +24,18 @@ import {
 } from './dados-cadastrais';
 import type { RelatorioDeValidacao } from './validacao';
 import {
-  TIPOS_DE_DOCUMENTO,
-  type Documento,
-  type SituacaoDeDocumento,
-  type TipoDeDocumento,
-} from './documento';
+  ChecklistDaFicha,
+  type AlteracaoDeItem,
+  type EntradaDeItemAvulso,
+  type FotoDoChecklist,
+  type ItemDoChecklist,
+  type LeituraDoChecklist,
+} from '../checklist/checklist-da-ficha';
+import type { ModeloDeChecklist } from '../checklist/modelo-de-checklist';
+import type { PerfilDaFicha } from '../checklist/regra-de-aplicabilidade';
+import type { Requisito } from '../checklist/requisito';
+import { TIPOS_DE_DOCUMENTO, type Documento, type SituacaoDeDocumento } from './documento';
+import { catalogoInicialDeMT } from '../checklist/catalogo-inicial';
 
 export type { OrigemDaFicha };
 
@@ -62,6 +69,7 @@ export interface FotoDaFicha {
   municipio: string;
   uf: string;
   origem: OrigemDaFicha;
+  checklist: FotoDoChecklist;
   documentos: Documento[];
   dadosCadastrais: FotoDosDadosCadastrais;
   etapa: Etapa;
@@ -71,6 +79,7 @@ export interface FotoDaFicha {
   consentimentoPedidoEm?: Date;
   consentimento?: Consentimento;
   arquivosSemTipo?: string[];
+  opcoesDosArquivos?: string[];
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
   criadaEm: Date;
@@ -84,6 +93,8 @@ export interface FotoDaFicha {
 export type SituacaoDoChecklist = 'com-a-familia' | 'aguardando-conferencia' | 'concluido';
 
 export class FichaFamilia {
+  private _opcoesDosArquivos: string[] | undefined;
+
   private constructor(
     readonly id: string,
     private _nomeResponsavel: string,
@@ -92,7 +103,7 @@ export class FichaFamilia {
     readonly municipio: string,
     readonly uf: string,
     readonly origem: OrigemDaFicha,
-    private readonly _documentos: Map<TipoDeDocumento, Documento>,
+    private readonly _checklist: ChecklistDaFicha,
     /** Dados da família e da propriedade, cada um com origem e confirmação. */
     readonly dados: DadosCadastrais,
     readonly criadaEm: Date,
@@ -115,12 +126,6 @@ export class FichaFamilia {
     if (!/^[A-Z]{2}$/.test(uf)) {
       throw new ErroDeDominio('UF_INVALIDA', 'UF deve ter duas letras');
     }
-    const documentos = new Map<TipoDeDocumento, Documento>(
-      TIPOS_DE_DOCUMENTO.map((tipo) => [
-        tipo,
-        { tipo, situacao: 'pendente', atualizadoEm: dados.agora },
-      ]),
-    );
     return new FichaFamilia(
       dados.id,
       nome,
@@ -129,7 +134,7 @@ export class FichaFamilia {
       dados.municipio.trim(),
       uf,
       dados.origem,
-      documentos,
+      ChecklistDaFicha.vazio(),
       DadosCadastrais.vazio(),
       dados.agora,
       dados.agora,
@@ -140,8 +145,46 @@ export class FichaFamilia {
   }
 
   /** Reconstrói a partir da persistência. Não revalida regras de criação. */
-  static restaurar(foto: FotoDaFicha): FichaFamilia {
-    return new FichaFamilia(
+  private static restaurarChecklist(
+    foto: Omit<FotoDaFicha, 'checklist' | 'documentos'> &
+      Partial<Pick<FotoDaFicha, 'checklist' | 'documentos'>>,
+  ): ChecklistDaFicha {
+    if (foto.checklist) return ChecklistDaFicha.restaurar(foto.checklist);
+    const checklist = ChecklistDaFicha.vazio();
+    if (!foto.documentos?.length) return checklist;
+    const { modelo, requisitos } = catalogoInicialDeMT(foto.criadaEm);
+    const inicial = ChecklistDaFicha.vazio();
+    inicial.aplicarModelo(
+      modelo,
+      requisitos,
+      { uf: 'MT', municipio: foto.municipio, atividades: [] },
+      foto.criadaEm,
+      AUTOR_SISTEMA,
+    );
+    const base = inicial.foto();
+    return ChecklistDaFicha.restaurar({
+      ...base,
+      historico: [],
+      itens: base.itens.map((item) => {
+        const documento = foto.documentos?.find((d) => d.tipo === item.id);
+        if (!documento) return item;
+        const dados = FichaFamilia.comAnexosEmLista(documento);
+        return {
+          ...item,
+          situacao: dados.situacao,
+          atualizadoEm: dados.atualizadoEm,
+          ...(dados.observacao ? { observacao: dados.observacao } : {}),
+          ...(dados.anexos ? { anexos: dados.anexos } : {}),
+        };
+      }),
+    });
+  }
+
+  static restaurar(
+    foto: Omit<FotoDaFicha, 'checklist' | 'documentos'> &
+      Partial<Pick<FotoDaFicha, 'checklist' | 'documentos'>>,
+  ): FichaFamilia {
+    const ficha = new FichaFamilia(
       foto.id,
       foto.nomeResponsavel,
       Telefone.criar(foto.telefone),
@@ -149,7 +192,7 @@ export class FichaFamilia {
       foto.municipio,
       foto.uf,
       foto.origem,
-      new Map(foto.documentos.map((d) => [d.tipo, FichaFamilia.comAnexosEmLista(d)])),
+      FichaFamilia.restaurarChecklist(foto),
       DadosCadastrais.restaurar(foto.dadosCadastrais ?? {}),
       foto.criadaEm,
       foto.atualizadaEm,
@@ -174,6 +217,8 @@ export class FichaFamilia {
         ? { ...foto.validacao, itens: foto.validacao.itens.map((i) => ({ ...i })) }
         : undefined,
     );
+    ficha._opcoesDosArquivos = foto.opcoesDosArquivos ? [...foto.opcoesDosArquivos] : undefined;
+    return ficha;
   }
 
   get nomeResponsavel(): string {
@@ -246,38 +291,98 @@ export class FichaFamilia {
     return this._validacao;
   }
 
-  get documentos(): Documento[] {
-    return TIPOS_DE_DOCUMENTO.map((tipo) => this._documentos.get(tipo)!);
+  /** Checklist próprio desta ficha (cópia independente do catálogo). Só leitura: mude pelos métodos abaixo. */
+  get checklist(): LeituraDoChecklist {
+    return this._checklist;
   }
 
+  /**
+   * O que se sabe da ficha para decidir quais exigências valem para ela. Só entra dado confirmado por
+   * uma pessoa: rascunho de áudio ou texto não monta checklist (PROJETO.md, princípio 5).
+   */
+  perfil(): PerfilDaFicha {
+    const valor = <C extends NomeDoCampo>(c: C) => {
+      const campo = this.dados.campo(c);
+      return campo?.confirmacao === 'rascunho' ? undefined : campo?.valor;
+    };
+    const tipoDePosse = valor('tipoDePosse');
+    const areaHectares = valor('areaHectares');
+    const linhaDeCredito = valor('linhaDeCredito');
+    return {
+      uf: this.uf,
+      municipio: this.municipio,
+      atividades: valor('atividades') ?? [],
+      ...(tipoDePosse ? { tipoDePosse } : {}),
+      ...(areaHectares !== undefined ? { areaHectares } : {}),
+      ...(linhaDeCredito ? { linhaDeCredito } : {}),
+    };
+  }
+
+  /**
+   * Monta (ou completa) o checklist a partir do modelo e das regras de aplicabilidade sobre o perfil.
+   * Só inclui requisitos ativos que faltam; nunca remove nem reabre item. Devolve os ids incluídos.
+   */
+  montarChecklist(
+    modelo: ModeloDeChecklist,
+    requisitos: readonly Requisito[],
+    agora: Date,
+    autor: Autor = 'sistema',
+  ): string[] {
+    const incluidos = this._checklist.aplicarModelo(
+      modelo,
+      requisitos,
+      this.perfil(),
+      agora,
+      autor,
+    );
+    this._atualizadaEm = agora;
+    return incluidos;
+  }
+
+  acrescentarRequisito(requisito: Requisito, agora: Date, autor: Autor): ItemDoChecklist {
+    const item = this._checklist.acrescentarDoCatalogo(requisito, agora, autor);
+    this._atualizadaEm = agora;
+    return item;
+  }
+
+  acrescentarItemAvulso(entrada: EntradaDeItemAvulso, agora: Date, autor: Autor): ItemDoChecklist {
+    const item = this._checklist.acrescentarAvulso(entrada, agora, autor);
+    this._atualizadaEm = agora;
+    return item;
+  }
+
+  dispensarItem(id: string, motivo: string, agora: Date, autor: Autor): void {
+    this._checklist.dispensar(id, motivo, agora, autor);
+    this._atualizadaEm = agora;
+  }
+
+  reativarItem(id: string, agora: Date, autor: Autor): void {
+    this._checklist.reativar(id, agora, autor);
+    this._atualizadaEm = agora;
+  }
+
+  alterarItem(id: string, mudancas: AlteracaoDeItem, agora: Date, autor: Autor): void {
+    this._checklist.alterar(id, mudancas, agora, autor);
+    this._atualizadaEm = agora;
+  }
+
+  /** Muda a situação de um item do checklist (documento). Irregular exige observação. */
   atualizarDocumento(
-    tipo: TipoDeDocumento,
+    itemId: string,
     situacao: SituacaoDeDocumento,
     agora: Date,
     observacao?: string,
-    autor: Autor = AUTOR_SISTEMA,
+    autor: Autor = 'sistema',
   ): void {
-    if (situacao === 'irregular' && !observacao?.trim()) {
-      throw new ErroDeDominio(
-        'OBSERVACAO_OBRIGATORIA',
-        'Documento irregular precisa de observação explicando o problema',
-      );
-    }
-    const quem = FichaFamilia.autorValido(autor);
-    const antes = this._documentos.get(tipo);
+    const antes = this._checklist.item(itemId);
+    this._checklist.atualizarSituacao(itemId, situacao, agora, observacao, autor);
+    const tipo = TIPOS_DE_DOCUMENTO.find((t) => t === itemId);
     const obs = observacao?.trim();
-    this._documentos.set(tipo, {
-      tipo,
-      situacao,
-      atualizadoEm: agora,
-      ...(antes?.anexos ? { anexos: antes.anexos } : {}),
-      ...(obs ? { observacao: obs } : {}),
-    });
-    if (antes && (antes.situacao !== situacao || antes.observacao !== obs)) {
+    if (tipo && antes && (antes.situacao !== situacao || antes.observacao !== obs)) {
       this._eventos.push({
         tipo: 'documento-alterado',
         em: agora,
-        autor: quem,
+        autor: FichaFamilia.autorValido(autor),
         documento: tipo,
         de: antes.situacao,
         para: situacao,
@@ -287,33 +392,34 @@ export class FichaFamilia {
     this._atualizadaEm = agora;
   }
 
-  /**
-   * CPF que a própria família escreveu ou falou: fica `enviado`, para uma pessoa conferir.
-   * Não troca um CPF diferente já cadastrado (a menos que ele esteja irregular): devolve `false`.
-   */
+  get documentos(): Documento[] {
+    return TIPOS_DE_DOCUMENTO.flatMap((tipo) => {
+      const item = this._checklist.item(tipo);
+      return item ? [{ ...item, tipo }] : [];
+    });
+  }
+
   informarCpf(cpf: Cpf, agora: Date): boolean {
-    const { situacao } = this._documentos.get('cpf')!;
-    if (this._cpf && this._cpf.valor !== cpf.valor && situacao !== 'irregular') return false;
+    const item = this._checklist.item('cpf');
+    if (this._cpf && this._cpf.valor !== cpf.valor && item?.situacao !== 'irregular') return false;
     this._cpf = cpf;
-    if (situacao !== 'conferido') {
+    if (item && !item.dispensa && item.situacao !== 'conferido') {
       this.atualizarDocumento('cpf', 'enviado', agora, undefined, AUTOR_AGRICULTOR);
     }
     this._atualizadaEm = agora;
     return true;
   }
 
-  /**
-   * Arquivo recebido da família. Soma aos que já chegaram (nada é substituído) e não desfaz a
-   * conferência já feita por uma pessoa.
-   */
-  anexarDocumento(tipo: TipoDeDocumento, anexo: string, agora: Date): void {
-    const atual = this._documentos.get(tipo)!;
-    this._documentos.set(tipo, {
-      tipo,
-      situacao: atual.situacao === 'conferido' ? 'conferido' : 'enviado',
-      atualizadoEm: agora,
-      anexos: [...new Set([...(atual.anexos ?? []), anexo])],
-    });
+  anexarDocumento(tipo: string, anexo: string, agora: Date): void {
+    const item = this._checklist.item(tipo);
+    if (!item || item.dispensa) {
+      this.guardarArquivoSemTipo(anexo, agora);
+      return;
+    }
+    if (item.situacao !== 'conferido') {
+      this.atualizarDocumento(tipo, 'enviado', agora, undefined, AUTOR_AGRICULTOR);
+    }
+    this._checklist.anexar(tipo, anexo, agora);
     this._atualizadaEm = agora;
   }
 
@@ -322,15 +428,25 @@ export class FichaFamilia {
     return this._arquivosSemTipo;
   }
 
+  get opcoesDosArquivos(): readonly string[] | undefined {
+    return this._opcoesDosArquivos;
+  }
+
+  registrarOpcoesDosArquivos(ids: readonly string[]): void {
+    this._opcoesDosArquivos = [...ids];
+  }
+
   guardarArquivoSemTipo(anexo: string, agora: Date): void {
     this._arquivosSemTipo = [...new Set([...this._arquivosSemTipo, anexo])];
     this._atualizadaEm = agora;
   }
 
   /** A família disse o que são os arquivos pendentes (frente e verso, por exemplo). */
-  classificarArquivosSemTipo(tipo: TipoDeDocumento, agora: Date): void {
+  classificarArquivosSemTipo(tipo: string, agora: Date): void {
+    if (!this._checklist.ativos.some((item) => item.id === tipo)) return;
     for (const anexo of this._arquivosSemTipo) this.anexarDocumento(tipo, anexo, agora);
     this._arquivosSemTipo = [];
+    this._opcoesDosArquivos = undefined;
   }
 
   private static comAnexosEmLista(documento: Documento): Documento {
@@ -351,13 +467,10 @@ export class FichaFamilia {
     if (para === 'encerrado' && !obs) {
       throw new ErroDeDominio('MOTIVO_OBRIGATORIO', 'Informe o motivo do encerramento');
     }
-    if (
-      para === 'pronto-para-proposta' &&
-      this.documentos.some((d) => d.situacao !== 'conferido')
-    ) {
+    if (para === 'pronto-para-proposta' && !this._checklist.completo()) {
       throw new ErroDeDominio(
         'PENDENCIAS_ABERTAS',
-        'Só fica pronta para proposta com todos os documentos conferidos',
+        'Só fica pronta para proposta com checklist montado e todos os itens conferidos ou dispensados',
       );
     }
     this._eventos.push({
@@ -456,6 +569,11 @@ export class FichaFamilia {
       campo,
       acao: 'registrado',
     });
+    this._atualizadaEm = agora;
+  }
+
+  marcarDadoParaPerguntar(campo: NomeDoCampo, agora: Date): void {
+    this.dados.marcarParaPerguntar(campo);
     this._atualizadaEm = agora;
   }
 
@@ -562,11 +680,8 @@ export class FichaFamilia {
    * "Um passo por vez": a família vê só o próximo documento a resolver.
    * Irregular vem antes de pendente, porque é o que trava o crédito agora.
    */
-  proximoPasso(): Documento | undefined {
-    const docs = this.documentos;
-    return (
-      docs.find((d) => d.situacao === 'irregular') ?? docs.find((d) => d.situacao === 'pendente')
-    );
+  proximoPasso(): ItemDoChecklist | undefined {
+    return this._checklist.proximoPasso();
   }
 
   /**
@@ -575,16 +690,14 @@ export class FichaFamilia {
    */
   situacaoDoChecklist(): SituacaoDoChecklist {
     if (this.proximoPasso()) return 'com-a-familia';
-    return this.documentos.some((d) => d.situacao === 'enviado')
+    return this._checklist.ativos.some((d) => d.situacao === 'enviado')
       ? 'aguardando-conferencia'
       : 'concluido';
   }
 
   /** Percentual de documentos conferidos (0 a 100). */
   progresso(): number {
-    const docs = this.documentos;
-    const conferidos = docs.filter((d) => d.situacao === 'conferido').length;
-    return Math.round((conferidos / docs.length) * 100);
+    return this._checklist.progresso();
   }
 
   foto(): FotoDaFicha {
@@ -596,6 +709,7 @@ export class FichaFamilia {
       municipio: this.municipio,
       uf: this.uf,
       origem: this.origem,
+      checklist: this._checklist.foto(),
       documentos: this.documentos,
       dadosCadastrais: this.dados.foto(),
       etapa: this._etapa,
@@ -605,6 +719,7 @@ export class FichaFamilia {
         ? { consentimentoPedidoEm: this._consentimentoPedidoEm }
         : {}),
       ...(this._consentimento ? { consentimento: { ...this._consentimento } } : {}),
+      ...(this._opcoesDosArquivos ? { opcoesDosArquivos: [...this._opcoesDosArquivos] } : {}),
       ...(this._arquivosSemTipo.length ? { arquivosSemTipo: [...this._arquivosSemTipo] } : {}),
       ...(this._validacao
         ? {

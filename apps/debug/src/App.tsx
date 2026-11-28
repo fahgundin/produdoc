@@ -259,7 +259,7 @@ export function App({ api }: { api: ClienteDebug }) {
               Próximo passo:{' '}
               <strong>
                 {ficha.proximoPasso
-                  ? `${ficha.proximoPasso.tipo} (${ficha.proximoPasso.situacao})`
+                  ? `${ficha.proximoPasso.nome} (${ficha.proximoPasso.situacao})`
                   : 'nenhum'}
               </strong>
             </p>

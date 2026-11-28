@@ -55,7 +55,7 @@ const montar = async (
 };
 
 const doc = async (repositorio: Awaited<ReturnType<typeof montar>>['repositorio'], id: string) =>
-  (await repositorio.buscarPorId(id))?.documentos.find((d) => d.tipo === 'consulta-embargo');
+  (await repositorio.buscarPorId(id))?.checklist.item('consulta-embargo');
 
 describe('ChecarEmbargoDaFicha (acionada pelo intermediário)', () => {
   it('sem embargo: documento conferido, com a data da base no resultado e na observação', async () => {
@@ -68,6 +68,16 @@ describe('ChecarEmbargoDaFicha (acionada pelo intermediário)', () => {
     expect(d?.situacao).toBe('conferido');
     expect(d?.observacao).toContain('2026-11-27');
     expect(trilha.registros.map((x) => x.acao)).toEqual(['alterou']);
+  });
+
+  it('o histórico do checklist registra o usuário que acionou a checagem', async () => {
+    const { repositorio, caso } = await montar();
+    await caso.executar({ ator, fichaId: 'limpa' });
+    expect((await repositorio.buscarPorId('limpa'))?.checklist.historico.at(-1)).toMatchObject({
+      tipo: 'situacao-alterada',
+      itemId: 'consulta-embargo',
+      autor: 'tec-coop',
+    });
   });
 
   it('com embargo: documento irregular com número do termo, data do termo e data da base', async () => {

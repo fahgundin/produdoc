@@ -1,4 +1,5 @@
 import {
+  Cpf,
   ErroDeDominio,
   NOMES_DOS_CAMPOS,
   type FichaFamilia,
@@ -16,6 +17,7 @@ export interface EntradaRegistrarRelato {
   /** O que o agricultor falou: texto digitado ou transcrição do áudio. */
   texto: string;
   origem: 'audio' | 'texto';
+  referenciaDoAudio?: string;
 }
 
 export interface ResultadoDoRelato {
@@ -70,7 +72,8 @@ export class RegistrarRelatoDoAgricultor {
     const ficha = await this.repositorio.buscarPorId(entrada.fichaId);
     if (!ficha) return vazio();
 
-    const vazios = NOMES_DOS_CAMPOS.filter((n) => !ficha.dados.campo(n));
+    // A linha de crédito é definida com o intermediário: não se extrai da fala.
+    const vazios = NOMES_DOS_CAMPOS.filter((n) => n !== 'linhaDeCredito' && !ficha.dados.campo(n));
     if (vazios.length === 0) return vazio();
 
     let extraido;
@@ -100,6 +103,16 @@ export class RegistrarRelatoDoAgricultor {
       try {
         atual.registrarDado(s.campo, s.valor as never, entrada.origem, agora, {
           precisaRevisao: revisar,
+          ...(entrada.origem === 'audio'
+            ? {
+                evidenciaDeAudio: {
+                  transcricao: Cpf.mascararEmTexto(
+                    s.trecho && entrada.texto.includes(s.trecho) ? s.trecho : entrada.texto,
+                  ),
+                  ...(entrada.referenciaDoAudio ? { referencia: entrada.referenciaDoAudio } : {}),
+                },
+              }
+            : {}),
         });
         resultado.registrados.push(s.campo);
         if (revisar) resultado.paraRevisar.push(s.campo);

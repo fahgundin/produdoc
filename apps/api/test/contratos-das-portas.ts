@@ -1,9 +1,16 @@
 import type {
   RepositorioDeFichas,
+  RepositorioDeRequisitos,
   RepositorioDeUsuarios,
   TrilhaDeAuditoria,
 } from '@produdoc/aplicacao';
-import { FichaFamilia, Usuario } from '@produdoc/dominio';
+import {
+  FichaFamilia,
+  ModeloDeChecklist,
+  Requisito,
+  Usuario,
+  catalogoInicialDeMT,
+} from '@produdoc/dominio';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 /**
@@ -12,6 +19,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
  */
 export interface Persistencia {
   fichas: RepositorioDeFichas;
+  catalogo: RepositorioDeRequisitos;
   usuarios: RepositorioDeUsuarios;
   trilha: TrilhaDeAuditoria;
 }
@@ -31,10 +39,19 @@ const ficha = (id: string, telefone: string, extra: { uf?: string; municipio?: s
     agora: t0,
   });
 
-/** Ficha com todos os tipos de dado: documentos, dados cadastrais com histórico, etapa, atribuição e eventos. */
+/** Ficha com todos os tipos de dado: checklist com histórico, dados cadastrais, etapa, atribuição e eventos. */
 const fichaCompleta = () => {
   const f = ficha('completa', '65999990001');
-  f.atualizarDocumento('car', 'irregular', t1, 'CAR suspenso');
+  const { requisitos, modelo } = catalogoInicialDeMT(t0);
+  f.montarChecklist(modelo, requisitos, t0);
+  f.atualizarDocumento('car', 'irregular', t1, 'CAR suspenso', 'tec-1');
+  f.dispensarItem('comprovante-terra', 'Assentamento: o INCRA já atesta', t1, 'tec-1');
+  f.alterarItem('caf', { validadeEmDias: 365, orgaoEmissor: null }, t1, 'tec-1');
+  f.acrescentarItemAvulso(
+    { id: 'avulso-1', nome: 'Declaração do banco', nomeSimples: 'o papel do banco', camada: 2 },
+    t1,
+    'tec-1',
+  );
   f.registrarDado('areaHectares', 10, 'audio', t0);
   f.registrarDado('areaHectares', 12, 'intermediario', t1);
   f.registrarDado(
@@ -111,6 +128,27 @@ export function contratoDaPersistencia(nome: string, preparar: () => Promise<Per
         });
       });
 
+      it('o checklist da ficha volta igual: itens, dispensa, alterações e histórico com datas', async () => {
+        await p.fichas.salvar(fichaCompleta());
+        const lida = await p.fichas.buscarPorId('completa');
+        expect(lida?.checklist.itens).toHaveLength(8);
+        expect(lida?.checklist.item('comprovante-terra')?.dispensa).toEqual({
+          motivo: 'Assentamento: o INCRA já atesta',
+          por: 'tec-1',
+          em: t1,
+        });
+        expect(lida?.checklist.item('caf')?.validadeEmDias).toBe(365);
+        expect(lida?.checklist.historico.map((e) => e.tipo)).toEqual([
+          'modelo-aplicado',
+          'situacao-alterada',
+          'item-dispensado',
+          'item-alterado',
+          'item-acrescentado',
+        ]);
+        expect(lida?.checklist.historico.every((e) => e.em instanceof Date)).toBe(true);
+        expect(lida?.proximoPasso()?.id).toBe('car');
+      });
+
       it('salvar de novo atualiza a mesma ficha', async () => {
         const f = ficha('f1', '65999990001');
         await p.fichas.salvar(f);
@@ -157,6 +195,116 @@ export function contratoDaPersistencia(nome: string, preparar: () => Promise<Per
         expect(await ids({ etapa: 'em-coleta' })).toEqual(['a', 'c']);
         expect(await ids({ instituicaoId: 'coop-1' })).toEqual(['c']);
         expect(await ids({ uf: 'MT', etapa: 'em-validacao' })).toEqual(['b']);
+      });
+    });
+
+    describe('RepositorioDeRequisitos (catálogo)', () => {
+      const requisito = (id: string, camada: 1 | 2 | 3 | 4 = 3) =>
+        Requisito.criar({
+          id,
+          nome: `Requisito ${id}`,
+          nomeSimples: `o requisito ${id}`,
+          descricao: 'Descrição',
+          camada,
+          orgaoEmissor: 'Cartório',
+          linkDeReferencia: 'https://www.gov.br/incra/pt-br',
+          validadeEmDias: 90,
+          regras: [
+            { tiposDePosse: ['arrendada'], areaMinimaHectares: 5, areaMaximaHectares: 50 },
+            { ufs: ['MT'], linhasDeCredito: ['pronaf-custeio'] },
+          ],
+          revisadoPor: 'adm-1',
+          agora: t0,
+        });
+
+      it('guarda e devolve o requisito inteiro: regras, validade, revisão e datas', async () => {
+        const r = requisito('contrato-arrendamento');
+        await p.catalogo.salvar(r);
+        const lido = await p.catalogo.buscarPorId('contrato-arrendamento');
+        expect(lido?.foto()).toEqual(r.foto());
+        expect(lido?.revisadoEm).toBeInstanceOf(Date);
+        expect(await p.catalogo.buscarPorId('nada')).toBeUndefined();
+      });
+
+      it('salvar de novo atualiza (revisão e situação)', async () => {
+        const r = requisito('a');
+        await p.catalogo.salvar(r);
+        r.revisar({ nome: 'Novo nome' }, 'tec-1', t1);
+        r.alterarSituacao('inativo', 'adm-1', t1);
+        await p.catalogo.salvar(r);
+        const lido = await p.catalogo.buscarPorId('a');
+        expect([lido?.dados.nome, lido?.situacao, lido?.revisadoPor, lido?.revisadoEm]).toEqual([
+          'Novo nome',
+          'inativo',
+          'adm-1',
+          t1,
+        ]);
+        expect(await p.catalogo.listar()).toHaveLength(1);
+      });
+
+      it('devolve cópias: mexer no que foi lido sem salvar não altera o guardado', async () => {
+        await p.catalogo.salvar(requisito('a'));
+        (await p.catalogo.buscarPorId('a'))?.alterarSituacao('inativo', 'x', t1);
+        expect((await p.catalogo.buscarPorId('a'))?.ativo).toBe(true);
+      });
+
+      it('lista por id, com filtro de situação e camada', async () => {
+        const b = requisito('b', 2);
+        b.alterarSituacao('inativo', 'adm-1', t1);
+        for (const r of [requisito('c', 3), b, requisito('a', 3)]) await p.catalogo.salvar(r);
+        const ids = async (f?: Parameters<RepositorioDeRequisitos['listar']>[0]) =>
+          (await p.catalogo.listar(f)).map((r) => r.id);
+        expect(await ids()).toEqual(['a', 'b', 'c']);
+        expect(await ids({ situacao: 'ativo' })).toEqual(['a', 'c']);
+        expect(await ids({ camada: 2 })).toEqual(['b']);
+        expect(await ids({ situacao: 'inativo', camada: 3 })).toEqual([]);
+      });
+
+      it('buscarPorIds devolve só os que existem, na ordem pedida', async () => {
+        for (const id of ['a', 'b', 'c']) await p.catalogo.salvar(requisito(id));
+        expect((await p.catalogo.buscarPorIds(['c', 'zzz', 'a'])).map((r) => r.id)).toEqual([
+          'c',
+          'a',
+        ]);
+        expect(await p.catalogo.buscarPorIds([])).toEqual([]);
+      });
+
+      describe('modelos de checklist', () => {
+        const modelo = (id: string, uf = 'MT', linhaDeCredito?: string) =>
+          ModeloDeChecklist.criar({
+            id,
+            nome: `Modelo ${id}`,
+            descricao: '',
+            uf,
+            ...(linhaDeCredito ? { linhaDeCredito } : {}),
+            requisitoIds: ['b', 'a'],
+            revisadoPor: 'adm-1',
+            agora: t0,
+          });
+
+        it('guarda e devolve o modelo inteiro, com a ordem dos requisitos', async () => {
+          const m = modelo('m1', 'MT', 'pronaf-custeio');
+          await p.catalogo.salvarModelo(m);
+          const lido = await p.catalogo.buscarModeloPorId('m1');
+          expect(lido?.foto()).toEqual(m.foto());
+          expect(lido?.dados.requisitoIds).toEqual(['b', 'a']);
+          expect(await p.catalogo.buscarModeloPorId('nada')).toBeUndefined();
+        });
+
+        it('salvar de novo atualiza; lista por id com filtro de UF e situação', async () => {
+          const m1 = modelo('m1');
+          const m2 = modelo('m2', 'PA');
+          await p.catalogo.salvarModelo(m2);
+          await p.catalogo.salvarModelo(m1);
+          m1.alterarSituacao('inativo', 'adm-1', t1);
+          await p.catalogo.salvarModelo(m1);
+          const ids = async (f?: Parameters<RepositorioDeRequisitos['listarModelos']>[0]) =>
+            (await p.catalogo.listarModelos(f)).map((m) => m.id);
+          expect(await ids()).toEqual(['m1', 'm2']);
+          expect(await ids({ uf: 'mt' })).toEqual(['m1']);
+          expect(await ids({ situacao: 'ativo' })).toEqual(['m2']);
+          expect(await ids({ uf: 'PA', situacao: 'inativo' })).toEqual([]);
+        });
       });
     });
 
