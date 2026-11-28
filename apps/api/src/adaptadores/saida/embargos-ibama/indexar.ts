@@ -3,7 +3,7 @@ import type { TermoIndexado } from './base';
 /** Status do formulário que tiram o termo da lista (mesma regra da pesquisa). */
 const STATUS_INVALIDOS = new Set(['Cancelado', 'Excluído', 'Substituído por outro']);
 
-const dataLegivel = (texto: string): string | undefined => {
+export const dataLegivel = (texto: string): string | undefined => {
   const m = /^(\d{4}-\d{2}-\d{2})/.exec(texto.trim());
   return m?.[1];
 };
@@ -39,14 +39,17 @@ function exigirColunas(registro: Record<string, string>) {
  */
 export async function indexarTermos(
   registros: AsyncIterable<Record<string, string>>,
-  dataDaBase: string,
+  dataDaBase: string | (() => string),
 ): Promise<TermoIndexado[]> {
   const termos: TermoIndexado[] = [];
+  const vistos = new Set<string>();
+  let limite = '';
   let cabecalhoConferido = false;
   for await (const r of registros) {
     if (!cabecalhoConferido) {
       exigirColunas(r);
       cabecalhoConferido = true;
+      limite = typeof dataDaBase === 'function' ? dataDaBase() : dataDaBase;
     }
     if (r.SIT_CANCELADO === 'S' || STATUS_INVALIDOS.has(r.DES_STATUS_FORMULARIO ?? '')) continue;
     if (r.SIT_DESEMBARGO === 'S') continue;
@@ -58,10 +61,14 @@ export async function indexarTermos(
     const data = dataLegivel(r.DAT_EMBARGO ?? '');
     const uf = (r.UF ?? '').trim();
     const municipio = (r.MUNICIPIO ?? '').trim();
+    const numero = serie ? `${numeroBase}-${serie}` : numeroBase;
+    // A fonte repete pares documento+termo (na base real, 20): um só entra.
+    if (vistos.has(`${documento}|${numero}`)) continue;
+    vistos.add(`${documento}|${numero}`);
     termos.push({
       documento,
-      numero: serie ? `${numeroBase}-${serie}` : numeroBase,
-      ...(data && data <= dataDaBase ? { data } : {}),
+      numero,
+      ...(data && data <= limite ? { data } : {}),
       ...(uf ? { uf } : {}),
       ...(municipio ? { municipio } : {}),
     });
