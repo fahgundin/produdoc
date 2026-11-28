@@ -127,7 +127,7 @@ const montar = async (sobrescritas: Partial<Dependencias> = {}) => {
     await webhookOcioso();
     return resposta;
   };
-  return { app, pedir, entregar, mensageiro, trilha, requisitos };
+  return { app, pedir, entregar, mensageiro, trilha, requisitos, repositorio };
 };
 
 describe('contrato × domínio', () => {
@@ -373,6 +373,81 @@ describe('API do painel', () => {
 });
 
 describe('dados cadastrais', () => {
+  it('mostra o trecho sem a referência interna e só serve o áudio com acesso à ficha e consentimento', async () => {
+    const { pedir, repositorio } = await montar({
+      leituraDeAudio: {
+        ler: async (ref) => (ref === 'mensagem.ogg' ? new Uint8Array([1, 2, 3]) : undefined),
+      },
+    });
+    const ficha = (await repositorio.buscarPorId('demo-1'))!;
+    ficha.registrarDado('comunidade', 'Comunidade de teste', 'audio', ficha.criadaEm, {
+      evidenciaDeAudio: { transcricao: 'Moro na comunidade de teste', referencia: 'mensagem.ogg' },
+    });
+    await repositorio.salvar(ficha);
+    const url = '/fichas/demo-1/dados/comunidade/audio';
+    const detalhe = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+    expect(detalhe.dadosCadastrais.comunidade?.evidenciaDeAudio).toEqual({
+      transcricao: 'Moro na comunidade de teste',
+      audioDisponivel: true,
+    });
+    expect(JSON.stringify(detalhe)).not.toContain('mensagem.ogg');
+    const audio = await pedir({ url });
+    expect(audio.statusCode).toBe(200);
+    expect(audio.headers['content-type']).toBe('audio/ogg');
+    expect(audio.headers['cache-control']).toBe('private, no-store');
+    expect([...audio.rawPayload]).toEqual([1, 2, 3]);
+    const cruzado = await pedir({ url }, 'empaer');
+    expect(cruzado.statusCode).toBe(404);
+    expect(ErroSchema.parse(cruzado.json()).codigo).toBe('FICHA_NAO_ENCONTRADA');
+    ficha.pedirExclusaoDosDados(ficha.criadaEm);
+    await repositorio.salvar(ficha);
+    const revogado = await pedir({ url });
+    expect(revogado.statusCode).toBe(404);
+    expect(ErroSchema.parse(revogado.json()).codigo).toBe('AUDIO_INDISPONIVEL');
+  });
+
+  it('marca para perguntar novamente sem enviar mensagem e a confirmação limpa a marca', async () => {
+    const { pedir, mensageiro } = await montar();
+    const base = '/fichas/demo-1/dados/areaHectares';
+    const marcada = await pedir({ method: 'POST', url: base + '/perguntar-novamente' });
+    expect(marcada.statusCode).toBe(200);
+    expect(FichaDetalheSchema.parse(marcada.json()).dadosCadastrais.areaHectares).toMatchObject({
+      perguntarNovamente: true,
+      confirmacao: 'rascunho',
+    });
+    expect(mensageiro.enviadas).toHaveLength(0);
+    const confirmada = await pedir({ method: 'POST', url: base + '/confirmacao' });
+    const campo = FichaDetalheSchema.parse(confirmada.json()).dadosCadastrais.areaHectares;
+    expect(campo?.confirmacao).toBe('confirmado-pelo-intermediario');
+    expect(campo?.perguntarNovamente).toBeUndefined();
+  });
+
+  it('corrige um membro e conserva o CPF mascarado pela posição da versão exibida', async () => {
+    const { pedir } = await montar();
+    const detalhe = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
+    const versaoDosMembros = detalhe.dadosCadastrais.membros!.registradoEm;
+    const payload = {
+      valor: [{ nome: 'Pessoa Exemplo', parentesco: 'responsavel', preservarCpfDaPosicao: 0 }],
+      versaoDosMembros,
+    };
+    const url = '/fichas/demo-1/dados/membros';
+    const corrigida = await pedir({ url, method: 'PUT', payload });
+    expect(corrigida.statusCode).toBe(200);
+    expect(
+      FichaDetalheSchema.parse(corrigida.json()).dadosCadastrais.membros?.valor[0],
+    ).toMatchObject({
+      nome: 'Pessoa Exemplo',
+      cpfMascarado: detalhe.dadosCadastrais.membros!.valor[0]!.cpfMascarado,
+    });
+    const desatualizada = await pedir({
+      url,
+      method: 'PUT',
+      payload: { ...payload, versaoDosMembros: '2020-01-01T00:00:00.000Z' },
+    });
+    expect(desatualizada.statusCode).toBe(409);
+    expect(ErroSchema.parse(desatualizada.json()).codigo).toBe('DADO_DESATUALIZADO');
+  });
+
   it('GET /fichas/:id traz os dados com origem e confirmação, sem CPF de membro aberto', async () => {
     const { pedir } = await montar();
     const r = await pedir({ method: 'GET', url: '/fichas/demo-1' });

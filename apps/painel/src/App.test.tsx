@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { FichaDetalheDto, FichaResumoDto } from '@produdoc/contratos';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { ErroDaApi, type ClienteApi } from './servicos/cliente-api';
@@ -63,6 +63,10 @@ const apiFalsa = (logado = true): ClienteApi => ({
   usuarioAtual: vi.fn().mockResolvedValue(logado ? usuario : null),
   sair: vi.fn(),
   listarFichas: vi.fn().mockResolvedValue([resumo]),
+  registrarDado: vi.fn(),
+  confirmarDado: vi.fn(),
+  marcarParaPerguntar: vi.fn(),
+  ouvirAudio: vi.fn(),
   buscarFicha: vi.fn().mockResolvedValue(detalhe),
   criarFicha: vi.fn(),
   enviarBoasVindas: vi.fn(),
@@ -135,6 +139,62 @@ describe('Login', () => {
 });
 
 describe('Painel', () => {
+  it('mostra o trecho e permite marcar, corrigir e confirmar um dado cadastral', async () => {
+    const api = apiFalsa();
+    const area = {
+      valor: 10,
+      origem: 'audio' as const,
+      confirmacao: 'rascunho' as const,
+      registradoEm: resumo.atualizadaEm,
+      precisaRevisao: true,
+      historico: [],
+      evidenciaDeAudio: { transcricao: 'Tenho dez hectares', audioDisponivel: true },
+    };
+    const ficha = { ...detalhe, dadosCadastrais: { areaHectares: area } };
+    vi.mocked(api.buscarFicha).mockResolvedValue(ficha);
+    vi.mocked(api.marcarParaPerguntar).mockResolvedValue({
+      ...ficha,
+      dadosCadastrais: { areaHectares: { ...area, perguntarNovamente: true } },
+    });
+    vi.mocked(api.confirmarDado).mockResolvedValue({
+      ...ficha,
+      dadosCadastrais: { areaHectares: { ...area, confirmacao: 'confirmado-pelo-intermediario' } },
+    });
+    vi.mocked(api.registrarDado).mockResolvedValue({
+      ...ficha,
+      dadosCadastrais: {
+        areaHectares: {
+          ...area,
+          valor: 12,
+          origem: 'intermediario',
+          confirmacao: 'confirmado-pelo-intermediario',
+        },
+      },
+    });
+    render(<App api={api} fichaInicial="f1" />);
+    expect(await screen.findByText('Tenho dez hectares')).toBeTruthy();
+    expect(screen.getByText('Rascunho')).toBeTruthy();
+    vi.mocked(api.ouvirAudio).mockRejectedValue(
+      new ErroDaApi('AUDIO_INDISPONIVEL', 'Áudio expirado'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvir áudio original' }));
+    expect(await screen.findByText('Áudio original indisponível.')).toBeTruthy();
+    expect(api.ouvirAudio).toHaveBeenCalledWith('f1', 'areaHectares');
+    fireEvent.click(screen.getByRole('button', { name: 'Perguntar novamente' }));
+    expect(await screen.findByText('Marcado para perguntar novamente')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    expect(await screen.findByText('Confirmado pelo intermediário')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Corrigir' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Área (ha)' }), {
+      target: { value: '12' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar dado' }));
+    await waitFor(() =>
+      expect(api.registrarDado).toHaveBeenCalledWith('f1', 'areaHectares', 12, undefined),
+    );
+    expect(await screen.findByText('Intermediário')).toBeTruthy();
+  });
+
   it('mostra a fila com o próximo passo de cada família', async () => {
     render(<App api={apiFalsa()} />);
     expect(await screen.findByText('Ana Teste')).toBeTruthy();

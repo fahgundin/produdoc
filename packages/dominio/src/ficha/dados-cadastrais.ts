@@ -96,7 +96,14 @@ export const NOMES_DOS_CAMPOS: readonly NomeDoCampo[] = [
   'membros',
 ];
 
+interface EvidenciaDeAudio {
+  readonly transcricao: string;
+  readonly referencia?: string;
+}
+
 interface Registro<V> {
+  readonly evidenciaDeAudio?: EvidenciaDeAudio;
+  readonly perguntarNovamente?: boolean;
   readonly valor: V;
   readonly origem: OrigemDoDado;
   readonly confirmacao: Confirmacao;
@@ -111,6 +118,7 @@ interface Registro<V> {
 
 /** Opções ao registrar um dado do agricultor. */
 export interface OpcoesDoRegistro {
+  evidenciaDeAudio?: EvidenciaDeAudio;
   precisaRevisao?: boolean;
 }
 
@@ -270,6 +278,9 @@ export class DadosCadastrais {
       registradoEm: agora,
       ...(doIntermediario ? { confirmadoEm: agora } : {}),
       ...(!doIntermediario && opcoes.precisaRevisao ? { precisaRevisao: true } : {}),
+      ...(origem === 'audio' && opcoes.evidenciaDeAudio
+        ? { evidenciaDeAudio: opcoes.evidenciaDeAudio }
+        : {}),
       historico:
         atual && !igual
           ? [
@@ -285,13 +296,20 @@ export class DadosCadastrais {
     if (!atual) return falha('CAMPO_VAZIO', 'Não há dado para confirmar');
     const nova: Confirmacao =
       por === 'intermediario' ? 'confirmado-pelo-intermediario' : 'confirmado-pelo-agricultor';
-    if (NIVEL[nova] <= NIVEL[atual.confirmacao]) return;
+    const { perguntarNovamente, ...semMarca } = atual;
+    if (NIVEL[nova] <= NIVEL[atual.confirmacao] && !perguntarNovamente) return;
     this.campos[nome] = {
-      ...atual,
-      confirmacao: nova,
+      ...semMarca,
+      confirmacao: NIVEL[nova] >= NIVEL[atual.confirmacao] ? nova : atual.confirmacao,
       confirmadoEm: agora,
       ...(por === 'intermediario' ? { precisaRevisao: false } : {}),
     };
+  }
+
+  marcarParaPerguntar(nome: NomeDoCampo): void {
+    const atual = this.campos[nome];
+    if (!atual) return falha('CAMPO_VAZIO', 'Não há dado para revisar');
+    this.campos[nome] = { ...atual, perguntarNovamente: true };
   }
 
   foto(): FotoDosDadosCadastrais {
