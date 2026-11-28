@@ -25,6 +25,9 @@ e pergunta antes de agir**, em vez de ignorar a regra em silêncio.
 4. **Orientação ao agricultor é conteúdo curado.** O agente não inventa regra de documento, prazo, lei
    ou órgão. Textos para o agricultor ficam em `packages/aplicacao/src/casos-de-uso/textos.ts` e toda
    mudança neles precisa de revisão humana no PR e de fonte (link para a nota do repositório de pesquisa).
+   **IA no produto** só atrás de uma porta e com saída revisada por humano: a única prevista no MVP é o
+   agente validador do lead (#26), que só valida e aponta, sem alterar dados nem orientar o agricultor.
+   Resposta livre de IA ao agricultor continua fora do escopo.
 5. Na dúvida sobre escopo, **pergunte ao humano** antes de escrever código.
 
 ## 2. Fluxo obrigatório: issue → branch → PR

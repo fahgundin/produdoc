@@ -18,15 +18,44 @@ banco, cooperativa, órgão público ou ONG), para levar a família à **prontid
 | Agricultor familiar (provavelmente mais velho, pouca escolaridade, pouca intimidade com tecnologia) | WhatsApp, com áudio | Saber o **próximo passo**, mandar foto de documento, receber aviso, pedir ajuda a uma pessoa               |
 | Intermediário (Empaer/ATER, sindicato, cooperativa, banco, ONG, órgão público)                      | Painel web          | Fila de famílias priorizada, ficha completa, marcar a situação de cada documento, criar ficha sem WhatsApp |
 
+O intermediário (cooperativa de crédito, banco, ATER, ONG) é quem mais sente a dor: acompanhar o cadastro
+das famílias é um processo **manual**. Retorno do representante do Sicredi (2026-11-28) que moldou o
+recorte abaixo: o produto entrega ao intermediário **leads** (famílias que chegaram pelo WhatsApp) e as
+**informações cadastrais** já organizadas, numa plataforma de **fichas familiares**.
+
 ## Princípios de desenho (vêm da pesquisa)
 
 1. **O agricultor não preenche formulário longo.** O que é complexo fica com o intermediário treinado.
 2. **Um passo por vez** para o agricultor; a lista completa fica no painel.
 3. **Uma ficha por família**, criada pelo WhatsApp ou direto pelo painel.
 4. **O bot resolve o simples e passa o resto adiante:** dúvida, medo e caso complexo vão para uma pessoa.
-5. **Áudio e transcrição são rascunho**; nada vai para documento sem confirmação humana.
-6. **Orientação é conteúdo curado** com fonte, nunca resposta livre de IA.
-7. **Privacidade por padrão:** CPF mascarado, cada intermediário vê só o que lhe cabe (pós-MVP: por área).
+5. **Áudio e transcrição são rascunho**; nada vai para documento sem confirmação humana. O que foi
+   extraído **volta ao agricultor** (devolutiva) para ele confirmar ou corrigir.
+6. **Orientação é conteúdo curado** com fonte, nunca resposta livre de IA. A única IA do MVP é o agente
+   validador do lead (seção abaixo), que só valida e aponta.
+7. **Privacidade por padrão:** CPF mascarado, cada intermediário vê só as fichas da própria instituição
+   (pós-MVP: por área). O MVP roda só com **dados fictícios**.
+
+## Leads e acompanhamento de cadastro
+
+O WhatsApp foca em **áudio**: o agricultor fala e o produto **extrai os dados** da família. Ele devolve ao
+agricultor o que entendeu (**devolutiva**) e só considera o dado confirmado depois da resposta dele. A
+ficha passa por etapas até chegar ao intermediário (`em-coleta` → `em-validacao` → `novo-lead` →
+`em-conferencia` → `pronto-para-proposta`; o modelo está em `docs/arquitetura/README.md`).
+
+- **Lead:** ficha criada pelo WhatsApp que já passou da validação. Antes disso o intermediário não a vê.
+- **Agente de IA validador** (#26): antes de o lead chegar ao intermediário, confere se o cadastro está
+  consistente e aponta o que falta. **Só valida e aponta:** não altera dados nem orienta o agricultor. É
+  a exceção explícita à regra de não usar IA com resposta livre (ver "Fora do escopo"); a saída é sempre
+  revisada por humano e a IA fica atrás de uma porta.
+- **Roteamento do lead** (#27): pela **localização** (áudio, texto ou localização do WhatsApp) ou pelo
+  **intermediário citado** pelo agricultor, o lead vai direto para esse intermediário. Sem nenhum dos
+  dois, fica na fila geral, visível a todas as instituições.
+- **Regulamentações e checklist** (#5, #25): as regulamentações e os modelos de checklist são
+  **cadastrados na plataforma**, com base nas documentações oficiais. Cada ficha tem **checklist próprio
+  de pendências** (documentos e regularizações), que o intermediário ajusta.
+- **Plataforma do intermediário:** caixa de leads (qualificar, atribuir, descartar) e ficha familiar
+  completa com os dados extraídos para revisar, o checklist e a linha do tempo.
 
 ## MVP (o que está e vai estar no código)
 
@@ -42,6 +71,9 @@ Recorte: **Mato Grosso**, documentos das **camadas 1 a 4** (análise
 
 Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irregular` (com observação).
 
+O MVP roda **só com dados fictícios** (logins de demonstração no README); dado real só depois de resolver
+a base legal da LGPD (ver "Perguntas em aberto").
+
 ### Frente 1 — WhatsApp do agricultor
 
 - [x] Webhook no formato da WhatsApp Cloud API (verificação + texto e áudio), a substituir pelo da Evolution API
@@ -52,6 +84,8 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
       [docs/integracoes/whatsapp.md](docs/integracoes/whatsapp.md)
 - [ ] Receber foto de documento e marcar como `enviado`
 - [ ] Transcrição de áudio (adaptador da porta `Transcritor`)
+- [ ] Coleta por áudio guiada, uma pergunta por vez, com extração dos dados cadastrais (#11, #12)
+- [ ] Devolutiva ao agricultor dos dados extraídos, para confirmar ou corrigir (#13)
 - [ ] Fila de atendimento humano para mensagens encaminhadas
 
 ### Frente 2 — Painel do intermediário
@@ -60,6 +94,11 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
 - [x] Ficha completa com documentos por camada; mudar situação (irregular pede observação)
 - [x] Criar ficha sem WhatsApp (API)
 - [x] Formulário de criação de ficha no painel, com convite opcional ao WhatsApp (só com consentimento confirmado)
+- [x] Lead e acompanhamento do cadastro: etapas, atribuição à instituição e linha do tempo (domínio e API)
+- [x] Dados cadastrais da família com origem e confirmação de cada campo (domínio e API)
+- [ ] Caixa de leads: qualificar, atribuir, descartar (#17)
+- [ ] Cadastro de regulamentações e modelos de checklist; checklist próprio de cada ficha (#5, #25)
+- [ ] Agente de IA validador do lead (#26) e roteamento do lead (#27)
 - [x] Autenticação do intermediário e visibilidade por instituição (logins de demonstração no README)
 - [x] Persistência real (PostgreSQL), com memória como alternativa de desenvolvimento
 
@@ -77,7 +116,9 @@ Situações de cada documento: `pendente` → `enviado` → `conferido`, ou `irr
 
 Não implementar sem decisão em `DECISOES.md`: outras UFs; camadas 5 a 7 (fiscal, sanitário, projeto de
 crédito); mapa/perímetro do imóvel; emissão de documentos em nome do agricultor; integração com
-sistemas de bancos ou órgãos; assistente de IA com resposta livre; app nativo.
+sistemas de bancos ou órgãos; assistente de IA com resposta livre ao agricultor ou ao intermediário (a
+única exceção é o agente validador do lead, que só valida e aponta, não altera dados nem orienta, e tem
+saída revisada por humano); app nativo.
 
 ## Perguntas em aberto (afetam o código)
 
