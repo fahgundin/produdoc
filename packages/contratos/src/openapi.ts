@@ -5,6 +5,7 @@ import {
   CriarFichaEntradaSchema,
   EnviarBoasVindasEntradaSchema,
   ErroSchema,
+  FichaAposAtualizarDocumentoSchema,
   FichaDetalheSchema,
   FiltroDeFichasSchema,
   ListaDeFichasSchema,
@@ -29,7 +30,7 @@ import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '2.7.0';
+export const VERSAO_DO_CONTRATO = '2.8.0';
 
 const erro = (description: string) => ({
   description,
@@ -180,7 +181,7 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
     responses: {
       200: {
         description: 'Ficha atualizada',
-        content: { 'application/json': { schema: FichaDetalheSchema } },
+        content: { 'application/json': { schema: FichaAposAtualizarDocumentoSchema } },
       },
       404: erro('Não encontrada'),
       422: erro('Dados inválidos'),

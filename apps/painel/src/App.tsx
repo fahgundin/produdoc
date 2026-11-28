@@ -145,6 +145,7 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
           usuarioId={usuario.id}
           aoVoltar={() => {
             setAberta(null);
+            setAviso(null);
             void recarregar();
           }}
           aoResponder={(texto) =>
@@ -161,14 +162,23 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
               },
             )
           }
-          aoAtualizar={(tipo, situacao, obs) =>
-            api
+          aoAtualizar={(tipo, situacao, obs) => {
+            setAviso(null);
+            return api
               .atualizarDocumento(aberta.id, tipo, situacao, obs)
               .then((ficha) => {
-                if (abertaId.current === ficha.id) setAberta(ficha);
+                if (abertaId.current !== ficha.id) return;
+                setAberta(ficha);
+                setErro(null);
+                if (ficha.avisoNaoEnviado) {
+                  setAviso(
+                    'A mudança foi salva, mas o aviso ao agricultor não foi enviado. ' +
+                      'Avise a família pela resposta no fim da ficha ou por outro contato.',
+                  );
+                }
               })
-              .catch(tratar)
-          }
+              .catch(tratar);
+          }}
         />
       ) : (
         <>

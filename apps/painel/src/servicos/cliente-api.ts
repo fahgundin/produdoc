@@ -1,6 +1,7 @@
 import {
   BoasVindasEnviadasSchema,
   ErroSchema,
+  FichaAposAtualizarDocumentoSchema,
   EventoDaFichaSchema,
   FichaDetalheSchema,
   ListaDeFichasSchema,
@@ -8,6 +9,7 @@ import {
   UsuarioSchema,
   type BoasVindasEnviadasDto,
   type CriarFichaEntradaDto,
+  type FichaAposAtualizarDocumentoDto,
   type FichaDetalheDto,
   type FichaResumoDto,
   type SituacaoDeDocumentoDto,
@@ -74,7 +76,7 @@ export interface ClienteApi {
     tipo: TipoDeDocumentoDto,
     situacao: SituacaoDeDocumentoDto,
     observacao?: string,
-  ): Promise<FichaDetalheDto>;
+  ): Promise<FichaAposAtualizarDocumentoDto>;
   /** Responde ao agricultor pelo mesmo número do WhatsApp; devolve a ficha com a linha do tempo atualizada. */
   responderAoAgricultor(id: string, texto: string): Promise<FichaDetalheDto>;
 }
@@ -144,13 +146,16 @@ export function criarClienteHttp(
           body: JSON.stringify({ consentimentoConfirmado }),
         }),
       ),
-    atualizarDocumento: async (id, tipo, situacao, observacao) =>
-      lerFicha(
-        await pedir(`/fichas/${encodeURIComponent(id)}/documentos/${tipo}`, {
-          method: 'PUT',
-          body: JSON.stringify({ situacao, ...(observacao ? { observacao } : {}) }),
-        }),
-      ),
+    atualizarDocumento: async (id, tipo, situacao, observacao) => {
+      const corpo = await pedir(`/fichas/${encodeURIComponent(id)}/documentos/${tipo}`, {
+        method: 'PUT',
+        body: JSON.stringify({ situacao, ...(observacao ? { observacao } : {}) }),
+      });
+      const { avisoNaoEnviado } = FichaAposAtualizarDocumentoSchema.pick({
+        avisoNaoEnviado: true,
+      }).parse(corpo);
+      return { ...lerFicha(corpo), ...(avisoNaoEnviado ? { avisoNaoEnviado } : {}) };
+    },
     responderAoAgricultor: async (id, texto) =>
       lerFicha(
         await pedir(`/fichas/${encodeURIComponent(id)}/mensagens`, {

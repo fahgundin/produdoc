@@ -86,7 +86,29 @@ describe('AtualizarDocumento', () => {
     });
     const tipos = (await repositorio.buscarPorId('f1'))?.eventos.map((e) => e.tipo).slice(-3);
     expect(tipos).toEqual(['documento-alterado', 'mensagem-recebida', 'mensagem-enviada']);
-    expect(devolvida.eventos.at(-1)?.tipo).toBe('mensagem-enviada');
+    expect(devolvida.ficha.eventos.at(-1)?.tipo).toBe('mensagem-enviada');
+  });
+
+  it('envio que falha não vira erro: a mudança fica salva e o resultado avisa', async () => {
+    const { repositorio, mensageiro, caso } = await montar();
+    mensageiro.enviarTexto = () => Promise.reject(new Error('Evolution fora do ar'));
+    const r = await caso.executar({ ator, fichaId: 'f1', tipo: 'cpf', situacao: 'conferido' });
+    expect(r.avisoNaoEnviado).toBe(true);
+    const salva = await repositorio.buscarPorId('f1');
+    expect(salva?.proximoPasso()?.tipo).toBe('identidade');
+    expect(salva?.eventos.map((e) => e.tipo)).not.toContain('mensagem-enviada');
+  });
+
+  it('aviso enviado, ou desnecessário, não é falha', async () => {
+    const { caso } = await montar();
+    const enviado = await caso.executar({
+      ator,
+      fichaId: 'f1',
+      tipo: 'cpf',
+      situacao: 'conferido',
+    });
+    const semAviso = await caso.executar({ ator, fichaId: 'f1', tipo: 'caf', situacao: 'enviado' });
+    expect([enviado.avisoNaoEnviado, semAviso.avisoNaoEnviado]).toEqual([false, false]);
   });
 
   it('ficha de outra instituição é inexistente para o ator', async () => {

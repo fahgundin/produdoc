@@ -66,6 +66,13 @@ export const FichaDetalheSchema = FichaResumoSchema.extend({
   criadaEm: z.iso.datetime(),
 }).openapi('FichaDetalhe');
 
+export const FichaAposAtualizarDocumentoSchema = FichaDetalheSchema.extend({
+  avisoNaoEnviado: z.boolean().optional().openapi({
+    description:
+      '`true` quando a mudança foi salva mas o aviso ao agricultor não saiu. A API sempre envia o campo.',
+  }),
+}).openapi('FichaAposAtualizarDocumento');
+
 export const ListaDeFichasSchema = z
   .object({ itens: z.array(FichaResumoSchema) })
   .openapi('ListaDeFichas');
@@ -126,6 +133,7 @@ export type SituacaoDeDocumentoDto = z.infer<typeof SituacaoDeDocumentoSchema>;
 export type DocumentoDto = z.infer<typeof DocumentoSchema>;
 export type FichaResumoDto = z.infer<typeof FichaResumoSchema>;
 export type FichaDetalheDto = z.infer<typeof FichaDetalheSchema>;
+export type FichaAposAtualizarDocumentoDto = z.infer<typeof FichaAposAtualizarDocumentoSchema>;
 export type ListaDeFichasDto = z.infer<typeof ListaDeFichasSchema>;
 export type CriarFichaEntradaDto = z.infer<typeof CriarFichaEntradaSchema>;
 export type EnviarBoasVindasEntradaDto = z.infer<typeof EnviarBoasVindasEntradaSchema>;

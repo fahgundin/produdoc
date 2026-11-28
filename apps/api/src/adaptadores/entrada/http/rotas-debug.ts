@@ -234,7 +234,10 @@ export function rotasDeDebug(app: FastifyInstance, d: DependenciasDoDebug) {
             situacao: 'conferido',
           });
         },
-        (f) => ({ fichaId: f.id, acao: `documento ${passo?.tipo ?? ''} conferido` }),
+        (r) => ({
+          fichaId: r.ficha.id,
+          acao: `documento ${passo?.tipo ?? ''} conferido${r.avisoNaoEnviado ? ' (aviso não enviado)' : ''}`,
+        }),
       );
       return execucao;
     };
