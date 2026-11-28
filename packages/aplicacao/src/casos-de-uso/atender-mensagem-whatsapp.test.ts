@@ -108,12 +108,12 @@ describe('AtenderMensagemWhatsApp', () => {
     it('se o envio da resposta falhar, a mensagem fica guardada e o atendimento não estoura', async () => {
       const { repositorio, mensageiro, caso } = montar();
       await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'oi' });
-      mensageiro.enviarTexto = () => Promise.reject(new Error('Meta fora do ar'));
+      mensageiro.enviarTexto = () => Promise.reject(new Error('Evolution fora do ar'));
       const r = await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'ajuda' });
       expect(r).toEqual({
         acao: 'recebida-sem-resposta',
         fichaId: 'ficha-1',
-        motivo: 'Meta fora do ar',
+        motivo: 'Evolution fora do ar',
       });
       const ficha = await repositorio.buscarPorId('ficha-1');
       expect(ficha?.eventos.at(-1)).toMatchObject({ tipo: 'mensagem-recebida', texto: 'ajuda' });
@@ -122,7 +122,7 @@ describe('AtenderMensagemWhatsApp', () => {
 
     it('falha no envio das boas-vindas também mantém a ficha e a primeira mensagem', async () => {
       const { repositorio, mensageiro, caso } = montar();
-      mensageiro.enviarTexto = () => Promise.reject(new Error('Meta fora do ar'));
+      mensageiro.enviarTexto = () => Promise.reject(new Error('Evolution fora do ar'));
       const r = await caso.executar({ tipo: 'texto', telefone: TEL, texto: 'oi' });
       expect(r).toMatchObject({ acao: 'recebida-sem-resposta', fichaId: 'ficha-1' });
       expect((await repositorio.buscarPorId('ficha-1'))?.eventos.at(-1)).toMatchObject({
@@ -130,7 +130,7 @@ describe('AtenderMensagemWhatsApp', () => {
       });
     });
 
-    it('a Meta repetindo a entrega (mesmo id) não duplica a mensagem nem responde de novo', async () => {
+    it('o WhatsApp repetindo a entrega (mesmo id) não duplica a mensagem nem responde de novo', async () => {
       const { repositorio, mensageiro, caso } = montar();
       const mensagem = { tipo: 'texto', id: 'wamid.1', telefone: TEL, texto: 'oi' } as const;
       expect((await caso.executar(mensagem)).acao).toBe('ficha-criada');

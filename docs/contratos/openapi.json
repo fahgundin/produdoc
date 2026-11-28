@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "1.3.0",
+    "version": "2.1.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -1698,121 +1698,81 @@
       "WebhookWhatsApp": {
         "type": "object",
         "properties": {
-          "object": {
-            "type": "string",
-            "enum": [
-              "whatsapp_business_account"
-            ]
+          "event": {
+            "type": "string"
           },
-          "entry": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "changes": {
-                  "type": "array",
-                  "items": {
+          "instance": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "object",
+                "properties": {
+                  "remoteJid": {
+                    "type": "string"
+                  },
+                  "remoteJidAlt": {
+                    "type": "string"
+                  },
+                  "fromMe": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "remoteJid",
+                  "fromMe",
+                  "id"
+                ],
+                "additionalProperties": {}
+              },
+              "pushName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "conversation": {
+                    "type": "string"
+                  },
+                  "extendedTextMessage": {
                     "type": "object",
                     "properties": {
-                      "value": {
-                        "type": "object",
-                        "properties": {
-                          "contacts": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "wa_id": {
-                                  "type": "string"
-                                },
-                                "profile": {
-                                  "type": "object",
-                                  "properties": {
-                                    "name": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "name"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "wa_id"
-                              ],
-                              "additionalProperties": {}
-                            }
-                          },
-                          "messages": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "from": {
-                                  "type": "string"
-                                },
-                                "id": {
-                                  "type": "string"
-                                },
-                                "timestamp": {
-                                  "type": "string"
-                                },
-                                "type": {
-                                  "type": "string"
-                                },
-                                "text": {
-                                  "type": "object",
-                                  "properties": {
-                                    "body": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "body"
-                                  ]
-                                },
-                                "audio": {
-                                  "type": "object",
-                                  "properties": {
-                                    "id": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "id"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "from",
-                                "id",
-                                "timestamp",
-                                "type"
-                              ],
-                              "additionalProperties": {}
-                            }
-                          }
-                        },
-                        "additionalProperties": {}
+                      "text": {
+                        "type": "string"
                       }
                     },
                     "required": [
-                      "value"
+                      "text"
                     ],
                     "additionalProperties": {}
+                  },
+                  "audioMessage": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {}
                   }
-                }
-              },
-              "required": [
-                "changes"
-              ],
-              "additionalProperties": {}
-            }
+                },
+                "additionalProperties": {}
+              }
+            },
+            "additionalProperties": {}
           }
         },
         "required": [
-          "object",
-          "entry"
+          "event",
+          "instance",
+          "data"
         ],
         "additionalProperties": {}
       }
@@ -3106,54 +3066,21 @@
       }
     },
     "/webhooks/whatsapp": {
-      "get": {
-        "tags": [
-          "WhatsApp"
-        ],
-        "summary": "Verificação do webhook pela Meta (hub.challenge)",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "subscribe"
-              ]
-            },
-            "required": true,
-            "name": "hub.mode",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "hub.verify_token",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "hub.challenge",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Devolve hub.challenge em texto"
-          },
-          "403": {
-            "description": "Token inválido"
-          }
-        }
-      },
       "post": {
         "tags": [
           "WhatsApp"
         ],
-        "summary": "Mensagens recebidas do agricultor",
+        "summary": "Eventos da Evolution API (mensagens recebidas do agricultor)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "x-webhook-secret",
+            "in": "header"
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -3165,7 +3092,10 @@
         },
         "responses": {
           "200": {
-            "description": "Recebido (sempre 200 para a Meta não reenviar)"
+            "description": "Recebido; o atendimento acontece depois da resposta"
+          },
+          "401": {
+            "description": "Segredo ausente ou errado"
           }
         }
       }

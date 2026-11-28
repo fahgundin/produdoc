@@ -1,4 +1,3 @@
-import type { Mensageiro } from '@produdoc/aplicacao';
 import {
   CifradorDeSenhaFalso,
   ConsultaDeEmbargosFixa,
@@ -70,7 +69,8 @@ const montar = async (sobrescritas: Partial<Dependencias> = {}) => {
   const mensageiro = new MensageiroEspiao();
   await carregarDadosFicticios(repositorio, new Date('2026-11-28T12:00:00Z'));
   await carregarLoginsDeDemonstracao(usuarios, cifrador);
-  const { app } = montarApp({
+  const { app, webhookOcioso } = montarApp({
+    segredoDoWebhookWhatsApp: SEGREDO_DO_WEBHOOK,
     repositorio,
     usuarios,
     trilha,
@@ -79,7 +79,6 @@ const montar = async (sobrescritas: Partial<Dependencias> = {}) => {
     mensageiro,
     ids: new GeradorDeIdSequencial(),
     relogio: new RelogioFixo(),
-    tokenDeVerificacaoWhatsApp: 'segredo',
     log: false,
     ...sobrescritas,
   });
@@ -102,7 +101,13 @@ const montar = async (sobrescritas: Partial<Dependencias> = {}) => {
       ...opcoes,
       headers: { ...opcoes.headers, authorization: `Bearer ${await entrar(quem)}` },
     });
-  return { app, pedir, mensageiro, trilha };
+  /** Entrega uma mensagem pelo webhook e espera o atendimento, que acontece depois do 200. */
+  const entregar = async (id: string, texto?: string) => {
+    const resposta = await app.inject(webhookDe('5565999990001', id, texto));
+    await webhookOcioso();
+    return resposta;
+  };
+  return { app, pedir, entregar, mensageiro, trilha };
 };
 
 describe('contrato × domínio', () => {
@@ -571,12 +576,12 @@ describe('login e sessão', () => {
     expect(UsuarioSchema.parse(r.json()).papel).toBe('administrador-da-instituicao');
   });
 
-  it('webhook e saúde continuam públicos', async () => {
+  it('saúde é pública e o webhook não usa sessão, e sim o segredo próprio', async () => {
     const { app } = await montar();
     expect((await app.inject({ url: '/saude' })).statusCode).toBe(200);
     expect(
       (await app.inject({ method: 'POST', url: '/webhooks/whatsapp', payload: {} })).statusCode,
-    ).toBe(200);
+    ).toBe(401);
   });
 });
 
@@ -627,99 +632,6 @@ describe('trilha de acesso', () => {
     ]);
     const negado = await pedir({ url: '/fichas/demo-1/acessos' });
     expect(negado.statusCode).toBe(403);
-  });
-});
-
-describe('webhook do WhatsApp', () => {
-  it('verificação: devolve o challenge só com o token certo', async () => {
-    const { app } = await montar();
-    const ok = await app.inject({
-      method: 'GET',
-      url: '/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=segredo&hub.challenge=abc',
-    });
-    expect(ok.body).toBe('abc');
-    const negado = await app.inject({
-      method: 'GET',
-      url: '/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=errado&hub.challenge=abc',
-    });
-    expect(negado.statusCode).toBe(403);
-  });
-
-  it('mensagem de número novo cria ficha e responde; payload fora do contrato não derruba', async () => {
-    const { app, mensageiro } = await montar();
-    const r = await app.inject({
-      method: 'POST',
-      url: '/webhooks/whatsapp',
-      payload: {
-        object: 'whatsapp_business_account',
-        entry: [
-          {
-            changes: [
-              {
-                value: {
-                  contacts: [{ wa_id: '5565999990077', profile: { name: 'Seu Zé' } }],
-                  messages: [
-                    {
-                      from: '5565999990077',
-                      id: 'w1',
-                      timestamp: '1',
-                      type: 'text',
-                      text: { body: 'oi' },
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-      },
-    });
-    expect(r.statusCode).toBe(200);
-    expect(mensageiro.enviadas[0]?.telefone).toBe('5565999990077');
-
-    const lixo = await app.inject({
-      method: 'POST',
-      url: '/webhooks/whatsapp',
-      payload: { foo: 1 },
-    });
-    expect(lixo.statusCode).toBe(200);
-  });
-  it('lote com duas mensagens: a primeira falha, a segunda é atendida, e a resposta é 200 (sem debug)', async () => {
-    const enviadas: { telefone: string; texto: string }[] = [];
-    const mensageiro: Mensageiro = {
-      async enviarTexto(telefone, texto) {
-        if (telefone === '5565999990077') throw new Error('Meta fora do ar');
-        enviadas.push({ telefone, texto });
-      },
-    };
-    const { app } = await montar({ mensageiro });
-    const mensagem = (from: string, id: string) => ({
-      from,
-      id,
-      timestamp: '1',
-      type: 'text',
-      text: { body: 'oi' },
-    });
-    const r = await app.inject({
-      method: 'POST',
-      url: '/webhooks/whatsapp',
-      payload: {
-        object: 'whatsapp_business_account',
-        entry: [
-          {
-            changes: [
-              {
-                value: {
-                  messages: [mensagem('5565999990077', 'a'), mensagem('5565999990001', 'b')],
-                },
-              },
-            ],
-          },
-        ],
-      },
-    });
-    expect(r.statusCode).toBe(200);
-    expect(enviadas.map((e) => e.telefone)).toEqual(['5565999990001']);
   });
 });
 
@@ -792,32 +704,28 @@ describe('POST /fichas/:id/checagens/embargo', () => {
   });
 });
 
-const webhookDe = (telefone: string, mensagem: Record<string, unknown>) => ({
-  object: 'whatsapp_business_account',
-  entry: [
-    {
-      changes: [
-        {
-          value: {
-            messages: [{ from: telefone, id: 'w1', timestamp: '1', ...mensagem }],
-          },
-        },
-      ],
+const SEGREDO_DO_WEBHOOK = 'segredo-de-teste';
+
+/** Requisição do webhook da Evolution com uma mensagem de texto ou de áudio. */
+const webhookDe = (telefone: string, id: string, texto?: string): InjectOptions => ({
+  method: 'POST',
+  url: '/webhooks/whatsapp',
+  headers: { 'x-webhook-secret': SEGREDO_DO_WEBHOOK },
+  payload: {
+    event: 'messages.upsert',
+    instance: 'produdoc',
+    data: {
+      key: { remoteJid: `${telefone}@s.whatsapp.net`, fromMe: false, id },
+      message: texto === undefined ? { audioMessage: {} } : { conversation: texto },
     },
-  ],
+  },
 });
 
 describe('linha do tempo da ficha (#21)', () => {
   it('traz mensagens recebidas (texto e transcrição) e enviadas, mudanças de documento e de campo, com autor e data', async () => {
-    const { app, pedir } = await montar();
-    const receber = (mensagem: Record<string, unknown>) =>
-      app.inject({
-        method: 'POST',
-        url: '/webhooks/whatsapp',
-        payload: webhookDe('5565999990001', mensagem),
-      });
-    await receber({ id: 'wamid.1', type: 'text', text: { body: 'Bom dia' } });
-    await receber({ id: 'wamid.2', type: 'audio', audio: { id: 'midia-1' } });
+    const { pedir, entregar } = await montar();
+    await entregar('MSG1', 'Bom dia');
+    await entregar('MSG2');
     await pedir({
       method: 'PUT',
       url: '/fichas/demo-1/documentos/car',
@@ -856,19 +764,11 @@ describe('linha do tempo da ficha (#21)', () => {
   });
 
   it('mensagem encaminhada fica em destaque na fila e na ficha até uma pessoa responder', async () => {
-    const { app, pedir } = await montar();
+    const { pedir, entregar } = await montar();
     const antes = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
     expect(antes.aguardandoResposta).toBe(false);
 
-    await app.inject({
-      method: 'POST',
-      url: '/webhooks/whatsapp',
-      payload: webhookDe('5565999990001', {
-        id: 'wamid.3',
-        type: 'text',
-        text: { body: 'socorro' },
-      }),
-    });
+    await entregar('MSG3', 'socorro');
     const fila = ListaDeFichasSchema.parse((await pedir({ url: '/fichas' })).json());
     expect(fila.itens.filter((f) => f.aguardandoResposta).map((f) => f.id)).toEqual([
       'demo-3',
@@ -939,16 +839,8 @@ describe('linha do tempo da ficha (#21)', () => {
 
   describe('LGPD: CPF digitado em mensagem não volta pela API', () => {
     it('mensagem recebida do agricultor sai mascarada em GET /fichas/:id', async () => {
-      const { app, pedir } = await montar();
-      await app.inject({
-        method: 'POST',
-        url: '/webhooks/whatsapp',
-        payload: webhookDe('5565999990001', {
-          id: 'wamid.cpf',
-          type: 'text',
-          text: { body: 'meu cpf é 529.982.247-25 ou 52998224725' },
-        }),
-      });
+      const { pedir, entregar } = await montar();
+      await entregar('MSG-CPF', 'meu cpf é 529.982.247-25 ou 52998224725');
       const r = await pedir({ url: '/fichas/demo-1' });
       const corpo = r.body;
       expect(corpo).not.toContain('52998224725');
@@ -979,17 +871,10 @@ describe('linha do tempo da ficha (#21)', () => {
 });
 
 describe('webhook: entrega repetida e falha do bot (#21)', () => {
-  const entregar = (app: Awaited<ReturnType<typeof montar>>['app'], id: string, texto: string) =>
-    app.inject({
-      method: 'POST',
-      url: '/webhooks/whatsapp',
-      payload: webhookDe('5565999990001', { id, type: 'text', text: { body: texto } }),
-    });
-
-  it('a Meta reenviando o mesmo id não duplica a mensagem na linha do tempo', async () => {
-    const { app, pedir, mensageiro } = await montar();
-    expect((await entregar(app, 'wamid.7', 'oi')).statusCode).toBe(200);
-    expect((await entregar(app, 'wamid.7', 'oi')).statusCode).toBe(200);
+  it('a mesma entrega duas vezes não duplica a mensagem na linha do tempo', async () => {
+    const { pedir, entregar, mensageiro } = await montar();
+    expect((await entregar('MSG7', 'oi')).statusCode).toBe(200);
+    expect((await entregar('MSG7', 'oi')).statusCode).toBe(200);
     const eventos = FichaDetalheSchema.parse(
       (await pedir({ url: '/fichas/demo-1' })).json(),
     ).eventos;
@@ -999,10 +884,10 @@ describe('webhook: entrega repetida e falha do bot (#21)', () => {
     expect(mensageiro.enviadas).toHaveLength(1);
   });
 
-  it('responde 200 mesmo se o envio da resposta do bot falhar, e a mensagem fica guardada', async () => {
-    const { app, pedir, mensageiro } = await montar();
-    mensageiro.enviarTexto = () => Promise.reject(new Error('Meta fora do ar'));
-    expect((await entregar(app, 'wamid.8', 'socorro')).statusCode).toBe(200);
+  it('se o envio da resposta do bot falhar, a mensagem fica guardada', async () => {
+    const { pedir, entregar, mensageiro } = await montar();
+    mensageiro.enviarTexto = () => Promise.reject(new Error('Evolution fora do ar'));
+    expect((await entregar('MSG8', 'socorro')).statusCode).toBe(200);
     const ficha = FichaDetalheSchema.parse((await pedir({ url: '/fichas/demo-1' })).json());
     expect(ficha.aguardandoResposta).toBe(true);
     expect(ficha.eventos.at(-1)).toMatchObject({ tipo: 'mensagem-recebida', texto: 'socorro' });

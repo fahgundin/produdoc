@@ -1,0 +1,166 @@
+import {
+  GeradorDeIdSequencial,
+  MensageiroEspiao,
+  RelogioFixo,
+  RepositorioDeFichasEmMemoria,
+} from '@produdoc/aplicacao/testes';
+import { describe, expect, it } from 'vitest';
+import { montarApp, type Dependencias } from '../src/composicao';
+
+const SEGREDO = 'segredo-de-teste';
+
+const montar = (sobrescritas: Partial<Dependencias> = {}) => {
+  const mensageiro = new MensageiroEspiao();
+  const repositorio = new RepositorioDeFichasEmMemoria();
+  const montado = montarApp({
+    repositorio,
+    mensageiro,
+    ids: new GeradorDeIdSequencial(),
+    relogio: new RelogioFixo(),
+    segredoDoWebhookWhatsApp: SEGREDO,
+    log: false,
+    ...sobrescritas,
+  });
+  const entregar = async (payload: object, segredo: string | undefined = SEGREDO) => {
+    const resposta = await montado.app.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      headers: segredo === undefined ? {} : { 'x-webhook-secret': segredo },
+      payload,
+    });
+    await montado.webhookOcioso();
+    return resposta;
+  };
+  return { ...montado, mensageiro, repositorio, entregar };
+};
+
+let sequencia = 0;
+const upsert = (
+  chave: Record<string, unknown> = {},
+  message: Record<string, unknown> = { conversation: 'oi' },
+) => ({
+  event: 'messages.upsert',
+  instance: 'produdoc',
+  data: {
+    key: {
+      remoteJid: '556599990077@s.whatsapp.net',
+      fromMe: false,
+      id: `MSG${(sequencia += 1)}`,
+      ...chave,
+    },
+    pushName: 'Seu Zé',
+    message,
+  },
+});
+
+describe('webhook da Evolution API', () => {
+  it('número novo cria ficha e responde ao identificador recebido, sem o nono dígito', async () => {
+    const { entregar, mensageiro, repositorio } = montar();
+    expect((await entregar(upsert())).statusCode).toBe(200);
+    expect(mensageiro.enviadas.map((m) => m.telefone)).toEqual(['556599990077']);
+    const ficha = await repositorio.buscarPorTelefone('5565999990077');
+    expect(ficha?.nomeResponsavel).toBe('Seu Zé');
+  });
+
+  it.each([
+    ['sem segredo', ''],
+    ['com segredo errado', 'outro'],
+  ])('recusa requisição %s', async (_, segredo) => {
+    const { entregar, mensageiro } = montar();
+    expect((await entregar(upsert(), segredo)).statusCode).toBe(401);
+    expect(mensageiro.enviadas).toEqual([]);
+  });
+
+  it('sem segredo configurado, recusa tudo', async () => {
+    const { entregar } = montar({ segredoDoWebhookWhatsApp: '' });
+    expect((await entregar(upsert(), '')).statusCode).toBe(401);
+  });
+
+  it.each([
+    ['enviada por nós', upsert({ fromMe: true })],
+    ['de grupo', upsert({ remoteJid: '120363000000000000@g.us' })],
+    ['de status', upsert({ remoteJid: 'status@broadcast' })],
+    ['só com LID, sem telefone', upsert({ remoteJid: '123456789012345@lid' })],
+    ['de tipo não suportado', upsert({}, { imageMessage: { mimetype: 'image/jpeg' } })],
+    [
+      'de outro evento',
+      { event: 'connection.update', instance: 'produdoc', data: { state: 'open' } },
+    ],
+    ['fora do contrato', { foo: 1 }],
+  ])('responde 200 e ignora mensagem %s', async (_, payload) => {
+    const { entregar, mensageiro } = montar();
+    expect((await entregar(payload)).statusCode).toBe(200);
+    expect(mensageiro.enviadas).toEqual([]);
+  });
+
+  it('com LID, usa o telefone de remoteJidAlt', async () => {
+    const { entregar, mensageiro } = montar();
+    await entregar(
+      upsert({ remoteJid: '123456789012345@lid', remoteJidAlt: '556599990088@s.whatsapp.net' }),
+    );
+    expect(mensageiro.enviadas[0]?.telefone).toBe('556599990088');
+  });
+
+  it('reconhece texto estendido e áudio', async () => {
+    const { entregar, mensageiro } = montar();
+    await entregar(upsert({}, { extendedTextMessage: { text: 'oi' } }));
+    await entregar(
+      upsert({ remoteJid: '556599990066@s.whatsapp.net' }, { audioMessage: { ptt: true } }),
+    );
+    expect(mensageiro.enviadas.map((m) => m.telefone)).toEqual(['556599990077', '556599990066']);
+  });
+
+  it('não atende duas vezes o mesmo key.id', async () => {
+    const { entregar, mensageiro } = montar();
+    const payload = upsert();
+    await entregar(payload);
+    expect((await entregar(payload)).statusCode).toBe(200);
+    expect(mensageiro.enviadas).toHaveLength(1);
+  });
+
+  it('responde 200 antes de terminar o atendimento, e atende na ordem de chegada', async () => {
+    let liberar = () => {};
+    const trava = new Promise<void>((ok) => (liberar = ok));
+    const enviadas: string[] = [];
+    const { app, webhookOcioso } = montar({
+      mensageiro: {
+        enviarTexto: async (telefone) => {
+          await trava;
+          enviadas.push(telefone);
+        },
+      },
+    });
+    for (const remoteJid of ['556599990001@s.whatsapp.net', '556599990002@s.whatsapp.net']) {
+      const resposta = await app.inject({
+        method: 'POST',
+        url: '/webhooks/whatsapp',
+        headers: { 'x-webhook-secret': SEGREDO },
+        payload: upsert({ remoteJid }),
+      });
+      expect(resposta.statusCode).toBe(200);
+    }
+    expect(enviadas).toEqual([]);
+    liberar();
+    await webhookOcioso();
+    expect(enviadas).toEqual(['556599990001', '556599990002']);
+  });
+
+  it('falha em uma mensagem não impede a seguinte', async () => {
+    let falhar = true;
+    const enviadas: string[] = [];
+    const { entregar } = montar({
+      mensageiro: {
+        enviarTexto: async (telefone) => {
+          if (falhar) {
+            falhar = false;
+            throw new Error('falha no envio');
+          }
+          enviadas.push(telefone);
+        },
+      },
+    });
+    await entregar(upsert());
+    await entregar(upsert({ remoteJid: '556599990066@s.whatsapp.net' }));
+    expect(enviadas).toEqual(['556599990066']);
+  });
+});

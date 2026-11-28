@@ -55,9 +55,9 @@ describe('ResponderAoAgricultor', () => {
 
   it('se o envio falhar, nada entra na linha do tempo e o destaque continua', async () => {
     const { repositorio, mensageiro, caso } = await montar();
-    mensageiro.enviarTexto = () => Promise.reject(new Error('Meta fora do ar'));
+    mensageiro.enviarTexto = () => Promise.reject(new Error('Evolution fora do ar'));
     await expect(caso.executar({ ator, fichaId: 'f1', texto: 'Oi' })).rejects.toThrow(
-      'Meta fora do ar',
+      'Evolution fora do ar',
     );
     const ficha = await repositorio.buscarPorId('f1');
     expect(ficha?.eventos.some((e) => e.tipo === 'mensagem-enviada')).toBe(false);

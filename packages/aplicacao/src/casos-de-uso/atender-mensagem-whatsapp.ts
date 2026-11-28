@@ -6,7 +6,7 @@ import type { RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 import type { Transcritor } from '../portas/transcritor';
 import { textoDoProximoPasso } from './textos';
 
-/** `id`: identificador da mensagem no WhatsApp; a Meta repete a entrega quando não recebe 200. */
+/** `id`: identificador da mensagem no WhatsApp; a mesma mensagem pode ser entregue mais de uma vez. */
 export type MensagemRecebida =
   | { tipo: 'texto'; id?: string; telefone: string; nomePerfil?: string; texto: string }
   | {
@@ -51,7 +51,7 @@ export class AtenderMensagemWhatsApp {
       throw erro;
     }
 
-    // Entrega repetida da Meta: já está na linha do tempo, não registra nem responde de novo.
+    // Entrega repetida: já está na linha do tempo, não registra nem responde de novo.
     const primeira = await this.repositorio.buscarPorTelefone(telefone);
     if (mensagem.id && primeira?.jaRegistrouMensagem(mensagem.id)) {
       return { acao: 'ignorada', motivo: 'MENSAGEM_JA_PROCESSADA' };
@@ -70,8 +70,8 @@ export class AtenderMensagemWhatsApp {
     const agora = () => this.relogio.agora();
     const idExterno = mensagem.id ? { idExterno: mensagem.id } : {};
     // Cada mensagem recebida e cada resposta do bot entram na linha do tempo da ficha (#21).
-    // A recebida é salva antes de responder: se o envio falhar, a mensagem não se perde, e o webhook
-    // responde 200 mesmo assim (devolve o motivo da falha, sem o conteúdo, para o log).
+    // A recebida é salva antes de responder: se o envio falhar, a mensagem não se perde
+    // (o resultado devolve o motivo da falha, sem o conteúdo, para o log).
     // Depois do envio a ficha é relida: o painel pode ter gravado durante a chamada de rede.
     const responder = async (
       ficha: FichaFamilia,

@@ -2,7 +2,7 @@
 
 Há dois tipos de contrato no projeto, e os dois são documentados e testados.
 
-## 1. Contrato HTTP (API ↔ painel, API ↔ Meta)
+## 1. Contrato HTTP (API ↔ painel, API ↔ Evolution API)
 
 - **Fonte da verdade:** schemas Zod em [`packages/contratos/src`](../../packages/contratos/src).
 - **Documento gerado:** [`openapi.json`](openapi.json) (OpenAPI 3.1), gerado por `pnpm contratos:gerar`.
@@ -17,7 +17,8 @@ Há dois tipos de contrato no projeto, e os dois são documentados e testados.
 ### Autenticação (desde a v1.0.0)
 
 Todas as rotas do painel exigem `Authorization: Bearer <token>`, obtido em `POST /sessoes`. Sem sessão
-válida: **401 `SESSAO_INVALIDA`**. Públicas: `POST /sessoes`, `/webhooks/whatsapp` e `/saude`.
+válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/webhooks/whatsapp`
+(este exige o cabeçalho `x-webhook-secret`).
 
 - Cada intermediário vê as fichas da **própria instituição** e os **leads da fila geral** (fichas sem
   instituição que já passaram da validação). Ficha de outra instituição responde **404**, para não revelar
@@ -27,7 +28,7 @@ válida: **401 `SESSAO_INVALIDA`**. Públicas: `POST /sessoes`, `/webhooks/whats
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v1.3.0)
+### Rotas (v2.1.0)
 
 | Método | Rota                             | Quem usa       | Descrição                                                                                                                                                      |
 | ------ | -------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -38,8 +39,7 @@ válida: **401 `SESSAO_INVALIDA`**. Públicas: `POST /sessoes`, `/webhooks/whats
 | PUT    | `/fichas/{id}/documentos/{tipo}` | painel         | muda situação; avisa o agricultor se o próximo passo mudar                                                                                                     |
 | POST   | `/fichas/{id}/mensagens`         | painel         | responde ao agricultor pelo mesmo número do WhatsApp (201, 404, 422)                                                                                           |
 | POST   | `/fichas/{id}/checagens/embargo` | painel         | checa o embargo do Ibama pelo CPF da ficha e grava `consulta-embargo` (200, 404, 422 `CPF_NAO_INFORMADO`, 503 `BASE_DE_EMBARGOS_INDISPONIVEL`); desde a v1.1.0 |
-| GET    | `/webhooks/whatsapp`             | Meta           | verificação (`hub.challenge`)                                                                                                                                  |
-| POST   | `/webhooks/whatsapp`             | Meta           | mensagens recebidas; responde sempre 200                                                                                                                       |
+| POST   | `/webhooks/whatsapp`             | Evolution      | eventos da instância; 200 antes de atender, 401 sem o segredo; desde a v2.0.0                                                                                  |
 | GET    | `/saude`                         | infraestrutura | `{ ok: true }`                                                                                                                                                 |
 
 Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis: `FICHA_NAO_ENCONTRADA`,
@@ -71,9 +71,9 @@ mostrar cada erro no campo certo.
 `eventos`, a linha do tempo, do mais antigo ao mais novo. O `autor` de cada evento é o usuário da sessão
 (até a v0.3.0 ele vinha no corpo), `sistema` (bot e automações) ou `agricultor` (mensagem recebida).
 
-### Linha do tempo (v1.3.0, #21)
+### Linha do tempo (v2.1.0, #21)
 
-Tipos de evento: `ficha-criada`, `etapa-alterada`, `ficha-atribuida`, `boas-vindas-enviada` (v1.2.0) e, desde a v1.3.0,
+Tipos de evento: `ficha-criada`, `etapa-alterada`, `ficha-atribuida`, `boas-vindas-enviada` (v1.2.0) e, desde a v2.1.0,
 `mensagem-recebida` (`formato`: `texto` ou `transcricao`, esta é rascunho), `mensagem-enviada`
 (`automatica`: `true` para o bot e avisos), `documento-alterado` (`documento`, `de`, `para`) e
 `dado-alterado` (`campo`, `acao`: `registrado` ou `confirmado`; **nunca traz o valor**, porque pode ser CPF).
@@ -89,9 +89,10 @@ Tipos de evento: `ficha-criada`, `etapa-alterada`, `ficha-atribuida`, `boas-vind
   mascarada (`***.982.247-**`) antes de entrar na linha do tempo, na mensagem do agricultor e na do
   intermediário (a mensagem enviada ao agricultor sai como foi escrita). Telefone com DDD, que também
   tem 11 dígitos, é mascarado junto: preferimos errar para o lado da privacidade.
-- **Webhook do WhatsApp:** cada mensagem recebida guarda o id da Meta (`idExterno`, interno, não vai no
-  contrato HTTP) e uma entrega repetida do mesmo id é ignorada. Depois de salvar a mensagem, o webhook
-  responde 200 mesmo que a resposta do bot falhe (a falha vai para o log sem o texto da mensagem).
+- **Webhook do WhatsApp:** cada mensagem recebida guarda o `key.id` da Evolution (`idExterno`, interno),
+  e uma entrega repetida do mesmo id é ignorada mesmo depois de reiniciar a API (os ids em memória da
+  ADR 0009 continuam valendo). Se a resposta do bot falhar, a mensagem recebida fica na ficha e a falha
+  vai para o log sem o texto.
 - **Falhas e concorrência:** se o envio der certo e o salvamento falhar, a mensagem saiu mas não fica na
   linha do tempo (caixa de saída/outbox virá com a persistência real, #15). Depois de enviar, a ficha é
   relida e o evento é aplicado sobre a versão mais recente, para não apagar o que o webhook gravou durante
@@ -131,14 +132,14 @@ conhecido e malformado continua sendo erro de contrato.
 As interfaces em [`packages/aplicacao/src/portas`](../../packages/aplicacao/src/portas) são o contrato
 entre o núcleo e a infraestrutura. Cada porta tem um comentário com o que garante.
 
-| Porta                     | Garante                                                                                                                | Adaptadores                                           |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `RepositorioDeFichas`     | salvar/buscar por id e telefone/listar com filtro; devolve cópias (sem referência compartilhada)                       | em memória (MVP)                                      |
-| `Mensageiro`              | envia texto a um telefone no formato `55DDDNÚMERO`                                                                     | console (dev), espião (teste)                         |
-| `ConsultaDeEmbargos`      | embargos ativos do Ibama por CPF sobre base já carregada, com a data da base; base ausente = erro, nunca "sem embargo" | arquivo indexado (`embargos:atualizar`), fixo (teste) |
-| `ConsentimentoDeConsulta` | se a ficha consentiu com consultas automáticas (#9)                                                                    | nenhum consentimento (até a #9), fixo (teste)         |
-| `Transcritor`             | devolve texto de um áudio; o resultado é **rascunho**                                                                  | indisponível (MVP), fixo (teste)                      |
-| `Relogio`, `GeradorDeId`  | tempo e ids injetáveis para testes determinísticos                                                                     | sistema/UUID, fixo/sequencial                         |
+| Porta                     | Garante                                                                                                                     | Adaptadores                                           |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `RepositorioDeFichas`     | salvar/buscar por id e telefone (com ou sem o nono dígito)/listar com filtro; devolve cópias (sem referência compartilhada) | em memória (MVP)                                      |
+| `Mensageiro`              | envia texto a um telefone no formato `55DDDNÚMERO` (com ou sem o nono dígito)                                               | Evolution API, console (dev), espião (teste)          |
+| `ConsultaDeEmbargos`      | embargos ativos do Ibama por CPF sobre base já carregada, com a data da base; base ausente = erro, nunca "sem embargo"      | arquivo indexado (`embargos:atualizar`), fixo (teste) |
+| `ConsentimentoDeConsulta` | se a ficha consentiu com consultas automáticas (#9)                                                                         | nenhum consentimento (até a #9), fixo (teste)         |
+| `Transcritor`             | devolve texto de um áudio; o resultado é **rascunho**                                                                       | indisponível (MVP), fixo (teste)                      |
+| `Relogio`, `GeradorDeId`  | tempo e ids injetáveis para testes determinísticos                                                                          | sistema/UUID, fixo/sequencial                         |
 
 Mudar a assinatura de uma porta exige atualizar todos os adaptadores e dublês no mesmo PR.
 Adaptador novo de persistência tem de passar na bateria `apps/api/test/contratos-das-portas.ts`, que roda contra a memória e o PostgreSQL ([docs/persistencia.md](../persistencia.md)).

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { setTimeout as esperar } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import {
   AcessoAFichas,
@@ -50,6 +51,7 @@ import {
 import { ConsultaDeEmbargosEmArquivo } from './adaptadores/saida/embargos-ibama/consulta-em-arquivo';
 import { SemConsentimentoRegistrado } from './adaptadores/saida/sem-consentimento-registrado';
 import { MensageiroConsole } from './adaptadores/saida/mensageiro-console';
+import { MensageiroEvolution } from './adaptadores/saida/mensageiro-evolution';
 import { SessoesAssinadas } from './adaptadores/saida/sessoes-assinadas';
 import { TranscritorIndisponivel } from './adaptadores/saida/transcritor-indisponivel';
 import { Diagnostico, type AdaptadorDiagnosticavel } from './desenvolvimento/diagnostico';
@@ -95,6 +97,30 @@ export function configDoDebug(env: Record<string, string | undefined>): ConfigDo
   };
 }
 
+/** `WHATSAPP_MODO`: `console` (padrão, nada é enviado) ou `evolution`. Configuração incompleta não sobe. */
+export function mensageiroDoAmbiente(
+  env: Record<string, string | undefined>,
+  relogio: Relogio,
+): Mensageiro {
+  const modo = env.WHATSAPP_MODO || 'console';
+  if (modo === 'console') return new MensageiroConsole();
+  if (modo !== 'evolution') throw new Error('WHATSAPP_MODO deve ser "console" ou "evolution"');
+  const exigir = (nome: string) => {
+    const valor = env[nome];
+    if (!valor) throw new Error(`WHATSAPP_MODO=evolution exige ${nome}`);
+    return valor;
+  };
+  exigir('EVOLUTION_WEBHOOK_SECRET');
+  return new MensageiroEvolution(
+    {
+      url: exigir('EVOLUTION_URL'),
+      apiKey: exigir('EVOLUTION_API_KEY'),
+      instancia: exigir('EVOLUTION_INSTANCIA'),
+    },
+    { relogio, esperar, aleatorio: Math.random },
+  );
+}
+
 export interface Dependencias {
   repositorio: RepositorioDeFichas;
   usuarios: RepositorioDeUsuarios;
@@ -107,7 +133,8 @@ export interface Dependencias {
   transcritor: Transcritor;
   relogio: Relogio;
   ids: GeradorDeId;
-  tokenDeVerificacaoWhatsApp: string;
+  /** Segredo que a Evolution manda no cabeçalho `x-webhook-secret`; vazio recusa tudo. */
+  segredoDoWebhookWhatsApp: string;
   log: boolean;
   debug: ConfigDoDebug;
   /** Como a persistência aparece no diagnóstico do debug (o servidor informa quando usa PostgreSQL). */
@@ -134,13 +161,13 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     trilha: new TrilhaDeAuditoriaEmMemoria(),
     cifrador: new CifradorScrypt(),
     sessoes: new SessoesAssinadas(segredoDaSessao(), relogio),
-    mensageiro: new MensageiroConsole(),
+    mensageiro: sobrescritas.mensageiro ?? mensageiroDoAmbiente(process.env, relogio),
     consultaDeEmbargos: new ConsultaDeEmbargosEmArquivo(caminhoDaBaseDeEmbargos()),
     consentimento: new SemConsentimentoRegistrado(),
     transcritor: new TranscritorIndisponivel(),
     relogio,
     ids: new GeradorDeUuid(),
-    tokenDeVerificacaoWhatsApp: process.env.WHATSAPP_VERIFY_TOKEN ?? 'dev',
+    segredoDoWebhookWhatsApp: process.env.EVOLUTION_WEBHOOK_SECRET ?? '',
     log: true,
     debug: { habilitado: false, painelUrl: 'http://localhost:5173' },
     diagnosticoDaPersistencia: {
@@ -163,7 +190,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
   app.setErrorHandler(tratarErro);
   app.get('/saude', async () => ({ ok: true }));
 
-  // Públicas: login e webhook do WhatsApp (este terá assinatura da Meta na #8).
+  // Sem sessão: login e webhook do WhatsApp (este exige o segredo da Evolution).
   rotasDeSessao(app, { entrar: new Entrar(d.usuarios, d.cifrador, d.sessoes) });
   const atender = new AtenderMensagemWhatsApp(
     d.repositorio,
@@ -172,7 +199,8 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     d.ids,
     d.relogio,
   );
-  rotasDoWhatsApp(app, { atender, tokenDeVerificacao: d.tokenDeVerificacaoWhatsApp });
+  const webhook = rotasDoWhatsApp(app, { atender, segredo: d.segredoDoWebhookWhatsApp });
+  app.addHook('onClose', webhook.ocioso);
   const atualizarDocumento = new AtualizarDocumento(acesso, d.mensageiro, d.relogio);
 
   // Painel: tudo exige sessão.
@@ -213,7 +241,12 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     });
   }
 
-  return { app, dependencias: d, debug: ferramentasDeDebug?.estado };
+  return {
+    app,
+    dependencias: d,
+    debug: ferramentasDeDebug?.estado,
+    webhookOcioso: webhook.ocioso,
+  };
 }
 
 function prepararDebug(d: Dependencias) {
@@ -229,8 +262,7 @@ function prepararDebug(d: Dependencias) {
         porta: 'mensageiro (WhatsApp)',
         adaptador: 'desenvolvimento: guarda as respostas, não envia',
         tipo: 'simulado',
-        observacao:
-          'Adaptador real de WhatsApp (Evolution API, #8) ainda não implementado; nada é enviado de verdade',
+        observacao: 'Com o debug ligado nada é enviado, mesmo com WHATSAPP_MODO=evolution',
       },
       {
         porta: 'transcritor de áudio',

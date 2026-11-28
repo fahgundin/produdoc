@@ -359,7 +359,7 @@ export class FichaFamilia {
     this._atualizadaEm = agora;
   }
 
-  /** Esta mensagem do WhatsApp (id da Meta) já foi registrada na linha do tempo? */
+  /** Esta mensagem do WhatsApp (id do WhatsApp) já foi registrada na linha do tempo? */
   jaRegistrouMensagem(idExterno: string): boolean {
     return this._eventos.some((e) => e.tipo === 'mensagem-recebida' && e.idExterno === idExterno);
   }

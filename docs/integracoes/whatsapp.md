@@ -31,7 +31,7 @@ Níveis de confiança: **[código]** lido no código-fonte da v2.3.8; **[docs]**
 - `sendText` com `{ "number", "text", "delay" }` para o número **sem o nono dígito** devolveu HTTP 201
   com status `PENDING`, e a mensagem chegou ao destinatário.
 
-## Regras de envio (para a #8)
+## Regras de envio
 
 Para o número não se comportar como robô de disparo. Reduzem o risco, mas não o eliminam.
 
@@ -91,6 +91,9 @@ Corpo enviado **[código]**:
 - O remetente pode vir como `@lid` (identificador que não é o telefone). A v2.3.8 troca por
   `remoteJidAlt` quando ele existe; há problemas abertos sobre isso. **[código]** [7]
 - O corpo pode levar a chave da instância em `apikey`: **nunca registrar o corpo inteiro no log**.
+
+**Na nossa API (#8):** configurar o webhook com `base64: false`, só o evento `MESSAGES_UPSERT` e
+`headers: { "x-webhook-secret": "<EVOLUTION_WEBHOOK_SECRET>" }`.
 
 **Autenticação.** Não há assinatura do corpo como na API oficial. Dá para configurar cabeçalhos
 próprios em `headers`; com a chave `jwt_key`, a Evolution gera um `Authorization: Bearer <JWT>`.
@@ -153,7 +156,7 @@ Não salvar mensagens pode impedir o download de mídia pela opção 2, que busc
 | `EVOLUTION_INSTANCIA`      | nome da instância                 |
 | `EVOLUTION_WEBHOOK_SECRET` | validar quem chama nosso webhook  |
 
-Listadas no `.env.exemplo`, comentadas até a #8 passar a lê-las.
+Listadas no `.env.exemplo`.
 
 ## Ainda a confirmar
 

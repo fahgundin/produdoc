@@ -72,7 +72,7 @@ Definição única em `apps/api/src/dados-ficticios.ts`: fichas `demo-*`, os tel
 | **Ficha vinculada** | etapa, próximo passo, instituição e link para abrir a ficha no painel do intermediário (`?ficha=<id>`)                                                                                                                                                                                                                                                 |
 | **Execuções**       | correlação, etapas (`fichas.salvar`, `mensageiro.enviarTexto`...), duração, resultado e erro                                                                                                                                                                                                                                                           |
 
-A mensagem simulada vira um payload no formato da Meta e passa pela **mesma** função do webhook real
+A mensagem simulada vira um payload no formato da Evolution e passa pela **mesma** função do webhook real
 (`processarWebhook`). As ações do intermediário passam pelos **mesmos** casos de uso do painel. Não há
 regra de negócio duplicada no debug.
 
@@ -95,8 +95,8 @@ Reiniciar a API volta as fichas `demo-*` ao estado inicial e limpa conversas e e
 - **Execução ✔ com etapas ✔:** o fluxo inteiro funcionou.
 - **Execução ✖ com `mensageiro.enviarTexto` ✖:** a ficha foi gravada, mas a resposta não saiu. Com a
   falha simulada, isso é esperado. O webhook real continua respondendo 200 e segue com as próximas
-  mensagens, para a Meta não reenviar o lote inteiro (risco registrado em `DECISOES.md`: uma queda do
-  banco perde a mensagem; o log avisa quantas falharam no lote).
+  mensagens, para a Evolution não reenviar (risco registrado em `DECISOES.md`: uma queda do banco
+  perde a mensagem; o log avisa cada mensagem perdida).
 - **Execução ✖ com `transcritor.transcrever` ✖:** o áudio não foi entendido, e o produtor **não recebe
   resposta** hoje. Mensagens de texto continuam funcionando. O que dizer ao produtor nesse caso é
   decisão de produto (#10).

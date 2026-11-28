@@ -29,7 +29,7 @@ import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '1.3.0';
+export const VERSAO_DO_CONTRATO = '2.1.0';
 
 const erro = (description: string) => ({
   description,
@@ -386,30 +386,18 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
   });
 
   r.registerPath({
-    method: 'get',
-    path: '/webhooks/whatsapp',
-    tags: ['WhatsApp'],
-    summary: 'Verificação do webhook pela Meta (hub.challenge)',
-    request: {
-      query: z.object({
-        'hub.mode': z.literal('subscribe'),
-        'hub.verify_token': z.string(),
-        'hub.challenge': z.string(),
-      }),
-    },
-    responses: {
-      200: { description: 'Devolve hub.challenge em texto' },
-      403: { description: 'Token inválido' },
-    },
-  });
-
-  r.registerPath({
     method: 'post',
     path: '/webhooks/whatsapp',
     tags: ['WhatsApp'],
-    summary: 'Mensagens recebidas do agricultor',
-    request: { body: { content: { 'application/json': { schema: WebhookWhatsAppSchema } } } },
-    responses: { 200: { description: 'Recebido (sempre 200 para a Meta não reenviar)' } },
+    summary: 'Eventos da Evolution API (mensagens recebidas do agricultor)',
+    request: {
+      headers: z.object({ 'x-webhook-secret': z.string() }),
+      body: { content: { 'application/json': { schema: WebhookWhatsAppSchema } } },
+    },
+    responses: {
+      200: { description: 'Recebido; o atendimento acontece depois da resposta' },
+      401: { description: 'Segredo ausente ou errado' },
+    },
   });
 
   return new OpenApiGeneratorV31(registro.definitions).generateDocument({

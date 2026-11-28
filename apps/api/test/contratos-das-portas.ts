@@ -54,7 +54,7 @@ const fichaCompleta = () => {
   f.mudarEtapa('em-validacao', 'sistema', t1);
   f.mudarEtapa('novo-lead', 'sistema', t1);
   f.atribuir({ instituicaoId: 'coop-1', intermediarioId: 'tec-1' }, 'tec-1', t1, 'Assumi');
-  // Linha do tempo (#21): mensagens com id da Meta, transcrição, aviso automático e resposta de uma pessoa.
+  // Linha do tempo (#21): mensagens com id do WhatsApp, transcrição, aviso automático e resposta de uma pessoa.
   f.registrarMensagemRecebida(
     {
       texto: 'meu cpf é 52998224725',
@@ -123,6 +123,13 @@ export function contratoDaPersistencia(nome: string, preparar: () => Promise<Per
         expect((await p.fichas.buscarPorTelefone('5565999990001'))?.id).toBe('f1');
         expect(await p.fichas.buscarPorTelefone('5565999990999')).toBeUndefined();
         expect(await p.fichas.buscarPorId('nada')).toBeUndefined();
+      });
+
+      it('busca o mesmo celular com ou sem o nono dígito', async () => {
+        await p.fichas.salvar(ficha('f1', '65999990001'));
+        await p.fichas.salvar(ficha('f2', '556599990002'));
+        expect((await p.fichas.buscarPorTelefone('556599990001'))?.id).toBe('f1');
+        expect((await p.fichas.buscarPorTelefone('5565999990002'))?.id).toBe('f2');
       });
 
       it('devolve cópias: mexer na ficha lida sem salvar não altera a guardada', async () => {
