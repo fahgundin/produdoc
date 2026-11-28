@@ -75,6 +75,10 @@ const COMO_MANDAR_A_IDENTIDADE =
 /** O bot não sabe se os dois lados aparecem: convida, sem exigir (#80). */
 export const CONVITE_AO_OUTRO_LADO = 'Se faltou algum lado, pode mandar também.';
 
+/** Fonte: fluxo da #89 (identificar a família antes dos documentos). */
+export const PEDIDO_DO_NOME = 'Qual é o seu nome completo? Pode escrever ou falar num áudio.';
+export const saudacaoPeloNome = (nome: string) => `Ótimo, olá ${nome.split(' ')[0]}.`;
+export const PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO = 'Tudo bem, vamos corrigir.';
 /*
  * Intenção sobre CAF e CAR (#101). Só repete o que foi entendido e chama uma pessoa: não orienta.
  * Fonte: "regras fixas decidem; a IA só entende" —
@@ -89,11 +93,24 @@ const O_QUE_ENTENDI = {
 export const textoDaIntencao = (intencao: keyof typeof O_QUE_ENTENDI) =>
   `${O_QUE_ENTENDI[intencao]} Vou chamar um técnico para falar com você por aqui. ` +
   'Se não for isso, é só me dizer.';
+export const textoAntesDoTecnico = (intencao: keyof typeof O_QUE_ENTENDI) =>
+  `${O_QUE_ENTENDI[intencao]} Antes de chamar um técnico, preciso saber quem você é.`;
+export const CHAMANDO_O_TECNICO = 'Pronto. Vou chamar um técnico para falar com você por aqui.';
 
-/** Fonte: fluxo da #89 (identificar a família antes dos documentos). */
-export const PEDIDO_DO_NOME = 'Qual é o seu nome completo? Pode escrever ou falar num áudio.';
-export const saudacaoPeloNome = (nome: string) => `Ótimo, olá ${nome.split(' ')[0]}.`;
-export const PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO = 'Tudo bem, vamos corrigir.';
+/** Menu formatado para o WhatsApp (`*negrito*`). A ordem é a de `escolhaDoMenu`. */
+export const textoDoMenu = (nome: string) =>
+  [
+    `Pronto, *${nome.split(' ')[0]}*! ✅`,
+    '',
+    'O que você quer fazer agora?',
+    '',
+    '*1* - Consultar meu CAF',
+    '*2* - Fazer meu CAF',
+    '*3* - Consultar meu CAR',
+    '*4* - Fazer meu CAR',
+    '',
+    'Responda o número, escreva ou mande um áudio.',
+  ].join('\n');
 
 export const PEDIDO_PARA_REPETIR =
   'Não consegui entender o seu áudio. Pode mandar outro, falando com clareza, ' +
@@ -110,6 +127,7 @@ export function textoDoProximoPasso(ficha: FichaFamilia): string {
     );
   }
   // Sem itens no checklist (UF sem modelo ou tudo dispensado) não se pode dizer que está em dia.
+  if (ficha.aguardandoEscolhaDoServico) return textoDoMenu(ficha.nomeResponsavel);
   if (ficha.checklist.ativos.length === 0) {
     return `${primeiroNome}, o técnico vai falar com você sobre o próximo passo.`;
   }

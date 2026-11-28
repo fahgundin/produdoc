@@ -94,6 +94,7 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
 - [ ] Baixar a mídia recebida (áudio e foto) (#42) — áudio pronto; foto entra com a #14
 - [ ] Receber foto de documento e marcar como `enviado`
 - [x] Perguntar o nome completo antes dos documentos e confirmar nome e CPF com SIM ou NÃO (#89)
+- [x] Menu de CAF e CAR (número ou frase) e identificação antes de chamar o técnico (#110)
 - [x] Entender intenção sobre CAF e CAR com modelo local, desligado por padrão (#101)
 - [x] Receber o número do CPF por texto ou áudio (sem foto) e marcar como `enviado` (#73)
 - [x] Dados cadastrais extraídos do que o agricultor conta (rascunho; confiança baixa marcada para revisão; texto hoje, áudio quando houver transcrição)

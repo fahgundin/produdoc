@@ -40,8 +40,11 @@ import {
   PEDIDO_PARA_REPETIR,
   VERSAO_DO_CONSENTIMENTO,
   textoDaIntencao,
+  textoAntesDoTecnico,
+  CHAMANDO_O_TECNICO,
   textoDoProximoPasso,
 } from './textos';
+import { CITA_CAF, CITA_CAR, escolhaDoMenu } from './escolha-do-menu';
 import type { EnviarRespostas } from './enviar-respostas';
 import type { ValidarCadastro } from './validar-cadastro';
 
@@ -95,9 +98,8 @@ const PEDIU_AJUDA_SEM_ACEITE = '[pediu ajuda antes do consentimento]';
 const NOME_PROVISORIO = 'Agricultor(a)';
 /** Menos que isso ("sim", "oi", "2") não vale uma ida ao modelo. */
 const PALAVRAS_MINIMAS_PARA_CLASSIFICAR = 3;
-/** A transcrição troca "CAF" por "café" e "CAR" por "carro". */
-const CITA_CAF = /(?<![\p{L}])(caf|café|cafe|agricultura familiar)(?![\p{L}])/iu;
-const CITA_CAR = /(?<![\p{L}])(car|carro|ambiental)(?![\p{L}])/iu;
+/** Com um pedido esperando a identificação, depois disso o técnico é chamado assim mesmo. */
+const TENTATIVAS_DE_IDENTIFICACAO = 2;
 
 const temArquivo = (ficha: FichaFamilia, itemId: string) =>
   !!ficha.checklist.item(itemId)?.anexos?.length;
@@ -257,8 +259,12 @@ export class AtenderMensagemWhatsApp {
 
     const formato = mensagem.tipo === 'audio' ? 'transcricao' : 'texto';
     const pediuAjuda = !naoEntendido && (PEDIDOS_DE_AJUDA.test(texto) || intencao === 'ajuda');
-    const assunto = !pediuAjuda && intencao !== 'ajuda' ? intencao : undefined;
-    const encaminhada = pediuAjuda || !!assunto;
+    const escolha =
+      !naoEntendido && existente.aguardandoEscolhaDoServico ? escolhaDoMenu(texto) : undefined;
+    const assunto = pediuAjuda || intencao === 'ajuda' ? undefined : (escolha ?? intencao);
+    // Antes do técnico, é preciso saber quem é: o pedido espera o nome e o CPF.
+    if (assunto) existente.pedirServico(assunto, !existente.identificada, agora());
+    const encaminhada = pediuAjuda || (!!assunto && existente.identificada);
     const idExterno = mensagem.id ? { idExterno: mensagem.id } : {};
 
     const achado = naoEntendido || encaminhada ? undefined : cpfNaMensagem(existente, texto);
@@ -269,17 +275,28 @@ export class AtenderMensagemWhatsApp {
     if (!naoEntendido && existente.precisaConfirmarIdentificacao) {
       const correta = ACEITE.test(texto);
       if (correta || RECUSA.test(texto)) {
-        existente.registrarMensagemRecebida({ texto, formato, encaminhada, ...idExterno }, agora());
+        const pedido = existente.pedidoDeServico;
+        const chamar = correta && !!pedido?.aguardandoIdentificacao;
+        existente.registrarMensagemRecebida(
+          { texto, formato, encaminhada: encaminhada || chamar, ...idExterno },
+          agora(),
+        );
         existente.responderIdentificacao(correta, agora());
+        if (chamar) existente.pedirServico(pedido.servico, false, agora());
         await this.repositorio.salvar(existente);
         await this.guardar(existente.id, mensagem, transcricao);
         const proximo = textoDoProximoPasso(existente);
         const falha = await responder(
           existente,
-          correta ? proximo : `${PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO} ${proximo}`,
+          !correta
+            ? `${PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO} ${proximo}`
+            : chamar
+              ? `${CHAMANDO_O_TECNICO} ${proximo}`
+              : proximo,
         );
-        return falha
-          ? { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha }
+        if (falha) return { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha };
+        return chamar
+          ? { acao: 'encaminhado-para-humano', fichaId: existente.id, texto }
           : { acao: 'proximo-passo-enviado', fichaId: existente.id };
       }
     }
@@ -288,9 +305,24 @@ export class AtenderMensagemWhatsApp {
       !naoEntendido && !encaminhada && existente.precisaInformarNome
         ? nomeCompletoNoTexto(texto)
         : undefined;
-    existente.registrarMensagemRecebida({ texto, formato, encaminhada, ...idExterno }, agora());
+    // Mensagem que não adiantou a identificação (nem é o próprio pedido) conta como tentativa.
+    const tentativas =
+      nome || assunto || pediuAjuda ? 0 : existente.contarTentativaDeIdentificacao(agora());
+    const desistir = tentativas >= TENTATIVAS_DE_IDENTIFICACAO;
+    existente.registrarMensagemRecebida(
+      { texto, formato, encaminhada: encaminhada || desistir, ...idExterno },
+      agora(),
+    );
+    if (desistir) existente.pedirServico(existente.pedidoDeServico!.servico, false, agora());
     if (nome) existente.informarNome(nome, agora());
     await this.repositorio.salvar(existente);
+    if (desistir) {
+      await this.guardar(existente.id, mensagem, transcricao);
+      const falha = await responder(existente, CHAMANDO_O_TECNICO);
+      return falha
+        ? { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha }
+        : { acao: 'encaminhado-para-humano', fichaId: existente.id, texto };
+    }
     if (nome) {
       await this.guardar(existente.id, mensagem, transcricao);
       const falha = await responder(
@@ -351,7 +383,10 @@ export class AtenderMensagemWhatsApp {
       await this.repositorio.salvar(ficha);
     }
     await this.registrarRelato(fichaId, texto, tipo, referenciaDoAudio);
-    return textoDaIntencao(assunto);
+    const atual = (await this.repositorio.buscarPorId(fichaId))!;
+    return atual.identificada
+      ? textoDaIntencao(assunto)
+      : `${textoAntesDoTecnico(assunto)} ${textoDoProximoPasso(atual)}`;
   }
 
   /** Trata a resposta à devolutiva e o relato; devolve o texto a mandar ao agricultor. */
@@ -405,7 +440,10 @@ export class AtenderMensagemWhatsApp {
     const cpf = 'cpf' in achado ? achado.cpf : undefined;
     if (ficha.devolutivaPendente.length) ficha.encerrarDevolutiva(this.relogio.agora());
     const anotado = !!cpf && ficha.informarCpf(cpf, this.relogio.agora());
-    const encaminhada = !!cpf && !anotado;
+    const tentativas = cpf ? 0 : ficha.contarTentativaDeIdentificacao(this.relogio.agora());
+    const desistir = tentativas >= TENTATIVAS_DE_IDENTIFICACAO;
+    if (desistir) ficha.pedirServico(ficha.pedidoDeServico!.servico, false, this.relogio.agora());
+    const encaminhada = (!!cpf && !anotado) || desistir;
     const marca = cpf ? `[CPF informado: ${cpf.mascarado()}]` : '[número de CPF não reconhecido]';
     ficha.registrarMensagemRecebida(
       { ...mensagem, texto: marca, encaminhada },
@@ -415,11 +453,13 @@ export class AtenderMensagemWhatsApp {
     // A marca começa com "[": nada vai ao extrator, mas a validação do cadastro roda.
     if (anotado) await this.registrarRelato(ficha.id, marca, 'texto');
     const atual = (await this.repositorio.buscarPorId(ficha.id)) ?? ficha;
-    const resposta = encaminhada
-      ? CHAMAR_PESSOA
-      : anotado
-        ? `${CPF_ANOTADO} ${textoDoProximoPasso(atual)}`
-        : CPF_NAO_CONFERE;
+    const resposta = desistir
+      ? CHAMANDO_O_TECNICO
+      : encaminhada
+        ? CHAMAR_PESSOA
+        : anotado
+          ? `${CPF_ANOTADO} ${textoDoProximoPasso(atual)}`
+          : CPF_NAO_CONFERE;
     const falha = await responder(atual, resposta);
     if (falha) return { acao: 'recebida-sem-resposta', fichaId: ficha.id, motivo: falha };
     if (encaminhada) return { acao: 'encaminhado-para-humano', fichaId: ficha.id, texto: marca };
