@@ -153,3 +153,32 @@ describe('acompanhamento do cadastro', () => {
     expect(restaurada.eventos).toEqual([]);
   });
 });
+
+describe('boas-vindas ao WhatsApp (#20)', () => {
+  it('registra o envio como evento, com telefone e quem confirmou o consentimento', () => {
+    const f = ficha({ origem: 'painel' });
+    expect(f.boasVindasEnviadasEm).toBeUndefined();
+    f.registrarBoasVindas('tec-1', t1);
+    expect(f.boasVindasEnviadasEm).toEqual(t1);
+    expect(f.eventos.at(-1)).toEqual({
+      tipo: 'boas-vindas-enviada',
+      em: t1,
+      autor: 'tec-1',
+      telefone: '5565999990001',
+      consentimentoConfirmadoPor: 'tec-1',
+    });
+    expect(f.atualizadaEm).toEqual(t1);
+    expect(FichaFamilia.restaurar(f.foto()).boasVindasEnviadasEm).toEqual(t1);
+  });
+
+  it('só uma vez por ficha', () => {
+    const f = ficha({ origem: 'painel' });
+    f.registrarBoasVindas('tec-1', t1);
+    expect(() => f.registrarBoasVindas('tec-2', t1)).toThrow(erro('BOAS_VINDAS_JA_ENVIADAS'));
+    expect(f.eventos.filter((e) => e.tipo === 'boas-vindas-enviada')).toHaveLength(1);
+  });
+
+  it('exige o autor', () => {
+    expect(() => ficha().registrarBoasVindas(' ', t1)).toThrow(erro('AUTOR_OBRIGATORIO'));
+  });
+});

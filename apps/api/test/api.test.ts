@@ -12,6 +12,7 @@ import {
 } from '@produdoc/aplicacao/testes';
 import {
   AtividadeProdutivaSchema,
+  BoasVindasEnviadasSchema,
   ConfirmacaoSchema,
   EtapaSchema,
   ErroSchema,
@@ -166,6 +167,158 @@ describe('API do painel', () => {
     });
     expect(r.statusCode).toBe(status);
     expect(ErroSchema.parse(r.json()).codigo).toBe(codigo);
+  });
+
+  it('ficha criada pelo painel nasce com origem painel na instituição de quem criou e entra na fila dele', async () => {
+    const { pedir } = await montar();
+    const criada = FichaDetalheSchema.parse(
+      (
+        await pedir({
+          method: 'POST',
+          url: '/fichas',
+          payload: {
+            nomeResponsavel: 'Nova Família',
+            telefone: '65999990099',
+            municipio: 'Cáceres',
+            uf: 'MT',
+          },
+        })
+      ).json(),
+    );
+    expect(criada).toMatchObject({
+      origem: 'painel',
+      instituicaoId: 'cooperativa-exemplo',
+      intermediarioId: 'tecnico-exemplo',
+    });
+    const fila = ListaDeFichasSchema.parse((await pedir({ url: '/fichas' })).json());
+    expect(fila.itens.find((f) => f.id === criada.id)).toMatchObject({
+      origem: 'painel',
+      instituicaoId: 'cooperativa-exemplo',
+    });
+    // Outra instituição não a vê.
+    const filaDaEmpaer = ListaDeFichasSchema.parse(
+      (await pedir({ url: '/fichas' }, 'empaer')).json(),
+    );
+    expect(filaDaEmpaer.itens.map((f) => f.id)).not.toContain(criada.id);
+  });
+
+  describe('POST /fichas/:id/boas-vindas', () => {
+    const criar = async (pedir: Awaited<ReturnType<typeof montar>>['pedir']) =>
+      FichaDetalheSchema.parse(
+        (
+          await pedir({
+            method: 'POST',
+            url: '/fichas',
+            payload: {
+              nomeResponsavel: 'Nova Família',
+              telefone: '65999990099',
+              municipio: 'Cáceres',
+              uf: 'MT',
+            },
+          })
+        ).json(),
+      );
+
+    it('com consentimento envia ao telefone cadastrado (200, no contrato)', async () => {
+      const { pedir, mensageiro } = await montar();
+      const ficha = await criar(pedir);
+      const r = await pedir({
+        method: 'POST',
+        url: `/fichas/${ficha.id}/boas-vindas`,
+        payload: { consentimentoConfirmado: true },
+      });
+      expect(r.statusCode).toBe(200);
+      expect(BoasVindasEnviadasSchema.parse(r.json()).enviadaEm).toBeTruthy();
+      expect(mensageiro.enviadas).toHaveLength(1);
+      expect(mensageiro.enviadas[0]?.telefone).toBe('5565999990099');
+    });
+
+    it.each([
+      [{ consentimentoConfirmado: false }, 'CONSENTIMENTO_NAO_CONFIRMADO'],
+      [{}, 'ENTRADA_INVALIDA'],
+    ])('sem consentimento (%o) → 422 %s e nada é enviado', async (payload, codigo) => {
+      const { pedir, mensageiro } = await montar();
+      const ficha = await criar(pedir);
+      const r = await pedir({
+        method: 'POST',
+        url: `/fichas/${ficha.id}/boas-vindas`,
+        payload,
+      });
+      expect(r.statusCode).toBe(422);
+      expect(ErroSchema.parse(r.json()).codigo).toBe(codigo);
+      expect(mensageiro.enviadas).toEqual([]);
+    });
+
+    it('segundo envio → 409 BOAS_VINDAS_JA_ENVIADAS, sem reenviar; o envio fica na linha do tempo', async () => {
+      const { pedir, mensageiro } = await montar();
+      const ficha = await criar(pedir);
+      const url = `/fichas/${ficha.id}/boas-vindas`;
+      const payload = { consentimentoConfirmado: true };
+      expect((await pedir({ method: 'POST', url, payload })).statusCode).toBe(200);
+      const segundo = await pedir({ method: 'POST', url, payload });
+      expect(segundo.statusCode).toBe(409);
+      expect(ErroSchema.parse(segundo.json()).codigo).toBe('BOAS_VINDAS_JA_ENVIADAS');
+      expect(mensageiro.enviadas).toHaveLength(1);
+      const detalhe = FichaDetalheSchema.parse(
+        (await pedir({ method: 'GET', url: `/fichas/${ficha.id}` })).json(),
+      );
+      expect(detalhe.eventos.filter((e) => e.tipo === 'boas-vindas-enviada')).toEqual([
+        expect.objectContaining({
+          autor: 'tecnico-exemplo',
+          consentimentoConfirmadoPor: 'tecnico-exemplo',
+          telefone: '5565999990099',
+        }),
+      ]);
+    });
+
+    it.each([
+      ['lead do WhatsApp na fila geral (demo-3), por outra instituição', 'demo-3', 'empaer'],
+      ['lead do WhatsApp na fila geral (demo-3), pela cooperativa', 'demo-3', 'tecnica'],
+      ['ficha do WhatsApp já atribuída (demo-1)', 'demo-1', 'tecnica'],
+    ] as const)('%s → 422 BOAS_VINDAS_NAO_PERMITIDA, nada enviado', async (_nome, id, quem) => {
+      const { pedir, mensageiro } = await montar();
+      const r = await pedir(
+        {
+          method: 'POST',
+          url: `/fichas/${id}/boas-vindas`,
+          payload: { consentimentoConfirmado: true },
+        },
+        quem,
+      );
+      expect(r.statusCode).toBe(422);
+      expect(ErroSchema.parse(r.json()).codigo).toBe('BOAS_VINDAS_NAO_PERMITIDA');
+      expect(mensageiro.enviadas).toEqual([]);
+    });
+
+    it('ficha de outra instituição → 404 e nada é enviado', async () => {
+      const { pedir, mensageiro } = await montar();
+      const ficha = await criar(pedir);
+      const r = await pedir(
+        {
+          method: 'POST',
+          url: `/fichas/${ficha.id}/boas-vindas`,
+          payload: { consentimentoConfirmado: true },
+        },
+        'empaer',
+      );
+      expect(r.statusCode).toBe(404);
+      expect(mensageiro.enviadas).toEqual([]);
+    });
+  });
+
+  it('POST /fichas inválida devolve ENTRADA_INVALIDA com `campos` estruturados', async () => {
+    const { pedir } = await montar();
+    const r = await pedir({
+      method: 'POST',
+      url: '/fichas',
+      payload: { nomeResponsavel: 'X', telefone: '65999990098', municipio: 'Cáceres', uf: 'MTX' },
+    });
+    expect(r.statusCode).toBe(422);
+    const erro = ErroSchema.parse(r.json());
+    expect(erro.codigo).toBe('ENTRADA_INVALIDA');
+    expect(erro.campos?.map((c) => c.campo).sort()).toEqual(['nomeResponsavel', 'uf']);
+    expect(erro.campos?.every((c) => c.motivo.length > 0)).toBe(true);
+    expect(erro.mensagem).toContain('uf:');
   });
 
   it('GET /fichas/:id inexistente → 404 no contrato de erro', async () => {

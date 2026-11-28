@@ -7,7 +7,10 @@ export type CodigoDeErroDeAplicacao =
   | 'INTERMEDIARIO_INVALIDO'
   | 'CPF_NAO_INFORMADO'
   | 'CONSENTIMENTO_AUSENTE'
-  | 'BASE_DE_EMBARGOS_INDISPONIVEL';
+  | 'BASE_DE_EMBARGOS_INDISPONIVEL'
+  | 'CONSENTIMENTO_NAO_CONFIRMADO'
+  | 'BOAS_VINDAS_NAO_PERMITIDA'
+  | 'BOAS_VINDAS_JA_ENVIADAS';
 
 /** Erro de aplicação: o caso de uso não pôde ser executado (recurso inexistente, conflito, acesso...). */
 export class ErroDeAplicacao extends Error {
