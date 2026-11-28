@@ -19,12 +19,14 @@ por você continuam como estão.
 
 ## Modelo
 
-| Tabela             | O que guarda                                                                                                                       |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `fichas`           | a ficha inteira em `documento` (JSONB), mais `telefone` (único), `uf`, `municipio`, `etapa` e `instituicao_id` para filtrar a fila |
-| `usuarios`         | usuários da plataforma (senha já cifrada)                                                                                          |
-| `acessos_a_fichas` | trilha de acesso, append-only, sem chave estrangeira (sobrevive à exclusão da ficha)                                               |
-| `migracoes`        | versões já aplicadas                                                                                                               |
+| Tabela                  | O que guarda                                                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `fichas`                | a ficha inteira em `documento` (JSONB), mais `telefone` (único), `uf`, `municipio`, `etapa` e `instituicao_id` para filtrar a fila |
+| `usuarios`              | usuários da plataforma (senha já cifrada)                                                                                          |
+| `acessos_a_fichas`      | trilha de acesso, append-only, sem chave estrangeira (sobrevive à exclusão da ficha)                                               |
+| `entradas_do_whatsapp`  | caixa de entrada: mensagem recebida (apagada ao concluir), estado, tentativas e erro (#47)                                         |
+| `respostas_do_whatsapp` | caixa de saída: resposta ao agricultor, estado e tentativas (#47)                                                                  |
+| `migracoes`             | versões já aplicadas                                                                                                               |
 
 A ficha é um agregado: ela é salva e lida inteira. As colunas ao lado do JSONB são sempre derivadas do
 documento ao salvar, então nunca divergem dele.

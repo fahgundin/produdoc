@@ -2,16 +2,20 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type {
   AtenderMensagemWhatsApp,
   MensagemRecebida,
+  ProcessarEntrada,
+  ResultadoDaEntrada,
   ResultadoDoAtendimento,
 } from '@produdoc/aplicacao';
 import { WebhookWhatsAppSchema, type WebhookWhatsAppDto } from '@produdoc/contratos';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import type { NumeroPermitido } from '../../../numeros-permitidos';
 import { resumoDoErro, semDadosPessoais } from '../../../privacidade';
 
 export interface MensagemDoWebhook {
   /** `key.id` da Evolution: identifica a entrega para não atender duas vezes. */
   id: string;
+  /** Instância + `key.id`: a chave de idempotência da caixa de entrada (#47). */
+  chave: string;
   mensagem: MensagemRecebida;
 }
 
@@ -33,16 +37,19 @@ export function extrairMensagens(payload: WebhookWhatsAppDto): MensagemDoWebhook
     telefone: jid.slice(0, -SUFIXO_DE_PESSOA.length).split(':')[0]!,
     ...(pushName ? { nomePerfil: pushName } : {}),
   };
+  const chave = `${payload.instance}:${key.id}`;
   const texto = message.conversation ?? message.extendedTextMessage?.text;
-  if (texto !== undefined) return [{ id: key.id, mensagem: { ...base, tipo: 'texto', texto } }];
+  if (texto !== undefined) {
+    return [{ id: key.id, chave, mensagem: { ...base, tipo: 'texto', texto } }];
+  }
   if (message.audioMessage) {
     // Sem a duração, o áudio é tratado como longo antes do aceite.
     const duracaoSegundos = message.audioMessage.seconds ?? Number.MAX_SAFE_INTEGER;
     const audio = { ...base, tipo: 'audio' as const, referenciaDoAudio: key.id, duracaoSegundos };
-    return [{ id: key.id, mensagem: audio }];
+    return [{ id: key.id, chave, mensagem: audio }];
   }
   if (message.imageMessage || message.documentMessage) {
-    return [{ id: key.id, mensagem: { ...base, tipo: 'arquivo', referencia: key.id } }];
+    return [{ id: key.id, chave, mensagem: { ...base, tipo: 'arquivo', referencia: key.id } }];
   }
   return [];
 }
@@ -109,27 +116,42 @@ function segredoConfere(recebido: unknown, esperado: string): boolean {
   return timingSafeEqual(resumo(recebido), resumo(esperado));
 }
 
-const IDS_LEMBRADOS = 5_000;
+/** O que vai para o log de uma entrada processada: nunca o conteúdo nem o telefone. */
+function registrarResultado(log: FastifyBaseLogger, r: ResultadoDaEntrada) {
+  if (r.estado === 'concluida') {
+    if (r.resultado.acao === 'recebida-sem-resposta') {
+      // Mensagem salva na ficha; a resposta fica na caixa de saída e é reenviada.
+      log.warn(
+        { ...resumoParaLog(r.resultado), motivo: semDadosPessoais(r.resultado.motivo) },
+        'resposta do bot ao WhatsApp falhou; será reenviada',
+      );
+    } else {
+      log.info(resumoParaLog(r.resultado), 'mensagem do WhatsApp atendida');
+    }
+  } else if (r.estado === 'falhou') {
+    log.warn(
+      { erro: r.erro },
+      'atendimento da mensagem do WhatsApp falhou; nova tentativa agendada',
+    );
+  } else if (r.estado === 'esgotada') {
+    log.error(
+      { erro: r.erro },
+      'mensagem do WhatsApp esgotou as tentativas; fica na caixa de entrada',
+    );
+  }
+}
 
 /**
  * Adaptador de entrada da frente do agricultor (webhook da Evolution API).
- * Responde 200 antes de atender, para a Evolution não reenviar; atende na ordem de chegada e ignora
- * `key.id` repetido. Fila e ids ficam em memória (ADR 0009).
+ * Grava a mensagem na caixa de entrada (idempotente por instância + `key.id`) **antes** de responder
+ * 200; se não conseguir gravar, responde 500 e a Evolution reenvia (ADR 0013). O atendimento roda em
+ * seguida, na ordem de chegada; falha dele vira nova tentativa do worker, não perda.
  */
 export function rotasDoWhatsApp(
   app: FastifyInstance,
-  deps: { atender: AtenderMensagemWhatsApp; segredo: string; permitido: NumeroPermitido },
+  deps: { processar: ProcessarEntrada; segredo: string; permitido: NumeroPermitido },
 ) {
-  const vistos = new Set<string>();
   let fila: Promise<void> = Promise.resolve();
-
-  const inedito = (id: string) => {
-    if (vistos.has(id)) return false;
-    vistos.add(id);
-    // O Set guarda a ordem de inserção: o primeiro é o mais antigo.
-    if (vistos.size > IDS_LEMBRADOS) vistos.delete(vistos.values().next().value!);
-    return true;
-  };
 
   app.post(
     '/webhooks/whatsapp',
@@ -147,29 +169,35 @@ export function rotasDoWhatsApp(
         req.log.warn({ problemas: lido.problemas }, 'webhook do WhatsApp fora do contrato');
         return resposta.status(200).send();
       }
+      const gravadas: string[] = [];
       for (const recebida of lido.mensagens) {
         // Fora da lista (#66): nada é guardado nem respondido.
         if (!deps.permitido(recebida.mensagem.telefone)) {
           req.log.info('mensagem de número fora da lista descartada');
           continue;
         }
-        if (!inedito(recebida.id)) continue;
+        try {
+          await deps.processar.receber(recebida.chave, { ...recebida.mensagem, id: recebida.id });
+        } catch (erro) {
+          // Sem gravar, nada garante que a mensagem não se perca: 500 faz a Evolution reenviar.
+          req.log.error(
+            { erro: resumoDoErro(erro) },
+            'não foi possível gravar a mensagem do WhatsApp',
+          );
+          return resposta.status(500).send();
+        }
+        gravadas.push(recebida.chave);
+      }
+      for (const chave of gravadas) {
         fila = fila.then(async () => {
           // Logs sem dado pessoal: nada da fala do produtor nem `detail` do pg (traz o telefone).
-          const r = await atenderUma(recebida, deps.atender);
-          if (!r.ok) {
-            req.log.warn(
-              { erro: resumoDoErro(r.erro) },
-              'mensagem do WhatsApp perdida (sem nova tentativa)',
+          try {
+            registrarResultado(req.log, await deps.processar.processar(chave));
+          } catch (erro) {
+            req.log.error(
+              { erro: resumoDoErro(erro) },
+              'caixa de entrada indisponível; o worker tenta de novo',
             );
-          } else if (r.resultado.acao === 'recebida-sem-resposta') {
-            // Mensagem salva na ficha; só a resposta do bot não saiu.
-            req.log.warn(
-              { ...resumoParaLog(r.resultado), motivo: semDadosPessoais(r.resultado.motivo) },
-              'resposta do bot ao WhatsApp falhou',
-            );
-          } else {
-            req.log.info(resumoParaLog(r.resultado), 'mensagem do WhatsApp atendida');
           }
         });
       }
@@ -182,3 +210,5 @@ export function rotasDoWhatsApp(
     ocioso: () => fila,
   };
 }
+
+export { registrarResultado };

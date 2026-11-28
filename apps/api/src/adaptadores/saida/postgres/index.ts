@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { CaixaDeEntradaPostgres, CaixaDeSaidaPostgres } from './caixas';
 import { migrar } from './migrar';
 import {
   RepositorioDeFichasPostgres,
@@ -7,6 +8,8 @@ import {
 } from './repositorios';
 
 export {
+  CaixaDeEntradaPostgres,
+  CaixaDeSaidaPostgres,
   migrar,
   RepositorioDeFichasPostgres,
   RepositorioDeUsuariosPostgres,
@@ -23,6 +26,8 @@ export async function conectarPostgres(url: string) {
     repositorio: new RepositorioDeFichasPostgres(pool),
     usuarios: new RepositorioDeUsuariosPostgres(pool),
     trilha: new TrilhaDeAuditoriaPostgres(pool),
+    caixaDeEntrada: new CaixaDeEntradaPostgres(pool),
+    caixaDeSaida: new CaixaDeSaidaPostgres(pool),
     fechar: () => pool.end(),
   };
 }

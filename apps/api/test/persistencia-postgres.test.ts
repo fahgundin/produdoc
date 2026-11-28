@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conectarPostgres, migrar } from '../src/adaptadores/saida/postgres';
+import { contratoDasCaixas } from './contratos-das-caixas';
 import { contratoDaPersistencia } from './contratos-das-portas';
 
 /**
@@ -29,10 +30,18 @@ describe.skipIf(!url)('PostgreSQL', () => {
     return { fichas: conexao.repositorio, usuarios: conexao.usuarios, trilha: conexao.trilha };
   });
 
+  contratoDasCaixas('PostgreSQL', async () => {
+    await conexao.pool.query('truncate entradas_do_whatsapp, respostas_do_whatsapp');
+    return { entrada: conexao.caixaDeEntrada, saida: conexao.caixaDeSaida };
+  });
+
   it('migrations são idempotentes: rodar de novo não aplica nada', async () => {
     expect(await migrar(conexao.pool)).toEqual([]);
     const { rows } = await conexao.pool.query('select versao from migracoes order by versao');
-    expect(rows.map((r: { versao: string }) => r.versao)).toEqual(['0001_inicial']);
+    expect(rows.map((r: { versao: string }) => r.versao)).toEqual([
+      '0001_inicial',
+      '0002_caixas_do_whatsapp',
+    ]);
   });
 
   it('telefone é único também no banco', async () => {

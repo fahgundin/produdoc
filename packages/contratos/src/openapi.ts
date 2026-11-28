@@ -29,7 +29,7 @@ import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '2.6.0';
+export const VERSAO_DO_CONTRATO = '2.7.0';
 
 const erro = (description: string) => ({
   description,
@@ -429,6 +429,10 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
     responses: {
       200: { description: 'Recebido; o atendimento acontece depois da resposta' },
       401: { description: 'Segredo ausente ou errado' },
+      500: {
+        description:
+          'Não foi possível gravar a mensagem na caixa de entrada; a Evolution reenvia (ADR 0013)',
+      },
     },
   });
 

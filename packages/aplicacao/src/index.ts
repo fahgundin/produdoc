@@ -93,3 +93,17 @@ export {
   type EntradaAtribuirFicha,
 } from './casos-de-uso/acompanhamento';
 export { EnviarBoasVindas, type EntradaEnviarBoasVindas } from './casos-de-uso/enviar-boas-vindas';
+export { EnviarRespostas, type ResultadoDoEnvio } from './casos-de-uso/enviar-respostas';
+export { ProcessarEntrada, type ResultadoDaEntrada } from './casos-de-uso/processar-entrada';
+export {
+  POLITICA_PADRAO_DE_TENTATIVAS,
+  proximaTentativa,
+  type PoliticaDeTentativas,
+} from './politica-de-tentativas';
+export type { CaixaDeEntrada, EntradaDaCaixa, EstadoDaEntrada } from './portas/caixa-de-entrada';
+export type {
+  CaixaDeSaida,
+  EstadoDaResposta,
+  NovaResposta,
+  RespostaDaCaixa,
+} from './portas/caixa-de-saida';

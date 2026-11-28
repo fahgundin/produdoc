@@ -106,8 +106,36 @@ próprios em `headers`; com a chave `jwt_key`, a Evolution gera um `Authorizatio
 **[código]** Nossa API deve recusar requisição sem o segredo.
 
 **Reenvio.** Até 10 tentativas com espera crescente; respostas 400, 401, 403, 404 e 422 não são
-reenviadas. **[código]** Responder 200 logo, processar depois e deduplicar por `key.id`. Não contar com o
-reenvio após reiniciar a Evolution: as tentativas ficam em memória.
+reenviadas. **[código]** Gravar a mensagem na caixa de entrada, responder 200 e processar depois,
+deduplicando por `instância:key.id` (ADR 0013). Se não conseguir gravar, responder 500 para a Evolution
+reenviar. Não contar com o reenvio após reiniciar a Evolution: as tentativas ficam em memória.
+
+### Caixas de entrada e de saída (#47)
+
+Mensagem recebida e resposta ao agricultor passam por duas caixas duráveis (PostgreSQL com
+`DATABASE_URL`; em memória sem ela). Um worker tenta de novo o que falhou, com espera crescente, e
+recupera o que um reinício deixou preso. Variáveis (inteiros maiores ou iguais a 1; inválido vira o
+padrão, com aviso no log):
+
+| Variável                     | Padrão | O que faz                                                   |
+| ---------------------------- | ------ | ----------------------------------------------------------- |
+| `ENTRADA_MAX_TENTATIVAS`     | 5      | tentativas por mensagem e por resposta, a 1ª inclusive      |
+| `ENTRADA_INTERVALO_SEGUNDOS` | 30     | espera depois da 1ª falha; dobra a cada falha (teto 30 min) |
+| `ENTRADA_TRAVA_SEGUNDOS`     | 300    | tempo em processamento até ser tida como interrompida       |
+| `ENTRADA_VARREDURA_SEGUNDOS` | 30     | de quanto em quanto tempo o worker olha as caixas           |
+
+**Operação.** Mensagens e respostas que esgotaram as tentativas ficam guardadas. Para ver e reabrir
+(com acesso autorizado ao banco; o conteúdo é dado pessoal):
+
+```sql
+select chave, tentativas, erro, atualizada_em from entradas_do_whatsapp where estado = 'esgotada';
+update entradas_do_whatsapp set estado = 'recebida', tentativas = 0, proxima_tentativa_em = null
+ where chave = '<chave>' and estado = 'esgotada';
+-- o mesmo vale para respostas_do_whatsapp (reabrir: estado = 'pendente')
+```
+
+A entrega da resposta é **pelo menos uma vez**: se a Evolution aceitou mas a confirmação se perdeu, a
+resposta pode chegar duas vezes.
 
 ## Mídia
 
