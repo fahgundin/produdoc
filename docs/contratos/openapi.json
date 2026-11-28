@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -54,6 +54,21 @@
           "proximoPasso": {
             "$ref": "#/components/schemas/Documento"
           },
+          "etapa": {
+            "$ref": "#/components/schemas/Etapa"
+          },
+          "instituicaoId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "intermediarioId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "atualizadaEm": {
             "type": "string",
             "format": "date-time"
@@ -67,6 +82,9 @@
           "origem",
           "progresso",
           "proximoPasso",
+          "etapa",
+          "instituicaoId",
+          "intermediarioId",
           "atualizadaEm"
         ]
       },
@@ -123,6 +141,18 @@
           "irregular"
         ]
       },
+      "Etapa": {
+        "type": "string",
+        "enum": [
+          "em-coleta",
+          "em-validacao",
+          "novo-lead",
+          "aguardando-agricultor",
+          "em-conferencia",
+          "pronto-para-proposta",
+          "encerrado"
+        ]
+      },
       "FichaDetalhe": {
         "allOf": [
           {
@@ -151,6 +181,13 @@
               "dadosCadastrais": {
                 "$ref": "#/components/schemas/DadosCadastrais"
               },
+              "eventos": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/EventoDaFicha"
+                },
+                "description": "Linha do tempo, do mais antigo ao mais novo"
+              },
               "criadaEm": {
                 "type": "string",
                 "format": "date-time"
@@ -161,6 +198,7 @@
               "cpfMascarado",
               "documentos",
               "dadosCadastrais",
+              "eventos",
               "criadaEm"
             ]
           }
@@ -675,6 +713,108 @@
           "outro"
         ]
       },
+      "EventoDaFicha": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "ficha-criada"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "origem": {
+                "type": "string",
+                "enum": [
+                  "whatsapp",
+                  "painel"
+                ]
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "origem"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "etapa-alterada"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "de": {
+                "$ref": "#/components/schemas/Etapa"
+              },
+              "para": {
+                "$ref": "#/components/schemas/Etapa"
+              },
+              "observacao": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "de",
+              "para"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "ficha-atribuida"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "instituicaoId": {
+                "type": "string"
+              },
+              "intermediarioId": {
+                "type": "string"
+              },
+              "observacao": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "instituicaoId"
+            ]
+          }
+        ]
+      },
       "Erro": {
         "type": "object",
         "properties": {
@@ -815,6 +955,49 @@
         "required": [
           "nome",
           "parentesco"
+        ]
+      },
+      "MudarEtapaEntrada": {
+        "type": "object",
+        "properties": {
+          "etapa": {
+            "$ref": "#/components/schemas/Etapa"
+          },
+          "autor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observacao": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "etapa",
+          "autor"
+        ]
+      },
+      "AtribuirFichaEntrada": {
+        "type": "object",
+        "properties": {
+          "instituicaoId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "intermediarioId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "autor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observacao": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "instituicaoId",
+          "autor"
         ]
       },
       "WebhookWhatsApp": {
@@ -965,6 +1148,22 @@
             },
             "required": false,
             "name": "municipio",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/Etapa"
+            },
+            "required": false,
+            "name": "etapa",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "instituicaoId",
             "in": "query"
           }
         ],
@@ -1250,6 +1449,124 @@
           },
           "422": {
             "description": "Campo vazio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/etapa": {
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Move a ficha no acompanhamento do cadastro",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MudarEtapaEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "TRANSICAO_INVALIDA, MOTIVO_OBRIGATORIO, PENDENCIAS_ABERTAS ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/atribuicao": {
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Atribui a ficha a uma instituição e, opcionalmente, a um intermediário",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtribuirFichaEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Entrada inválida",
             "content": {
               "application/json": {
                 "schema": {
