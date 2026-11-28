@@ -2,6 +2,11 @@ import { Cpf, ErroDeDominio, FichaFamilia, Telefone } from '@produdoc/dominio';
 import type { MontadorDeChecklist } from '../montador-de-checklist';
 import { SEM_LEITOR, type LeitorDeDocumento } from '../portas/leitor-de-documento';
 import { SEM_DOWNLOAD, type ArmazemDeMidia } from '../portas/armazem-de-midia';
+import {
+  SEM_CLASSIFICADOR,
+  type ClassificadorDeIntencao,
+  type Intencao,
+} from '../portas/classificador-de-intencao';
 import type { DescarteDeAudio } from '../portas/descarte-de-audio';
 import type { GeradorDeId } from '../portas/gerador-de-id';
 import type { Mensageiro } from '../portas/mensageiro';
@@ -25,6 +30,7 @@ import {
   PEDIDO_DE_EXCLUSAO_ANOTADO,
   PEDIDO_PARA_REPETIR,
   VERSAO_DO_CONSENTIMENTO,
+  textoDaIntencao,
   textoDoProximoPasso,
 } from './textos';
 import type { EnviarRespostas } from './enviar-respostas';
@@ -75,6 +81,11 @@ const PEDIDO_DE_EXCLUSAO = /(apag|exclu)\S*.*\bdados\b/i;
 const CHAMAR_PESSOA = 'Certo. Vou chamar uma pessoa para falar com você por aqui.';
 const PEDIU_AJUDA_SEM_ACEITE = '[pediu ajuda antes do consentimento]';
 const NOME_PROVISORIO = 'Agricultor(a)';
+/** Menos que isso ("sim", "oi", "2") não vale uma ida ao modelo. */
+const PALAVRAS_MINIMAS_PARA_CLASSIFICAR = 3;
+/** A transcrição troca "CAF" por "café" e "CAR" por "carro". */
+const CITA_CAF = /(?<![\p{L}])(caf|café|cafe|agricultura familiar)(?![\p{L}])/iu;
+const CITA_CAR = /(?<![\p{L}])(car|carro|ambiental)(?![\p{L}])/iu;
 
 const temArquivo = (ficha: FichaFamilia, itemId: string) =>
   !!ficha.checklist.item(itemId)?.anexos?.length;
@@ -115,6 +126,8 @@ const AUDIO_NAO_ENTENDIDO = '[áudio não entendido]';
  * - Pedido de ajuda: encaminha para uma pessoa (o bot resolve o simples e passa o resto adiante).
  * - CPF escrito ou falado, quando é o que se pede (ou a pessoa diz "CPF"): entra na ficha para
  *   conferência; o número não fica na conversa nem na transcrição e não vai ao extrator.
+ * - Intenção sobre CAF ou CAR, ou pedido de ajuda dito de outro jeito (classificador local, #101):
+ *   responde com texto curado e chama uma pessoa. Sem classificador, ou se ele falhar, nada muda.
  * - Demais casos: o que o agricultor contou vira rascunho nos dados cadastrais (RegistrarRelato...) e
  *   a resposta é o próximo passo, um por vez. A devolutiva do que foi entendido é de outra issue.
  */
@@ -138,6 +151,7 @@ export class AtenderMensagemWhatsApp {
      */
     private readonly respostas?: EnviarRespostas,
     private readonly montador?: MontadorDeChecklist,
+    private readonly classificador: ClassificadorDeIntencao = SEM_CLASSIFICADOR,
   ) {}
 
   async executar(mensagem: MensagemRecebida): Promise<ResultadoDoAtendimento> {
@@ -202,10 +216,12 @@ export class AtenderMensagemWhatsApp {
     const naoEntendido = mensagem.tipo === 'audio' && !transcricao;
     const texto =
       mensagem.tipo === 'texto' ? mensagem.texto : (transcricao?.texto ?? AUDIO_NAO_ENTENDIDO);
-    // A transcrição é uma chamada de rede: relê a ficha para não gravar por cima de quem escreveu nesse tempo.
+    const intencao = naoEntendido ? undefined : await this.entender(texto);
+    // Transcrever e classificar demoram: relê a ficha para não gravar por cima de quem escreveu nesse tempo.
     const existente =
-      (mensagem.tipo === 'audio' ? await this.repositorio.buscarPorTelefone(telefone) : primeira) ??
-      primeira;
+      (mensagem.tipo === 'audio' || intencao
+        ? await this.repositorio.buscarPorTelefone(telefone)
+        : primeira) ?? primeira;
     if (!naoEntendido && PEDIDO_DE_EXCLUSAO.test(texto))
       return this.registrarExclusao(existente, responder);
     const numero = /^\s*([1-9]\d*)[\s.)]*$/.exec(texto)?.[1];
@@ -222,7 +238,9 @@ export class AtenderMensagemWhatsApp {
     }
 
     const formato = mensagem.tipo === 'audio' ? 'transcricao' : 'texto';
-    const encaminhada = !naoEntendido && PEDIDOS_DE_AJUDA.test(texto);
+    const pediuAjuda = !naoEntendido && (PEDIDOS_DE_AJUDA.test(texto) || intencao === 'ajuda');
+    const assunto = !pediuAjuda && intencao !== 'ajuda' ? intencao : undefined;
+    const encaminhada = pediuAjuda || !!assunto;
     const idExterno = mensagem.id ? { idExterno: mensagem.id } : {};
 
     const achado = naoEntendido || encaminhada ? undefined : cpfNaMensagem(existente, texto);
@@ -240,13 +258,29 @@ export class AtenderMensagemWhatsApp {
     }
     await this.guardar(existente.id, mensagem, transcricao);
     // Pedido de ajuda vai para uma pessoa; nos demais casos o relato vira rascunho antes da resposta.
-    if (!encaminhada) await this.registrarRelato(existente.id, texto, mensagem.tipo);
+    if (!pediuAjuda) await this.registrarRelato(existente.id, texto, mensagem.tipo);
     const atual = (await this.repositorio.buscarPorId(existente.id)) ?? existente;
-    const falha = await responder(atual, encaminhada ? CHAMAR_PESSOA : textoDoProximoPasso(atual));
+    const resposta = assunto
+      ? textoDaIntencao(assunto)
+      : pediuAjuda
+        ? CHAMAR_PESSOA
+        : textoDoProximoPasso(atual);
+    const falha = await responder(atual, resposta);
     if (falha) return { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha };
     return encaminhada
       ? { acao: 'encaminhado-para-humano', fichaId: existente.id, texto }
       : { acao: 'proximo-passo-enviado', fichaId: existente.id };
+  }
+
+  /** Só vale intenção de CAF ou CAR se a fala citar o assunto: o modelo às vezes chuta. */
+  private async entender(texto: string): Promise<Intencao | undefined> {
+    if (texto.trim().split(/\s+/).length < PALAVRAS_MINIMAS_PARA_CLASSIFICAR) return undefined;
+    // Pedido de apagar dados e de ajuda já são decididos por regra.
+    if (PEDIDO_DE_EXCLUSAO.test(texto) || PEDIDOS_DE_AJUDA.test(texto)) return undefined;
+    const intencao = await this.classificador.classificar(texto).catch(() => undefined);
+    if (intencao?.endsWith('-caf') && !CITA_CAF.test(texto)) return undefined;
+    if (intencao?.endsWith('-car') && !CITA_CAR.test(texto)) return undefined;
+    return intencao;
   }
 
   /** Na linha do tempo fica só o CPF mascarado; a fala e a transcrição não são guardadas. */

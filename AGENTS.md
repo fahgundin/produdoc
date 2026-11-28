@@ -27,7 +27,8 @@ e pergunta antes de agir**, em vez de ignorar a regra em silêncio.
    mudança neles precisa de revisão humana no PR e de fonte (link para a nota do repositório de pesquisa).
    **IA no produto** só atrás de uma porta e com saída revisada por humano: transcrição e extração (#11)
    geram só rascunho; o agente validador do lead (#26) só valida e aponta, sem alterar dados nem orientar
-   o agricultor. Resposta livre de IA ao agricultor ou ao intermediário continua fora do escopo.
+   o agricultor; o classificador de intenção local (#101, ADR 0015) só escolhe entre intenções fixas, que
+   levam a texto curado e a uma pessoa. Resposta livre de IA ao agricultor ou ao intermediário continua fora do escopo.
 5. Na dúvida sobre escopo, **pergunte ao humano** antes de escrever código.
 
 ## 2. Fluxo obrigatório: issue → branch → PR
