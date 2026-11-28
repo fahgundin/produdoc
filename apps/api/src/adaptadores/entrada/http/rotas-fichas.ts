@@ -16,6 +16,7 @@ import type {
 import {
   AtribuirFichaEntradaSchema,
   AtualizarDocumentoEntradaSchema,
+  type FichaAposAtualizarDocumentoDto,
   CriarFichaEntradaSchema,
   EnviarBoasVindasEntradaSchema,
   EnviarMensagemEntradaSchema,
@@ -94,14 +95,16 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
   app.put('/fichas/:id/documentos/:itemId', async (req) => {
     const { id, itemId } = z.object({ id: z.string(), itemId: z.string() }).parse(req.params);
     const { situacao, observacao } = AtualizarDocumentoEntradaSchema.parse(req.body);
-    const ficha = await casos.atualizarDocumento.executar({
+    const { ficha, avisoNaoEnviado } = await casos.atualizarDocumento.executar({
       ator: atorDe(req),
       fichaId: id,
       itemId,
       situacao,
       ...(observacao ? { observacao } : {}),
     });
-    return paraDetalhe(ficha);
+    // Só o fato: o log não leva telefone nem conteúdo (AGENTS.md, seção 6).
+    if (avisoNaoEnviado) req.log.warn('aviso ao agricultor não saiu');
+    return { ...paraDetalhe(ficha), avisoNaoEnviado } satisfies FichaAposAtualizarDocumentoDto;
   });
 
   // Pelo painel, quem informa é o intermediário: o dado já nasce conferido por ele.

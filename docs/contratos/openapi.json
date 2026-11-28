@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.1.0",
+    "version": "3.2.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -1854,6 +1854,22 @@
           "consentimentoConfirmado"
         ]
       },
+      "FichaAposAtualizarDocumento": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/FichaDetalhe"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "avisoNaoEnviado": {
+                "type": "boolean",
+                "description": "`true` quando a mudança foi salva mas o aviso ao agricultor não saiu. A API sempre envia o campo."
+              }
+            }
+          }
+        ]
+      },
       "AtualizarDocumentoEntrada": {
         "type": "object",
         "properties": {
@@ -3357,7 +3373,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FichaDetalhe"
+                  "$ref": "#/components/schemas/FichaAposAtualizarDocumento"
                 }
               }
             }

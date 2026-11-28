@@ -105,6 +105,7 @@ export { ConsultarFicha, ListarFichas } from './casos-de-uso/consultar-fichas';
 export {
   AtualizarDocumento,
   type EntradaAtualizarDocumento,
+  type ResultadoAtualizarDocumento,
 } from './casos-de-uso/atualizar-documento';
 export {
   ResponderAoAgricultor,

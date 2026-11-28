@@ -76,6 +76,22 @@ const apiFalsa = (logado = true): ClienteApi => ({
 
 afterEach(cleanup);
 
+describe('Aviso ao agricultor que não sai', () => {
+  it('confirma que o documento foi salvo e informa que o aviso não saiu', async () => {
+    const api = apiFalsa();
+    vi.mocked(api.atualizarDocumento).mockResolvedValue({ ...detalhe, avisoNaoEnviado: true });
+    render(<App api={api} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ana Teste' }));
+    fireEvent.change(await screen.findByLabelText('Situação de CPF'), {
+      target: { value: 'conferido' },
+    });
+    const aviso = await screen.findByRole('status');
+    expect(aviso.textContent).toContain('A mudança foi salva');
+    expect(aviso.textContent).toContain('não foi enviado');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('Fila sem próximo passo da família', () => {
   it.each([
     [86, 'Aguardando conferência'],

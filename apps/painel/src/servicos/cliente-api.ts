@@ -1,6 +1,7 @@
 import {
   BoasVindasEnviadasSchema,
   ErroSchema,
+  FichaAposAtualizarDocumentoSchema,
   EventoDaFichaSchema,
   FichaDetalheSchema,
   ListaDeFichasSchema,
@@ -8,6 +9,7 @@ import {
   UsuarioSchema,
   type BoasVindasEnviadasDto,
   type CriarFichaEntradaDto,
+  type FichaAposAtualizarDocumentoDto,
   type FichaDetalheDto,
   type FichaResumoDto,
   type SituacaoDeDocumentoDto,
@@ -76,7 +78,7 @@ export interface ClienteApi {
     itemId: string,
     situacao: SituacaoDeDocumentoDto,
     observacao?: string,
-  ): Promise<FichaDetalheDto>;
+  ): Promise<FichaAposAtualizarDocumentoDto>;
   registrarDado(
     id: string,
     campo: NomeDoCampoDto,
@@ -158,13 +160,19 @@ export function criarClienteHttp(
           body: JSON.stringify({ consentimentoConfirmado }),
         }),
       ),
-    atualizarDocumento: async (id, itemId, situacao, observacao) =>
-      lerFicha(
-        await pedir(`/fichas/${encodeURIComponent(id)}/documentos/${encodeURIComponent(itemId)}`, {
+    atualizarDocumento: async (id, itemId, situacao, observacao) => {
+      const corpo = await pedir(
+        `/fichas/${encodeURIComponent(id)}/documentos/${encodeURIComponent(itemId)}`,
+        {
           method: 'PUT',
           body: JSON.stringify({ situacao, ...(observacao ? { observacao } : {}) }),
-        }),
-      ),
+        },
+      );
+      const { avisoNaoEnviado } = FichaAposAtualizarDocumentoSchema.pick({
+        avisoNaoEnviado: true,
+      }).parse(corpo);
+      return { ...lerFicha(corpo), ...(avisoNaoEnviado ? { avisoNaoEnviado } : {}) };
+    },
     registrarDado: async (id, campo, valor, versaoDosMembros) =>
       lerFicha(
         await pedir(dado(id, campo), {

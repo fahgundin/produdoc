@@ -26,6 +26,7 @@ import {
   ConfirmacaoSchema,
   EtapaSchema,
   ErroSchema,
+  FichaAposAtualizarDocumentoSchema,
   FichaDetalheSchema,
   AcessosDaFichaSchema,
   ChecagemDeEmbargoSchema,
@@ -369,6 +370,25 @@ describe('API do painel', () => {
     expect(r.statusCode).toBe(200);
     expect(FichaDetalheSchema.parse(r.json()).proximoPasso?.id).toBe('comprovante-residencia');
     expect(mensageiro.enviadas).toHaveLength(1);
+  });
+});
+
+describe('aviso ao agricultor que não sai (#61)', () => {
+  it('PUT do documento responde 200 com a ficha salva e `avisoNaoEnviado`', async () => {
+    const { pedir, mensageiro } = await montar();
+    mensageiro.enviarTexto = () => Promise.reject(new Error('Evolution fora do ar'));
+    const r = await pedir(
+      {
+        method: 'PUT',
+        url: '/fichas/demo-2/documentos/identidade',
+        payload: { situacao: 'conferido' },
+      },
+      'empaer',
+    );
+    expect(r.statusCode).toBe(200);
+    const ficha = FichaAposAtualizarDocumentoSchema.parse(r.json());
+    expect(ficha.avisoNaoEnviado).toBe(true);
+    expect(ficha.checklist.itens.find((i) => i.id === 'identidade')?.situacao).toBe('conferido');
   });
 });
 
