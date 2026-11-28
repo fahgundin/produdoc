@@ -1,0 +1,19 @@
+{
+  "name": "@produdoc/contratos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Contratos HTTP (schemas Zod) compartilhados entre API e painel. Fonte da verdade do docs/contratos/openapi.json.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./openapi": "./src/openapi.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "gerar": "tsx scripts/gerar-openapi.ts"
+  },
+  "dependencies": {
+    "@asteasolutions/zod-to-openapi": "^9.1.0",
+    "zod": "^4.6.7"
+  }
+}
