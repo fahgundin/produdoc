@@ -213,7 +213,7 @@ describe('Criar ficha manualmente', () => {
     preencherMinimo();
     criar();
     await screen.findByText('CPF inválido');
-    expect(document.activeElement).toBe(screen.getByLabelText(/CPF/));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(/CPF/)));
     expect(screen.getByLabelText(/CPF/).getAttribute('aria-invalid')).toBe('true');
   });
 
