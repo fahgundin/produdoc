@@ -17,6 +17,7 @@ export {
   type FotoDaFicha,
   type OrigemDaFicha,
   TAMANHO_MAXIMO_DA_MENSAGEM,
+  type SituacaoDoChecklist,
 } from './ficha/ficha-familia';
 export {
   DadosCadastrais,

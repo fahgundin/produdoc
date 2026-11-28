@@ -45,7 +45,9 @@ export function FilaDeFichas({ fichas, aoSelecionar }: Props) {
             <td>
               {f.proximoPasso
                 ? `${ROTULO_DOCUMENTO[f.proximoPasso.tipo]} (${ROTULO_SITUACAO[f.proximoPasso.situacao]})`
-                : 'Tudo em dia'}
+                : f.progresso < 100
+                  ? 'Aguardando conferência'
+                  : 'Documentos conferidos'}
             </td>
             <td>{f.progresso}%</td>
             <td>{f.origem === 'whatsapp' ? 'WhatsApp' : 'Painel'}</td>

@@ -69,6 +69,37 @@ describe('FichaFamilia', () => {
     });
   });
 
+  describe('situacaoDoChecklist', () => {
+    const todos = (situacao: 'enviado' | 'conferido') => {
+      const ficha = FichaFamilia.criar(dados());
+      for (const d of ficha.documentos) ficha.atualizarDocumento(d.tipo, situacao, depois);
+      return ficha;
+    };
+
+    it('todos enviados: aguarda conferência', () => {
+      expect(todos('enviado').situacaoDoChecklist()).toBe('aguardando-conferencia');
+    });
+
+    it('mistura de enviado e conferido: ainda aguarda conferência', () => {
+      const ficha = todos('conferido');
+      ficha.atualizarDocumento('car', 'enviado', depois);
+      expect(ficha.situacaoDoChecklist()).toBe('aguardando-conferencia');
+    });
+
+    it('pendente ou irregular com enviado: a família ainda tem o que fazer', () => {
+      const pendente = todos('enviado');
+      pendente.atualizarDocumento('caf', 'pendente', depois);
+      expect(pendente.situacaoDoChecklist()).toBe('com-a-familia');
+      const irregular = todos('enviado');
+      irregular.atualizarDocumento('car', 'irregular', depois, 'CAR suspenso');
+      expect(irregular.situacaoDoChecklist()).toBe('com-a-familia');
+    });
+
+    it('todos conferidos: concluído', () => {
+      expect(todos('conferido').situacaoDoChecklist()).toBe('concluido');
+    });
+  });
+
   describe('atualizarDocumento', () => {
     it('exige observação para marcar irregular', () => {
       const ficha = FichaFamilia.criar(dados());

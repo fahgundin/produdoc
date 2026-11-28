@@ -62,6 +62,18 @@ const apiFalsa = (logado = true): ClienteApi => ({
 
 afterEach(cleanup);
 
+describe('Fila sem próximo passo da família', () => {
+  it.each([
+    [86, 'Aguardando conferência'],
+    [100, 'Documentos conferidos'],
+  ])('com %i%% conferido mostra "%s"', async (progresso, rotulo) => {
+    const api = apiFalsa();
+    vi.mocked(api.listarFichas).mockResolvedValue([{ ...resumo, progresso, proximoPasso: null }]);
+    render(<App api={api} />);
+    expect(await screen.findByText(rotulo)).toBeTruthy();
+  });
+});
+
 describe('Login', () => {
   it('sem sessão mostra a tela de entrada; ao entrar, mostra a fila', async () => {
     const api = apiFalsa(false);

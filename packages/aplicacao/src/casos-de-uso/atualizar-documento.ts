@@ -27,6 +27,7 @@ export class AtualizarDocumento {
     const ficha = await this.acesso.abrir(entrada.ator, entrada.fichaId, 'alterou');
 
     const passoAntes = ficha.proximoPasso();
+    const checklistAntes = ficha.situacaoDoChecklist();
     ficha.atualizarDocumento(
       entrada.tipo,
       entrada.situacao,
@@ -38,7 +39,9 @@ export class AtualizarDocumento {
 
     const passoDepois = ficha.proximoPasso();
     const mudou =
-      passoAntes?.tipo !== passoDepois?.tipo || passoAntes?.situacao !== passoDepois?.situacao;
+      checklistAntes !== ficha.situacaoDoChecklist() ||
+      passoAntes?.tipo !== passoDepois?.tipo ||
+      passoAntes?.situacao !== passoDepois?.situacao;
     if (mudou) {
       const aviso = textoDoProximoPasso(ficha);
       await this.mensageiro.enviarTexto(ficha.telefone.valor, aviso);
