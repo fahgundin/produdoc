@@ -235,7 +235,7 @@ describe('filtro da fila por pendência', () => {
   it('pede à API as famílias com o documento e a situação escolhidos', async () => {
     const api = apiCom();
     await abrirFila(api);
-    expect(screen.getByRole('option', { name: 'Exigência antiga (inativa)' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Exigência antiga (inativo)' })).toBeTruthy();
     escolher('Filtrar por documento', 'car');
     await waitFor(() => expect(api.listarFichas).toHaveBeenLastCalledWith({ pendencia: 'car' }));
     escolher('Filtrar por situação', 'irregular');
@@ -248,6 +248,65 @@ describe('filtro da fila por pendência', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Limpar filtro' }));
     await waitFor(() => expect(api.listarFichas).toHaveBeenLastCalledWith({}));
     expect(screen.queryByRole('button', { name: 'Limpar filtro' })).toBeNull();
+  });
+
+  const documento = () => screen.getByLabelText('Filtrar por documento') as HTMLSelectElement;
+  const voltarDaFicha = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Ana Teste' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Voltar para a fila/ }));
+  };
+
+  it.each([
+    ['demora', () => new Promise<RequisitoDto[]>(() => {})],
+    ['falha', () => Promise.reject(new Error('Sem conexão'))],
+  ])(
+    'se o catálogo %s na volta, o seletor segue mostrando o documento filtrado',
+    async (_, nova) => {
+      const api = apiCom();
+      await abrirFila(api);
+      escolher('Filtrar por documento', 'car');
+      vi.mocked(api.catalogo.listarRequisitos).mockImplementation(nova);
+      await voltarDaFicha();
+      expect(documento().value).toBe('car');
+      expect(documento().selectedOptions[0]?.textContent).toBe('CAR');
+    },
+  );
+
+  it('documento filtrado que sumiu do catálogo não é mostrado como "Qualquer documento"', async () => {
+    const api = apiCom();
+    await abrirFila(api);
+    escolher('Filtrar por documento', 'car');
+    vi.mocked(api.catalogo.listarRequisitos).mockResolvedValue([]);
+    await voltarDaFicha();
+    await waitFor(() =>
+      expect(documento().selectedOptions[0]?.textContent).toBe('Documento selecionado'),
+    );
+    expect(documento().value).toBe('car');
+  });
+
+  it('limpar o filtro leva o foco para o seletor de documento', async () => {
+    const api = apiCom();
+    await abrirFila(api);
+    escolher('Filtrar por documento', 'car');
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtro' }));
+    expect(document.activeElement).toBe(documento());
+  });
+
+  it('criar uma família limpa o filtro, para ela aparecer na fila', async () => {
+    const api = apiCom();
+    vi.mocked(api.criarFicha).mockResolvedValue({ ...detalhe, nomeResponsavel: 'Maria Nova' });
+    await abrirFila(api);
+    escolher('Filtrar por documento', 'car');
+    fireEvent.click(screen.getByRole('button', { name: 'Nova família' }));
+    const preencher = (rotulo: string | RegExp, valor: string) =>
+      fireEvent.change(screen.getByLabelText(rotulo), { target: { value: valor } });
+    preencher('Nome do responsável', 'Maria Nova');
+    preencher(/Celular/, '(65) 99999-0055');
+    preencher('Município', 'Cáceres');
+    fireEvent.submit(screen.getByLabelText('Nome do responsável').closest('form')!);
+    await waitFor(() => expect(api.criarFicha).toHaveBeenCalled());
+    await waitFor(() => expect(api.listarFichas).toHaveBeenLastCalledWith({}));
+    expect(documento().value).toBe('');
   });
 
   it('avisa quando nenhuma família tem a pendência', async () => {

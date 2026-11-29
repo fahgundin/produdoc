@@ -100,6 +100,19 @@ describe('temPendencia', () => {
     expect(f.checklist.temPendencia({ requisitoId: 'car' })).toBe(false);
   });
 
+  it('item avulso, fora do catálogo, só entra no filtro por situação', () => {
+    const f = ficha();
+    for (const id of TODOS) f.dispensarItem(id, 'Teste', t0, 'tec-1');
+    f.acrescentarItemAvulso(
+      { id: 'termo', nome: 'Termo', nomeSimples: 'o termo', camada: 3 },
+      t0,
+      'tec-1',
+    );
+    f.atualizarDocumento('termo', 'irregular', t0, 'Sem assinatura');
+    expect(f.checklist.temPendencia({ situacao: 'irregular' })).toBe(true);
+    expect(f.checklist.temPendencia({ requisitoId: 'termo' })).toBe(false);
+  });
+
   it('requisito que a ficha não tem não é pendência dela', () => {
     expect(comProblema().temPendencia({ requisitoId: 'outro' })).toBe(false);
   });

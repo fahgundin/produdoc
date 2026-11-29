@@ -1,4 +1,9 @@
-import type { FichaDetalheDto, FichaResumoDto, UsuarioDto } from '@produdoc/contratos';
+import type {
+  FichaDetalheDto,
+  FichaResumoDto,
+  RequisitoDto,
+  UsuarioDto,
+} from '@produdoc/contratos';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CaixaDeLeads } from './componentes/CaixaDeLeads';
 import { CatalogoChecklist } from './componentes/CatalogoChecklist';
@@ -24,6 +29,7 @@ interface Props {
 export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
   const [usuario, setUsuario] = useState<UsuarioDto | null | undefined>(undefined);
   const [filtro, setFiltro] = useState<FiltroDaFila>({});
+  const [requisitosDoFiltro, setRequisitosDoFiltro] = useState<RequisitoDto[]>([]);
   /** Fila carregada e o filtro a que ela responde; `fichas: null` é consulta que falhou. */
   const [fila, setFila] = useState<{
     filtro: FiltroDaFila;
@@ -320,7 +326,9 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
                   }
                 }
                 setAviso(mensagemDeConclusao(criada));
-                void recarregar();
+                // Com filtro, a família nova poderia ficar escondida: limpar já recarrega a fila.
+                if (filtro.pendencia || filtro.situacaoDaPendencia) setFiltro({});
+                else void recarregar();
               }}
             />
           ) : (
@@ -339,6 +347,8 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
           <FiltroDePendencias
             api={api.catalogo}
             filtro={filtro}
+            requisitos={requisitosDoFiltro}
+            aoCarregar={setRequisitosDoFiltro}
             aoMudar={(novo) => {
               setErro(null);
               setFiltro(novo);

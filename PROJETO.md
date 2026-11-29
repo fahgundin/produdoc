@@ -120,7 +120,7 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
 - [x] Dados cadastrais da família com origem e confirmação de cada campo (domínio e API)
 - [x] Caixa de leads no painel: assumir, atribuir a colega, descartar com motivo e destaque de quem está sem responsável (#17)
 - [x] Cadastro de regulamentações e modelos de checklist; ajustes e prévia na ficha (#5, #25)
-- [x] Checklist da ficha por camada, com órgão emissor e referência, prontidão documental e fila filtrada por pendência (#19)
+- [x] Checklist da ficha por camada, com o órgão emissor e a referência cadastrados em cada requisito (os órgãos específicos de MT no catálogo inicial ainda precisam de revisão), prontidão documental e fila filtrada por pendência (#19)
 - [ ] Agente de IA validador do lead (#26) e roteamento do lead (#27)
 - [x] Linha do tempo da ficha (mensagens, etapa, documento e campo) e resposta ao agricultor pelo painel
 - [x] Autenticação do intermediário e visibilidade por instituição (logins de demonstração no README)
