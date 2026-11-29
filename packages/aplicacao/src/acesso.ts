@@ -17,11 +17,12 @@ const ETAPAS_ANTES_DO_LEAD: readonly Etapa[] = ['em-coleta', 'em-validacao'];
 /**
  * Regra de visibilidade:
  * - ficha de uma instituição → só quem é dessa instituição;
- * - ficha sem instituição (fila geral) → qualquer intermediário, mas só depois de virar lead.
+ * - ficha sem instituição (fila geral) → qualquer intermediário, depois de virar lead ou, antes disso,
+ *   se a família pediu uma pessoa (#114): o bot prometeu que alguém a atenderia.
  */
 export function podeVerFicha(ator: Ator, ficha: FichaFamilia): boolean {
   if (ficha.instituicaoId) return ficha.instituicaoId === ator.instituicaoId;
-  return !ETAPAS_ANTES_DO_LEAD.includes(ficha.etapa);
+  return ficha.pediuUmaPessoa || !ETAPAS_ANTES_DO_LEAD.includes(ficha.etapa);
 }
 
 /**
