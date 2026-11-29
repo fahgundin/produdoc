@@ -47,7 +47,9 @@ conferência do intermediário. A ficha passa por etapas até chegar ao intermed
 `aguardando-agricultor` quando falta resposta dele e `encerrado` (com motivo) em qualquer etapa; o modelo
 está em `docs/arquitetura/README.md`.
 
-- **Lead:** ficha criada pelo WhatsApp que já passou da validação. Antes disso o intermediário não a vê.
+- **Lead:** ficha criada pelo WhatsApp que já passou da validação. Antes disso o intermediário não a vê,
+  **a não ser que a família tenha pedido uma pessoa** (ajuda, pedido sobre CAF ou CAR, exclusão de
+  dados): aí ela aparece na fila em qualquer etapa.
 - **Agente de IA validador** (#26): antes de o lead chegar ao intermediário, confere se o cadastro está
   consistente e aponta o que falta. **Só valida e aponta:** não altera dados nem orienta o agricultor. É
   a exceção explícita à regra de não usar IA com resposta livre (ver "Fora do escopo"); a saída é sempre

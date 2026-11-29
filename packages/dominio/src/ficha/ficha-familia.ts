@@ -809,6 +809,14 @@ export class FichaFamilia {
     return false;
   }
 
+  /** Alguma vez a família pediu uma pessoa (ajuda, pedido sobre um assunto ou exclusão de dados)? */
+  get pediuUmaPessoa(): boolean {
+    return this._eventos.some(
+      (e) =>
+        e.tipo === 'exclusao-de-dados-pedida' || (e.tipo === 'mensagem-recebida' && e.encaminhada),
+    );
+  }
+
   /**
    * "Um passo por vez": a família vê só o próximo documento a resolver.
    * Irregular vem antes de pendente, porque é o que trava o crédito agora.
