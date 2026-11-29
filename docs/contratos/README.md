@@ -28,7 +28,7 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v3.3.0)
+### Rotas (v3.8.0)
 
 | Método | Rota                               | Quem usa       | Descrição                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | ---------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -39,6 +39,10 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
 | PUT    | `/fichas/{id}/documentos/{itemId}` | painel         | muda situação; avisa o agricultor se o próximo passo mudar; `avisoNaoEnviado` se o envio falhar (v3.2.0)                                                                                                                                                                                                                                                                                                                                                                                      |
 | POST   | `/fichas/{id}/mensagens`           | painel         | responde ao agricultor pelo mesmo número do WhatsApp (201, 404, 422)                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | POST   | `/fichas/{id}/checagens/embargo`   | painel         | checa o embargo do Ibama pelo CPF da ficha e grava `consulta-embargo` (200, 403 `CHECAGEM_DE_EMBARGO_DESLIGADA` ou `CHECAGEM_SO_FICHA_FICTICIA`, 404, 422 `CPF_NAO_INFORMADO`, 503 `BASE_DE_EMBARGOS_INDISPONIVEL` ou `BASE_DE_EMBARGOS_DESATUALIZADA`); desligada por padrão (`EMBARGOS_CHECAGEM`); rota desde a v1.1.0; os 403 e o 503 `BASE_DE_EMBARGOS_DESATUALIZADA` desde a v2.1.0 (#50); o 503 `BASE_DE_EMBARGOS_INDISPONIVEL` passou a cobrir data inválida ou futura na v2.3.0 (#59) |
+| GET    | `/leads`                           | painel         | caixa de leads (v3.8.0, ver abaixo)                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| POST   | `/leads/{id}/assumir`              | painel         | assume o lead (200, 403, 404, 409 `LEAD_INDISPONIVEL`; v3.8.0)                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| POST   | `/leads/{id}/descartar`            | painel         | encerra o lead com motivo (200, 403, 404, 409, 422 `MOTIVO_OBRIGATORIO`; v3.8.0)                                                                                                                                                                                                                                                                                                                                                                                                              |
+| GET    | `/colegas`                         | painel         | pessoas ativas da própria instituição, só id e nome (v3.8.0)                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | POST   | `/webhooks/whatsapp`               | Evolution      | eventos da instância; 200 depois de gravar a mensagem na caixa de entrada e antes de atender, 401 sem o segredo, 500 se não conseguiu gravar (a Evolution reenvia; desde a v2.7.0); desde a v2.0.0                                                                                                                                                                                                                                                                                            |
 | GET    | `/saude`                           | infraestrutura | `{ ok: true }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
@@ -56,7 +60,7 @@ Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis
 `IDADE_INVALIDA`, `DATA_INVALIDA`, `MAIS_DE_UM_RESPONSAVEL` e, do acompanhamento,
 `TRANSICAO_INVALIDA`, `MOTIVO_OBRIGATORIO`, `PENDENCIAS_ABERTAS`, `INSTITUICAO_OBRIGATORIA`,
 `AUTOR_OBRIGATORIO`, da conversa, `MENSAGEM_VAZIA` e `MENSAGEM_LONGA_DEMAIS` e, de acesso, `CREDENCIAIS_INVALIDAS` (401), `SESSAO_INVALIDA` (401),
-`ACESSO_NEGADO` (403), `INTERMEDIARIO_INVALIDO` (422), `CONSENTIMENTO_NAO_CONFIRMADO` (422), `BOAS_VINDAS_NAO_PERMITIDA` (422), `BOAS_VINDAS_JA_ENVIADAS` (409) e, das checagens, `CPF_NAO_INFORMADO` (422), `CONSENTIMENTO_AUSENTE` (403, só na checagem automática, sem rota ainda), `CHECAGEM_DE_EMBARGO_DESLIGADA` (403, padrão até a #9), `CHECAGEM_SO_FICHA_FICTICIA` (403), `BASE_DE_EMBARGOS_INDISPONIVEL` (503, base ausente, corrompida, ilegível ou com data inválida ou futura) e `BASE_DE_EMBARGOS_DESATUALIZADA` (503, base mais velha que o limite).
+`ACESSO_NEGADO` (403), `LEAD_INDISPONIVEL` (409), `INTERMEDIARIO_INVALIDO` (422), `CONSENTIMENTO_NAO_CONFIRMADO` (422), `BOAS_VINDAS_NAO_PERMITIDA` (422), `BOAS_VINDAS_JA_ENVIADAS` (409) e, das checagens, `CPF_NAO_INFORMADO` (422), `CONSENTIMENTO_AUSENTE` (403, só na checagem automática, sem rota ainda), `CHECAGEM_DE_EMBARGO_DESLIGADA` (403, padrão até a #9), `CHECAGEM_SO_FICHA_FICTICIA` (403), `BASE_DE_EMBARGOS_INDISPONIVEL` (503, base ausente, corrompida, ilegível ou com data inválida ou futura) e `BASE_DE_EMBARGOS_DESATUALIZADA` (503, base mais velha que o limite).
 
 `ENTRADA_INVALIDA` traz, além de `mensagem`, a lista estruturada `campos` (`{ campo, motivo }`), para o painel
 mostrar cada erro no campo certo.
@@ -70,6 +74,22 @@ mostrar cada erro no campo certo.
 - **Uma vez por ficha:** o envio vira o evento `boas-vindas-enviada` (autor, telefone e quem confirmou o
   consentimento); um segundo pedido responde **409 `BOAS_VINDAS_JA_ENVIADAS`** sem reenviar. Se o envio falhar,
   nada é registrado e o pedido pode ser repetido.
+
+### Caixa de leads (v3.8.0, compatível, #17)
+
+- `GET /leads` traz as fichas em `novo-lead` visíveis a quem está logado: primeiro as sem intermediário
+  responsável e, em cada grupo, as que esperam há mais tempo.
+- Cada lead tem primeiro contato, município, o resumo do coletado (só os **nomes** dos dados preenchidos,
+  nunca os valores), o indicador do validador e os itens que não estão `ok` (sem a evidência).
+  Listar não entra na trilha de acesso, como a fila.
+- `semResponsavelAlemDoPrazo`: sem intermediário há **mais de** `diasParaAlerta` dias corridos desde que
+  virou lead. O prazo vem de `LEADS_DIAS_SEM_RESPONSAVEL` (padrão 3).
+- `POST /leads/{id}/assumir` atribui a ficha a quem está logado e a move para `em-conferencia`.
+- `POST /leads/{id}/descartar` (`{ "motivo": "..." }`) encerra a ficha. Descartar um lead da fila geral
+  o encerra para todas as instituições.
+- Nas duas ações, lead atribuído a um colega só é alterado pelo próprio responsável ou pelo
+  administrador (403 `ACESSO_NEGADO`). Ficha que já saiu de `novo-lead` responde 409 `LEAD_INDISPONIVEL`.
+- Atribuir a um colega usa `PUT /fichas/{id}/atribuicao`; o lead continua na caixa até alguém assumir.
 
 ### Acompanhamento do cadastro
 

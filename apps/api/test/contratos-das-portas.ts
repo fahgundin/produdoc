@@ -337,6 +337,28 @@ export function contratoDaPersistencia(nome: string, preparar: () => Promise<Per
         await p.usuarios.salvar(u);
         expect((await p.usuarios.buscarPorId('u1'))?.ativo).toBe(false);
       });
+
+      it('lista os usuários de uma instituição por nome, inclusive inativos', async () => {
+        const outro = (id: string, nome: string, instituicaoId: string) =>
+          Usuario.criar({
+            ...usuario().foto(),
+            id,
+            nome,
+            email: `${id}@exemplo.org`,
+            instituicaoId,
+          });
+        const inativo = outro('u2', 'Bruno Exemplo', 'coop-1');
+        inativo.desativar();
+        for (const u of [usuario(), inativo, outro('u3', 'Ana Exemplo', 'outra')]) {
+          await p.usuarios.salvar(u);
+        }
+        const daCoop = await p.usuarios.listarDaInstituicao('coop-1');
+        expect(daCoop.map((u) => [u.id, u.ativo])).toEqual([
+          ['u2', false],
+          ['u1', true],
+        ]);
+        expect(await p.usuarios.listarDaInstituicao('nenhuma')).toEqual([]);
+      });
     });
 
     describe('TrilhaDeAuditoria', () => {

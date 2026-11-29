@@ -163,6 +163,14 @@ export class RepositorioDeUsuariosPostgres implements RepositorioDeUsuarios {
     );
     return rows[0] ? paraUsuario(rows[0]) : undefined;
   }
+
+  async listarDaInstituicao(instituicaoId: string): Promise<Usuario[]> {
+    const { rows } = await this.pool.query<LinhaDeUsuario>(
+      'select * from usuarios where instituicao_id = $1 order by nome, id',
+      [instituicaoId],
+    );
+    return rows.map(paraUsuario);
+  }
 }
 
 export class TrilhaDeAuditoriaPostgres implements TrilhaDeAuditoria {

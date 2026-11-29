@@ -1,5 +1,6 @@
 import type { FichaDetalheDto, FichaResumoDto, UsuarioDto } from '@produdoc/contratos';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CaixaDeLeads } from './componentes/CaixaDeLeads';
 import { CatalogoChecklist } from './componentes/CatalogoChecklist';
 import { FichaDaFamilia } from './componentes/FichaDaFamilia';
 import { FilaDeFichas } from './componentes/FilaDeFichas';
@@ -17,7 +18,7 @@ interface Props {
 export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
   const [usuario, setUsuario] = useState<UsuarioDto | null | undefined>(undefined);
   const [fichas, setFichas] = useState<FichaResumoDto[]>([]);
-  const [catalogoAberto, setCatalogoAberto] = useState(false);
+  const [vista, setVista] = useState<'fichas' | 'leads' | 'catalogo'>('fichas');
   const [aberta, setAbertaNoEstado] = useState<FichaDetalheDto | null>(null);
   // Id da ficha aberta agora: resposta que chega depois de o usuário voltar ou abrir outra ficha é descartada.
   const abertaId = useRef<string | null>(null);
@@ -39,7 +40,7 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
     (e: unknown, complemento?: string) => {
       if (sessaoExpirou(e)) {
         setUsuario(null);
-        setCatalogoAberto(false);
+        setVista('fichas');
         setAberta(null);
         setCriando(false);
         setAviso(null);
@@ -124,6 +125,16 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
     }
   };
 
+  /** O catálogo preserva a ficha aberta; entrar ou sair da caixa de leads a fecha. */
+  const irPara = (destino: typeof vista) => {
+    if (destino === 'leads' || (vista === 'leads' && destino === 'fichas')) {
+      setAberta(null);
+      if (destino === 'fichas') void recarregar();
+    }
+    setVista(destino);
+    setErro(null);
+  };
+
   return (
     <main>
       <header>
@@ -135,7 +146,7 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
             onClick={() => {
               api.sair();
               setUsuario(null);
-              setCatalogoAberto(false);
+              setVista('fichas');
               setAberta(null);
               setCriando(false);
               setAviso(null);
@@ -145,15 +156,17 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
             Sair
           </button>
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            setCatalogoAberto(!catalogoAberto);
-            setErro(null);
-          }}
-        >
-          {catalogoAberto ? 'Voltar às fichas' : 'Regulamentações e modelos'}
-        </button>
+        <nav>
+          <button type="button" onClick={() => irPara(vista === 'leads' ? 'fichas' : 'leads')}>
+            {vista === 'leads' ? 'Voltar às fichas' : 'Caixa de leads'}
+          </button>{' '}
+          <button
+            type="button"
+            onClick={() => irPara(vista === 'catalogo' ? 'fichas' : 'catalogo')}
+          >
+            {vista === 'catalogo' ? 'Voltar às fichas' : 'Regulamentações e modelos'}
+          </button>
+        </nav>
       </header>
       {erro && <p role="alert">{erro}</p>}
       {textoDoAviso && <p role="status">{textoDoAviso}</p>}
@@ -164,7 +177,7 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
           </button>
         </p>
       )}
-      {catalogoAberto ? (
+      {vista === 'catalogo' ? (
         <CatalogoChecklist
           api={api.catalogo}
           podeEditar={usuario.papel === 'administrador-da-instituicao'}
@@ -192,6 +205,7 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
           }}
           ficha={aberta}
           usuarioId={usuario.id}
+          {...(vista === 'leads' ? { rotuloDeVoltar: '← Voltar para os leads' } : {})}
           aoVoltar={() => {
             setAberta(null);
             setAviso(null);
@@ -237,6 +251,14 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
               })
               .catch(tratar);
           }}
+        />
+      ) : vista === 'leads' ? (
+        <CaixaDeLeads
+          api={api}
+          usuario={usuario}
+          aoAbrir={setAberta}
+          aoAgir={() => setErro(null)}
+          aoFalhar={tratar}
         />
       ) : (
         <>

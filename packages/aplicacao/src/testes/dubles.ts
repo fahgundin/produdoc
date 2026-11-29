@@ -225,6 +225,13 @@ export class RepositorioDeUsuariosEmMemoria implements RepositorioDeUsuarios {
     const f = [...this.fotos.values()].find((u) => u.email === email);
     return f ? Usuario.restaurar({ ...f }) : undefined;
   }
+
+  async listarDaInstituicao(instituicaoId: string): Promise<Usuario[]> {
+    return [...this.fotos.values()]
+      .filter((u) => u.instituicaoId === instituicaoId)
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+      .map((f) => Usuario.restaurar({ ...f }));
+  }
 }
 
 /** Cifrador previsível para testes. NUNCA usar fora de teste. */

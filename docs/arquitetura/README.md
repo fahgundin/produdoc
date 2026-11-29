@@ -88,6 +88,9 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
   Ficha do WhatsApp começa em `em-coleta` e só vira `novo-lead` depois da validação (#26); ficha
   criada pelo intermediário começa em `em-conferencia`.
 
+- **Caixa de leads** (#17): `assumirLead` atribui a ficha a quem assume e a leva para `em-conferencia`;
+  `descartarLead` a encerra com motivo. As duas ações só valem em `novo-lead`. `semResponsavelHaMaisDe`
+  conta os dias desde que a ficha virou lead.
 - **Regra "um passo por vez"**: `proximoPasso()` = primeiro item `irregular` do checklist da ficha; se não
   houver, primeiro `pendente`, na ordem das camadas. Item dispensado não conta, nem no progresso.
 - **Fila do intermediário**: fichas com irregular primeiro, depois as de menor progresso.

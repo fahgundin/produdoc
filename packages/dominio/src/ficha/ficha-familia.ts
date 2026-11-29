@@ -751,6 +751,45 @@ export class FichaFamilia {
     this._atualizadaEm = agora;
   }
 
+  /** Quando a ficha entrou na caixa de leads. `undefined` fora da etapa `novo-lead`. */
+  get leadDesde(): Date | undefined {
+    if (this._etapa !== 'novo-lead') return undefined;
+    const entrada = this._eventos.findLast(
+      (e) => e.tipo === 'etapa-alterada' && e.para === 'novo-lead',
+    );
+    return entrada?.em ?? this.criadaEm;
+  }
+
+  /** Lead que espera um intermediário responsável há mais de `dias` dias corridos. */
+  semResponsavelHaMaisDe(dias: number, agora: Date): boolean {
+    const desde = this.leadDesde;
+    if (!desde || this.intermediarioId) return false;
+    return agora.getTime() - desde.getTime() > dias * 86_400_000;
+  }
+
+  /** Ações da caixa de leads só valem enquanto a ficha é um lead. */
+  exigirLead(): void {
+    if (this._etapa !== 'novo-lead') {
+      throw new ErroDeDominio('LEAD_INDISPONIVEL', 'Este lead já saiu da caixa de leads');
+    }
+  }
+
+  /** Quem assume o lead passa a responder por ele, e a ficha segue para conferência. */
+  assumirLead(responsavel: Required<Atribuicao>, agora: Date): void {
+    this.exigirLead();
+    const { instituicaoId, intermediarioId } = responsavel;
+    if (this.instituicaoId !== instituicaoId || this.intermediarioId !== intermediarioId) {
+      this.atribuir(responsavel, intermediarioId, agora);
+    }
+    this.mudarEtapa('em-conferencia', intermediarioId, agora);
+  }
+
+  /** Tira o lead da caixa. O motivo é obrigatório e fica na linha do tempo. */
+  descartarLead(motivo: string, autor: Autor, agora: Date): void {
+    this.exigirLead();
+    this.mudarEtapa('encerrado', autor, agora, motivo);
+  }
+
   /**
    * Anexa o relatório do validador. Só durante `em-validacao`: o laudo vale para a coleta que acabou
    * de ser fechada, e o intermediário o recebe junto com o lead. Não muda nenhum dado da ficha.

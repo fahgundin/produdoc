@@ -46,6 +46,11 @@ const apiFalsa = (): ClienteApi => {
   const fila: FichaResumoDto[] = [];
   return {
     catalogo: catalogoFalso(),
+    listarLeads: vi.fn(),
+    assumirLead: vi.fn(),
+    descartarLead: vi.fn(),
+    atribuirFicha: vi.fn(),
+    listarColegas: vi.fn(),
     entrar: vi.fn().mockResolvedValue(usuario),
     usuarioAtual: vi.fn().mockResolvedValue(usuario),
     sair: vi.fn(),

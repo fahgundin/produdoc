@@ -138,6 +138,14 @@ export {
   type EntradaAtribuirFicha,
 } from './casos-de-uso/acompanhamento';
 export { EnviarBoasVindas, type EntradaEnviarBoasVindas } from './casos-de-uso/enviar-boas-vindas';
+export {
+  ListarLeads,
+  AssumirLead,
+  DescartarLead,
+  ListarColegas,
+  type Lead,
+  type CaixaDeLeads,
+} from './casos-de-uso/leads';
 export { EnviarRespostas, type ResultadoDoEnvio } from './casos-de-uso/enviar-respostas';
 export { FilaPorChave } from './fila-por-chave';
 export { ProcessarEntrada, type ResultadoDaEntrada } from './casos-de-uso/processar-entrada';

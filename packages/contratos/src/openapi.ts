@@ -44,11 +44,12 @@ import {
   ResultadoDoDebugSchema,
   SimulacoesEntradaSchema,
 } from './debug';
+import { DescartarLeadEntradaSchema, ListaDeColegasSchema, ListaDeLeadsSchema } from './leads';
 import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '3.7.0';
+export const VERSAO_DO_CONTRATO = '3.8.0';
 
 const erro = (description: string) => ({
   description,
@@ -307,6 +308,60 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       },
       404: erro('Não encontrada'),
       422: erro('Entrada inválida'),
+    },
+  });
+
+  // ---- Caixa de leads (#17) ----
+  const fichaDoLead = {
+    200: {
+      description: 'Ficha atualizada',
+      content: { 'application/json': { schema: FichaDetalheSchema } },
+    },
+    403: erro('ACESSO_NEGADO: o lead está com outra pessoa da instituição'),
+    404: erro('Não encontrada'),
+    409: erro('LEAD_INDISPONIVEL: a ficha já saiu da caixa de leads'),
+  };
+  r.registerPath({
+    method: 'get',
+    path: '/leads',
+    tags: ['Painel'],
+    summary: 'Caixa de leads: fichas que passaram da validação e esperam o intermediário',
+    responses: {
+      200: {
+        description: 'Leads visíveis a quem está logado',
+        content: { 'application/json': { schema: ListaDeLeadsSchema } },
+      },
+    },
+  });
+  r.registerPath({
+    method: 'post',
+    path: '/leads/{id}/assumir',
+    tags: ['Painel'],
+    summary: 'Assume o lead: atribui a quem está logado e passa a ficha para conferência',
+    request: { params: IdDaFicha },
+    responses: fichaDoLead,
+  });
+  r.registerPath({
+    method: 'post',
+    path: '/leads/{id}/descartar',
+    tags: ['Painel'],
+    summary: 'Descarta o lead (encerra a ficha) com motivo',
+    request: {
+      params: IdDaFicha,
+      body: { content: { 'application/json': { schema: DescartarLeadEntradaSchema } } },
+    },
+    responses: { ...fichaDoLead, 422: erro('MOTIVO_OBRIGATORIO ou entrada inválida') },
+  });
+  r.registerPath({
+    method: 'get',
+    path: '/colegas',
+    tags: ['Painel'],
+    summary: 'Pessoas ativas da instituição de quem está logado',
+    responses: {
+      200: {
+        description: 'Id e nome, em ordem de nome',
+        content: { 'application/json': { schema: ListaDeColegasSchema } },
+      },
     },
   });
 

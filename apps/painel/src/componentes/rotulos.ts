@@ -1,5 +1,7 @@
 import type {
   EtapaDto,
+  IndicadorDeValidacaoDto,
+  ItemDeValidacaoDto,
   NomeDoCampoDto,
   SituacaoDeDocumentoDto,
   TipoDeDocumentoDto,
@@ -41,4 +43,17 @@ export const ROTULO_CAMPO: Record<NomeDoCampoDto, string> = {
   rendaAnualEstimada: 'Renda anual estimada',
   objetivo: 'O que quer fazer',
   membros: 'Membros da família',
+};
+
+export const ROTULO_INDICADOR: Record<IndicadorDeValidacaoDto, string> = {
+  pronto: 'Pronto',
+  'precisa-de-atencao': 'Precisa de atenção',
+};
+
+export const ROTULO_ASSUNTO: Record<ItemDeValidacaoDto['assunto'], string> = {
+  ...ROTULO_CAMPO,
+  municipio: 'Município',
+  cpf: 'CPF',
+  documentos: 'Documentos',
+  geral: 'Geral',
 };

@@ -6,6 +6,8 @@ export interface RepositorioDeUsuarios {
   buscarPorId(id: string): Promise<Usuario | undefined>;
   /** E-mail já normalizado (minúsculas). */
   buscarPorEmail(email: string): Promise<Usuario | undefined>;
+  /** Todos os usuários da instituição, ativos ou não, em ordem de nome. */
+  listarDaInstituicao(instituicaoId: string): Promise<Usuario[]>;
 }
 
 /** Porta de saída: cifra e confere senhas. A senha em texto nunca é guardada nem logada. */

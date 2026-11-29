@@ -9,11 +9,13 @@ import type {
   ValoresCadastrais,
 } from '@produdoc/dominio';
 import { NOMES_DOS_CAMPOS } from '@produdoc/dominio';
+import type { Lead } from '@produdoc/aplicacao';
 import type {
   DadosCadastraisDto,
   EventoDaFichaDto,
   FichaDetalheDto,
   FichaResumoDto,
+  LeadDto,
   MembroDto,
   RelatorioDeValidacaoDto,
 } from '@produdoc/contratos';
@@ -116,3 +118,31 @@ export const paraDetalhe = (f: FichaFamilia): FichaDetalheDto => ({
   validacao: f.validacao ? relatorio(f.validacao) : null,
   criadaEm: f.criadaEm.toISOString(),
 });
+
+/** Resumo do lead: leva só os nomes do que foi coletado, nunca os valores nem a evidência. */
+export const paraLead = ({ ficha: f, leadDesde, semResponsavelAlemDoPrazo }: Lead): LeadDto => {
+  const documentos = f.checklist.ativos;
+  return {
+    id: f.id,
+    nomeResponsavel: f.nomeResponsavel,
+    municipio: f.municipio,
+    uf: f.uf,
+    primeiroContatoEm: f.criadaEm.toISOString(),
+    leadDesde: leadDesde.toISOString(),
+    instituicaoId: f.instituicaoId ?? null,
+    intermediarioId: f.intermediarioId ?? null,
+    coletado: {
+      cpfInformado: Boolean(f.cpf),
+      campos: NOMES_DOS_CAMPOS.filter((nome) => f.dados.campo(nome)),
+      documentosRecebidos: documentos.filter(
+        (d) => d.situacao === 'enviado' || d.situacao === 'conferido',
+      ).length,
+      documentosExigidos: documentos.length,
+    },
+    indicadorDeValidacao: f.validacao?.indicador ?? null,
+    pontosDeAtencao: (f.validacao?.itens ?? [])
+      .filter((i) => i.situacao !== 'ok')
+      .map(({ assunto, situacao, justificativa }) => ({ assunto, situacao, justificativa })),
+    semResponsavelAlemDoPrazo,
+  };
+};
