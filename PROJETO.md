@@ -36,7 +36,7 @@ recorte abaixo: o produto entrega ao intermediário **leads** (famílias que che
    (seção abaixo) só valida e aponta. O classificador de intenção local (ADRs 0015 e 0017) só escolhe entre
    intenções fixas, que levam a texto curado e a uma pessoa.
 7. **Privacidade por padrão:** CPF mascarado, cada intermediário vê só as fichas da própria instituição e
-   os leads da fila geral (pós-MVP: por área). O MVP roda só com **dados fictícios**.
+   os leads da fila geral; o lead roteado (#27) vai só para a instituição escolhida. O MVP roda só com **dados fictícios**.
 
 ## Leads e acompanhamento de cadastro
 
@@ -161,7 +161,8 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
 - [x] Ações de regularização de cada pendência: responsável, próximo passo, estados, conclusão com justificativa, reabertura e histórico (#57)
 - [x] Impedimentos além da documentação (garantia, valor disponível, análise pendente), com origem, estados, histórico e resumo estruturado (#76)
 - [x] Avaliação ambiental por imóvel com evidências, separada da conferência documental: modelo, casos de uso, persistência e contrato (#85; tela do painel em outra issue)
-- [ ] Agente de IA validador do lead (#26) e roteamento do lead (#27)
+- [x] Agente de IA validador do lead (#26)
+- [x] Roteamento do lead (#27, ADR 0018): convite por QR, instituição ou pessoa citada (com pergunta na menção ambígua), município falado ou pela localização do WhatsApp, fila geral; motivo na linha do tempo, aviso à família e reencaminhamento pelo intermediário (domínio, casos de uso e API; telas do cadastro e do reencaminhar ficam para o painel)
 - [x] Linha do tempo da ficha (mensagens, etapa, documento e campo) e resposta ao agricultor pelo painel
 - [x] Exportar a ficha em PDF e CSV, só com os dados conferidos e com o checklist (#22)
 - [x] Autenticação do intermediário e visibilidade por instituição (logins de demonstração no README)

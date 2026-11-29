@@ -92,6 +92,11 @@ Corpo enviado **[código]**:
 ```
 
 - Texto chega em `message.conversation`; áudio, em `message.audioMessage`.
+- Localização chega em `message.locationMessage` (`degreesLatitude`, `degreesLongitude`) **[código]**:
+  vira o município da ficha (sede municipal mais próxima, aproximado) e a coordenada fica só na ficha
+  (#27, ADR 0018). **Ainda não testada com um aparelho.**
+- Convite por QR (#27): o QR da instituição abre `https://wa.me/<número do bot>?text=<mensagemDeConvite>`
+  (`GET /instituicoes/minha`). O texto traz o código `PD-XXXXXX`, que leva o lead direto à instituição.
 - Com `base64: true`, a mídia vem em `message.base64`.
 - **Ignorar** `fromMe: true` e grupos (`@g.us`).
 - O remetente pode vir como `@lid` (identificador que não é o telefone). A v2.3.8 troca por
@@ -202,6 +207,7 @@ Listadas no `.env.exemplo`.
 - Confirmação de entrega pelo evento `MESSAGES_UPDATE`.
 - Download de mídia com o salvamento de mensagens desligado.
 - Remetente que chega só como `@lid`.
+- Forma exata do `locationMessage` num aparelho real (o campo segue o Baileys; ver #27).
 
 ## Fontes
 

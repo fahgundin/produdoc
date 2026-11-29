@@ -120,6 +120,30 @@ e rota que exige responde 422 `ENTRADA_INVALIDA`.
   `LEAD_INDISPONIVEL`: de dois pedidos ao mesmo tempo, só um grava. A garantia é entre as ações da
   caixa; as outras gravações da ficha continuam sem controle de versão.
 
+### Roteamento do lead (v3.14.0, compatível, #27)
+
+Ordem e regras na [ADR 0018](../adr/0018-roteamento-do-lead.md).
+
+- `PUT /instituicoes/minha` (só administrador; senão 403 `ACESSO_NEGADO`) cadastra ou altera a
+  instituição de quem está logado: `nome`, `tipo` (`cooperativa-de-credito`, `banco`, `ater`,
+  `sindicato`, `ong`, `orgao-publico`), `municipios` (de MT; a resposta traz o nome oficial; fora de MT,
+  422 `MUNICIPIO_INVALIDO`), `apelidos` e `intermediarios` (`nome`, `apelidos`, `usuarioId` opcional, que
+  precisa ser colega ativo; senão 422 `INTERMEDIARIO_INVALIDO`). O `codigoDeConvite` nasce no primeiro
+  cadastro e não muda.
+- `GET /instituicoes/minha` devolve o cadastro com `codigoDeConvite` e `mensagemDeConvite` (o texto que o
+  QR põe no WhatsApp); sem cadastro, 404 `INSTITUICAO_NAO_CADASTRADA`.
+- `GET /instituicoes` lista id, nome, tipo e municípios de todas, **sem** o código de convite: é a lista
+  de destinos para reencaminhar.
+- `POST /leads/{id}/reencaminhar` (`{ "instituicaoId": "...", "observacao": "..." }`) passa o lead que
+  chegou para a instituição de quem está logado a outra cadastrada; dono do lead ou administrador. Lead
+  da fila geral: 403 (quem quiser atendê-lo o assume). Mesma instituição: 422 `MESMA_INSTITUICAO`. A
+  resposta é `FichaAposAtualizarDocumento` (com `avisoNaoEnviado`), e quem reencaminhou deixa de ver a
+  ficha.
+- `ficha-atribuida` na linha do tempo ganhou `motivo`: `convite`, `citacao`, `municipio` (automáticos,
+  autor `sistema`) ou `reencaminhado`. Ausente na atribuição manual dentro da instituição.
+- Webhook: `message.locationMessage` (`degreesLatitude`, `degreesLongitude`) é aceito. A coordenada fica
+  só na ficha e não sai em nenhuma resposta; a linha do tempo mostra só o município aproximado.
+
 ### Acompanhamento do cadastro
 
 `FichaResumo` traz `etapa`, `instituicaoId`, `intermediarioId` e `aguardandoResposta`; `FichaDetalhe` traz
@@ -419,6 +443,8 @@ entre o núcleo e a infraestrutura. Cada porta tem um comentário com o que gara
 | `PoliticaDeExtracaoExterna` | decide se a fala de uma ficha pode ir a um extrator de terceiros; `false` ou erro = só o extrator local (#9)                                                                                                                                 | demonstração: só ficha fictícia                                                                                                   |
 | `Relogio`, `GeradorDeId`    | tempo e ids injetáveis para testes determinísticos                                                                                                                                                                                           | sistema/UUID, fixo/sequencial                                                                                                     |
 | `GeradorDeExportacao`       | arquivo só com o que recebe do domínio; texto que o formato não representa não derruba nem corrompe; não guarda nem loga o conteúdo                                                                                                          | CSV, PDF (`pdfkit`), espião (teste)                                                                                               |
+| `RepositorioDeInstituicoes` | salvar/buscar por id e pelo código de convite/listar por id; devolve cópias (#27)                                                                                                                                                            |
+| `LocalizadorDeMunicipio`    | município de MT (nome oficial) de uma coordenada, ou nada; pode ser aproximado; não guarda nem registra a coordenada (#27)                                                                                                                   |
 
 Mudar a assinatura de uma porta exige atualizar todos os adaptadores e dublês no mesmo PR.
 Adaptador novo de persistência tem de passar na bateria `apps/api/test/contratos-das-portas.ts`, que roda contra a memória e o PostgreSQL ([docs/persistencia.md](../persistencia.md)).
