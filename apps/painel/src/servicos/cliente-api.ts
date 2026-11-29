@@ -123,6 +123,7 @@ export interface ClienteApi {
   ouvirAudio(id: string, campo: NomeDoCampoDto): Promise<Blob>;
   /** Responde ao agricultor pelo mesmo número do WhatsApp; devolve a ficha com a linha do tempo atualizada. */
   responderAoAgricultor(id: string, texto: string): Promise<FichaDetalheDto>;
+  devolverAoBot(id: string): Promise<FichaDetalheDto>;
 }
 
 type Armazenamento = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -262,6 +263,8 @@ export function criarClienteHttp(
     marcarParaPerguntar: async (id, campo) =>
       lerFicha(await pedir(`${dado(id, campo)}/perguntar-novamente`, { method: 'POST' })),
     ouvirAudio: async (id, campo) => (await requisitar(`${dado(id, campo)}/audio`)).blob(),
+    devolverAoBot: async (id) =>
+      lerFicha(await pedir(`/fichas/${encodeURIComponent(id)}/bot/retomar`, { method: 'POST' })),
     responderAoAgricultor: async (id, texto) =>
       lerFicha(
         await pedir(`/fichas/${encodeURIComponent(id)}/mensagens`, {

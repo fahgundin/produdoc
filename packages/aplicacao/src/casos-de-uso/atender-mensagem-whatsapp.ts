@@ -178,6 +178,8 @@ const AUDIO_NAO_ENTENDIDO = '[áudio não entendido]';
  *   conferência; o número não fica na conversa nem na transcrição e não vai ao extrator.
  * - Intenção sobre CAF ou CAR, ou pedido de ajuda dito de outro jeito (classificador local, #101):
  *   responde com texto curado e chama uma pessoa. Sem classificador, ou se ele falhar, nada muda.
+ * - Técnico conversando (#124): o bot não responde nem extrai nada; só guarda e destaca. Pedido de
+ *   apagar dados e a resposta ao consentimento continuam valendo.
  * - "Minha ficha": devolve o resumo da ficha e o próximo passo.
  * - Coleta guiada (#12): o que for contado antes da identificação fica anotado e volta depois dela;
  *   depois, uma pergunta por vez só sobre o que falta, com as respostas confirmadas no fim.
@@ -241,6 +243,9 @@ export class AtenderMensagemWhatsApp {
     // Entrega repetida: já está na linha do tempo, não registra nem responde de novo.
     const primeira = await this.repositorio.buscarPorTelefone(telefone);
     if (mensagem.id && primeira?.jaRegistrouMensagem(mensagem.id)) {
+      if (primeira.botPausado(this.relogio.agora())) {
+        return { acao: 'ignorada', motivo: 'MENSAGEM_JA_PROCESSADA' };
+      }
       // Nova tentativa depois de uma interrupção entre gravar a mensagem e agendar a resposta: sem
       // intenção de resposta na caixa, o agricultor ficou sem retorno. Manda o próximo passo (a
       // mensagem já está na ficha e nada é registrado de novo).
@@ -296,6 +301,9 @@ export class AtenderMensagemWhatsApp {
       return this.atender(mensagem);
     }
 
+    if (mensagem.tipo === 'arquivo' && primeira.botPausado(agora())) {
+      return this.guardarArquivoParaOTecnico(primeira, mensagem);
+    }
     if (mensagem.tipo === 'arquivo')
       return this.receberArquivo(primeira, mensagem.referencia, responder);
 
@@ -310,7 +318,8 @@ export class AtenderMensagemWhatsApp {
     const naoEntendido = mensagem.tipo === 'audio' && !transcricao;
     const texto =
       mensagem.tipo === 'texto' ? mensagem.texto : (transcricao?.texto ?? AUDIO_NAO_ENTENDIDO);
-    const intencao = naoEntendido ? undefined : await this.entender(texto);
+    const pausado = primeira.botPausado(agora());
+    const intencao = naoEntendido || pausado ? undefined : await this.entender(texto);
     // Transcrever e classificar demoram: relê a ficha para não gravar por cima de quem escreveu nesse tempo.
     const existente =
       (mensagem.tipo === 'audio' || intencao
@@ -318,6 +327,10 @@ export class AtenderMensagemWhatsApp {
         : primeira) ?? primeira;
     if (!naoEntendido && PEDIDO_DE_EXCLUSAO.test(texto))
       return this.registrarExclusao(existente, responder);
+    // Relida a ficha: o técnico pode ter escrito enquanto se transcrevia.
+    if (existente.botPausado(agora())) {
+      return this.guardarParaOTecnico(existente, mensagem, texto, transcricao);
+    }
     const numero = /^\s*([1-9]\d*)[\s.)]*$/.exec(texto)?.[1];
     const opcoes = existente.opcoesDosArquivos ?? TIPOS_POR_NUMERO;
     const escolhido = numero ? opcoes[Number(numero) - 1] : undefined;
@@ -431,6 +444,9 @@ export class AtenderMensagemWhatsApp {
         ? await this.responderAoAssunto(existente.id, assunto, texto, mensagem.tipo, referencia)
         : await this.responderAoRelato(existente.id, texto, mensagem.tipo, referencia);
     const atual = (await this.repositorio.buscarPorId(existente.id)) ?? existente;
+    if (await this.tecnicoAssumiu(atual)) {
+      return { acao: 'encaminhado-para-humano', fichaId: existente.id, texto };
+    }
     const falha = await responder(atual, resposta);
     if (falha) return { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha };
     return encaminhada
@@ -609,7 +625,7 @@ export class AtenderMensagemWhatsApp {
         this.relogio.agora(),
       );
       await this.repositorio.salvar(ficha);
-      await responder(ficha, CHAMAR_PESSOA);
+      if (!ficha.botPausado(this.relogio.agora())) await responder(ficha, CHAMAR_PESSOA);
       return { acao: 'encaminhado-para-humano', fichaId, texto };
     }
     // SIM ou NÃO só valem se a pergunta já foi feita a este número.
@@ -624,12 +640,14 @@ export class AtenderMensagemWhatsApp {
       const aviso = guardado
         ? `${guardado === 'lido' ? ANOTEI_O_QUE_CONTOU : NAO_LI_O_DE_ANTES} `
         : '';
-      await responder(
-        atual,
-        'Obrigado! Um técnico da sua região vai confirmar seus dados. ' +
-          aviso +
-          textoDoProximoPasso(atual),
-      );
+      if (!(await this.tecnicoAssumiu(atual))) {
+        await responder(
+          atual,
+          'Obrigado! Um técnico da sua região vai confirmar seus dados. ' +
+            aviso +
+            textoDoProximoPasso(atual),
+        );
+      }
       return { acao: 'consentimento-registrado', fichaId };
     }
     if (ficha.consentimentoPedidoEm && RECUSA.test(texto)) {
@@ -638,6 +656,9 @@ export class AtenderMensagemWhatsApp {
       await responder(ficha, ORIENTACAO_SEM_CONSENTIMENTO);
       return { acao: 'consentimento-recusado', fichaId };
     }
+    // Com o técnico conversando, o bot não insiste na pergunta (#124).
+    if (ficha.botPausado(this.relogio.agora()))
+      return { acao: 'aguardando-consentimento', fichaId };
     if (ficha.consentimento) {
       await responder(ficha, ORIENTACAO_SEM_CONSENTIMENTO);
     } else {
@@ -713,6 +734,73 @@ export class AtenderMensagemWhatsApp {
       await this.registrarRelato(fichaId, texto, mensagem.tipo as 'audio' | 'texto', referencia);
     }
     return lidos.length ? 'lido' : 'ilegivel';
+  }
+
+  /**
+   * O técnico escreveu enquanto o bot lia a mensagem (#124 e #125): a resposta não sai, e a pergunta
+   * que o bot ia fazer deixa de valer.
+   */
+  private async tecnicoAssumiu(ficha: FichaFamilia): Promise<boolean> {
+    if (!ficha.botPausado(this.relogio.agora())) return false;
+    if (ficha.devolutivaPendente.length) {
+      ficha.encerrarDevolutiva(this.relogio.agora());
+      await this.repositorio.salvar(ficha);
+    }
+    return true;
+  }
+
+  /** Bot pausado (#124): a mensagem fica na ficha, em destaque, sem resposta e sem extração. */
+  private async guardarParaOTecnico(
+    ficha: FichaFamilia,
+    mensagem: Extract<MensagemRecebida, { tipo: 'texto' | 'audio' }>,
+    texto: string,
+    transcricao: Transcricao | null,
+  ): Promise<ResultadoDoAtendimento> {
+    ficha.registrarMensagemRecebida(
+      {
+        texto,
+        formato: mensagem.tipo === 'audio' ? 'transcricao' : 'texto',
+        encaminhada: true,
+        ...(mensagem.id ? { idExterno: mensagem.id } : {}),
+      },
+      this.relogio.agora(),
+    );
+    await this.repositorio.salvar(ficha);
+    await this.guardar(
+      ficha.id,
+      mensagem,
+      transcricao && { ...transcricao, texto: Cpf.mascararEmTexto(transcricao.texto) },
+    );
+    return {
+      acao: 'encaminhado-para-humano',
+      fichaId: ficha.id,
+      texto: Cpf.mascararEmTexto(texto),
+    };
+  }
+
+  private async guardarArquivoParaOTecnico(
+    ficha: FichaFamilia,
+    mensagem: Extract<MensagemRecebida, { tipo: 'arquivo' }>,
+  ): Promise<ResultadoDoAtendimento> {
+    let texto = '[arquivo recebido]';
+    try {
+      const recebido = await this.midia.baixarArquivo(mensagem.referencia);
+      if ('recusado' in recebido) texto = '[arquivo não aceito]';
+      else ficha.guardarArquivoSemTipo(recebido.referencia, this.relogio.agora());
+    } catch {
+      texto = '[arquivo não recebido]';
+    }
+    ficha.registrarMensagemRecebida(
+      {
+        texto,
+        formato: 'texto',
+        encaminhada: true,
+        ...(mensagem.id ? { idExterno: mensagem.id } : {}),
+      },
+      this.relogio.agora(),
+    );
+    await this.repositorio.salvar(ficha);
+    return { acao: 'encaminhado-para-humano', fichaId: ficha.id, texto };
   }
 
   private async receberArquivo(

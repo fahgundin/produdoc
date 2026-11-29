@@ -12,6 +12,7 @@ import type {
   RegistrarDadoCadastral,
   RevisarDadoCadastral,
   ResponderAoAgricultor,
+  DevolverAoBot,
 } from '@produdoc/aplicacao';
 import {
   AtribuirFichaEntradaSchema,
@@ -47,6 +48,7 @@ export interface CasosDeUsoDoPainel {
   mudarEtapa: MudarEtapa;
   atribuirFicha: AtribuirFicha;
   responderAoAgricultor: ResponderAoAgricultor;
+  devolverAoBot: DevolverAoBot;
   listarAcessos: ListarAcessosDaFicha;
   checarEmbargo: ChecarEmbargoDaFicha;
 }
@@ -168,6 +170,12 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
       texto,
     });
     return resposta.status(201).send(paraDetalhe(ficha));
+  });
+
+  // O técnico encerra o atendimento: o bot volta a responder (#124).
+  app.post('/fichas/:id/bot/retomar', async (req) => {
+    const { id } = ParamsDaFicha.parse(req.params);
+    return paraDetalhe(await casos.devolverAoBot.executar(atorDe(req), id));
   });
 
   app.get('/fichas/:id/acessos', async (req) => {

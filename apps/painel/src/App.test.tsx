@@ -74,6 +74,7 @@ const apiFalsa = (logado = true): ClienteApi => ({
   enviarBoasVindas: vi.fn(),
   atualizarDocumento: vi.fn().mockResolvedValue(detalhe),
   responderAoAgricultor: vi.fn().mockResolvedValue(detalhe),
+  devolverAoBot: vi.fn().mockResolvedValue(detalhe),
 });
 
 afterEach(cleanup);
@@ -413,6 +414,16 @@ describe('Linha do tempo da ficha', () => {
     expect(screen.queryByRole('status')).toBeNull();
     expect(itens().at(-1)?.textContent).toContain('Mensagem enviada: Já estou vendo');
     expect(itens().at(-1)?.textContent).toContain('Você');
+  });
+
+  it('mostra que o bot está pausado e devolve a conversa a ele (#124)', async () => {
+    const api = await abrir({ ...comConversa, botPausadoAte: '2099-01-01T00:00:00.000Z' });
+    vi.mocked(api.devolverAoBot).mockResolvedValue({ ...comConversa, botPausadoAte: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Devolver ao bot' }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Devolver ao bot' })).toBeNull(),
+    );
+    expect(api.devolverAoBot).toHaveBeenCalledWith('f1');
   });
 
   it('a fila destaca a família que aguarda resposta', async () => {

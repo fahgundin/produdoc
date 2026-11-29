@@ -1623,6 +1623,16 @@ describe('linha do tempo da ficha (#21)', () => {
     ]);
   });
 
+  it('a mensagem do técnico pausa o bot, e POST /fichas/:id/bot/retomar o devolve (#124)', async () => {
+    const { pedir } = await montar();
+    const url = '/fichas/demo-1/mensagens';
+    const enviada = await pedir({ method: 'POST', url, payload: { texto: 'Oi!' } });
+    expect(FichaDetalheSchema.parse(enviada.json()).botPausadoAte).toEqual(expect.any(String));
+    const r = await pedir({ method: 'POST', url: '/fichas/demo-1/bot/retomar' });
+    expect(r.statusCode).toBe(200);
+    expect(FichaDetalheSchema.parse(r.json()).botPausadoAte).toBeNull();
+  });
+
   it('respeita a instituição: outra instituição recebe 404 e nada é enviado; sem sessão, 401', async () => {
     const { app, pedir, mensageiro } = await montar();
     const r = await pedir(
