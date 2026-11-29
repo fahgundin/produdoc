@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.13.0",
+    "version": "3.14.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -2042,6 +2042,16 @@
               },
               "observacao": {
                 "type": "string"
+              },
+              "motivo": {
+                "type": "string",
+                "enum": [
+                  "convite",
+                  "citacao",
+                  "municipio",
+                  "reencaminhado"
+                ],
+                "description": "Roteamento do lead (#27): `convite` (QR da instituição), `citacao` (instituição ou pessoa citada pelo agricultor, ou escolhida por ele), `municipio` (única instituição do município) ou `reencaminhado` (o intermediário passou a outra instituição). Ausente na atribuição manual dentro da instituição."
               }
             },
             "required": [
@@ -3032,6 +3042,219 @@
         },
         "required": [
           "intermediarioId"
+        ]
+      },
+      "ReencaminharLeadEntrada": {
+        "type": "object",
+        "properties": {
+          "instituicaoId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observacao": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Por que o lead vai para outra instituição; fica na linha do tempo, com CPF mascarado"
+          }
+        },
+        "required": [
+          "instituicaoId"
+        ]
+      },
+      "ListaDeInstituicoes": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResumoDeInstituicao"
+            }
+          }
+        },
+        "required": [
+          "itens"
+        ]
+      },
+      "ResumoDeInstituicao": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoDeInstituicao"
+          },
+          "municipios": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "tipo",
+          "municipios"
+        ]
+      },
+      "TipoDeInstituicao": {
+        "type": "string",
+        "enum": [
+          "cooperativa-de-credito",
+          "banco",
+          "ater",
+          "sindicato",
+          "ong",
+          "orgao-publico"
+        ]
+      },
+      "MinhaInstituicao": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "O mesmo id de instituição dos usuários"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoDeInstituicao"
+          },
+          "municipios": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "apelidos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "intermediarios": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "nome": {
+                  "type": "string"
+                },
+                "apelidos": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "usuarioId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "nome",
+                "apelidos"
+              ]
+            }
+          },
+          "codigoDeConvite": {
+            "type": "string",
+            "description": "Código do QR de convite (PD-XXXX). Não muda quando o cadastro é alterado: o QR impresso continua valendo."
+          },
+          "mensagemDeConvite": {
+            "type": "string",
+            "description": "Texto que o QR (link wa.me com `?text=`) deve pôr no WhatsApp do agricultor; já traz o código."
+          },
+          "atualizadaEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "tipo",
+          "municipios",
+          "apelidos",
+          "intermediarios",
+          "codigoDeConvite",
+          "mensagemDeConvite",
+          "atualizadaEm"
+        ]
+      },
+      "InstituicaoEntrada": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoDeInstituicao"
+          },
+          "municipios": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "maxItems": 142,
+            "description": "Municípios de Mato Grosso onde atende; acentos e maiúsculas não importam, a API devolve o nome oficial."
+          },
+          "apelidos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "default": [],
+            "description": "Como o agricultor costuma chamar (ex.: \"Sicredi\", \"a cooperativa\"). Cada um com 3 letras ou mais."
+          },
+          "intermediarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntermediarioCadastrado"
+            },
+            "maxItems": 50,
+            "default": []
+          }
+        },
+        "required": [
+          "nome",
+          "tipo",
+          "municipios"
+        ]
+      },
+      "IntermediarioCadastrado": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "apelidos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "default": [],
+            "description": "Como o agricultor costuma chamar (ex.: \"Sicredi\", \"a cooperativa\"). Cada um com 3 letras ou mais."
+          },
+          "usuarioId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Login da pessoa na instituição. Com ele, o lead que a cita já chega com ela como responsável."
+          }
+        },
+        "required": [
+          "nome"
         ]
       },
       "ListaDeColegas": {
@@ -4978,6 +5201,23 @@
                     "type": "object",
                     "properties": {},
                     "additionalProperties": {}
+                  },
+                  "locationMessage": {
+                    "type": "object",
+                    "properties": {
+                      "degreesLatitude": {
+                        "type": "number"
+                      },
+                      "degreesLongitude": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "degreesLatitude",
+                      "degreesLongitude"
+                    ],
+                    "additionalProperties": {},
+                    "description": "Localização mandada pelo agricultor (#27). A coordenada fica só na ficha; nunca registrar no log."
                   }
                 },
                 "additionalProperties": {}
@@ -6208,6 +6448,242 @@
           },
           "422": {
             "description": "INTERMEDIARIO_INVALIDO ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leads/{id}/reencaminhar": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Passa o lead que chegou para a sua instituição a outra instituição cadastrada (#27); a família é avisada",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReencaminharLeadEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada, como a outra instituição a vê agora. Quem reencaminhou deixa de vê-la.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaAposAtualizarDocumento"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: o lead está com outra pessoa ou não chegou para a sua instituição (lead da fila geral se assume)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FICHA_NAO_ENCONTRADA ou INSTITUICAO_NAO_CADASTRADA (destino)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LEAD_INDISPONIVEL: a ficha já saiu da caixa de leads",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MESMA_INSTITUICAO ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/instituicoes": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Instituições cadastradas para receber leads (para reencaminhar)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nome, tipo e municípios de atuação, por id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeInstituicoes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/instituicoes/minha": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Cadastro da instituição de quem está logado, com o código do QR de convite",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cadastro da instituição",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinhaInstituicao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "INSTITUICAO_NAO_CADASTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Cadastra ou altera a instituição de quem está logado (só o administrador); o código de convite nasce no primeiro cadastro",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstituicaoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cadastro salvo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinhaInstituicao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: só o administrador da instituição",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MUNICIPIO_INVALIDO, APELIDO_INVALIDO, INTERMEDIARIO_INVALIDO (login de fora da instituição) ou entrada inválida",
             "content": {
               "application/json": {
                 "schema": {

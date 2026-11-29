@@ -4,17 +4,20 @@ import type {
   FiltroDeRequisitos,
   RegistroDeAcesso,
   RepositorioDeFichas,
+  RepositorioDeInstituicoes,
   RepositorioDeRequisitos,
   RepositorioDeUsuarios,
   TrilhaDeAuditoria,
 } from '@produdoc/aplicacao';
 import {
   FichaFamilia,
+  Instituicao,
   ModeloDeChecklist,
   Requisito,
   Telefone,
   Usuario,
   type FotoDaFicha,
+  type FotoDaInstituicao,
   type FotoDoModelo,
   type FotoDoRequisito,
   type Papel,
@@ -313,5 +316,47 @@ export class RepositorioDeRequisitosPostgres implements RepositorioDeRequisitos 
       valores,
     );
     return rows.map((r) => paraModelo(r.documento));
+  }
+}
+
+const paraInstituicao = (documento: unknown) =>
+  Instituicao.restaurar(reviverDatas(documento) as FotoDaInstituicao);
+
+/** Cadastro das instituições que recebem leads (#27): objeto inteiro em JSONB. */
+export class RepositorioDeInstituicoesPostgres implements RepositorioDeInstituicoes {
+  constructor(private readonly pool: Pool) {}
+
+  async salvar(instituicao: Instituicao): Promise<void> {
+    const foto = instituicao.foto();
+    await this.pool.query(
+      `insert into instituicoes (id, codigo_de_convite, documento, criada_em, atualizada_em)
+       values ($1, $2, $3, $4, $5)
+       on conflict (id) do update set
+         codigo_de_convite = excluded.codigo_de_convite, documento = excluded.documento,
+         atualizada_em = excluded.atualizada_em`,
+      [foto.id, foto.codigoDeConvite, JSON.stringify(foto), foto.criadaEm, foto.atualizadaEm],
+    );
+  }
+
+  async buscarPorId(id: string): Promise<Instituicao | undefined> {
+    const { rows } = await this.pool.query('select documento from instituicoes where id = $1', [
+      id,
+    ]);
+    return rows[0] ? paraInstituicao(rows[0].documento) : undefined;
+  }
+
+  async buscarPorCodigo(codigoDeConvite: string): Promise<Instituicao | undefined> {
+    const { rows } = await this.pool.query(
+      'select documento from instituicoes where codigo_de_convite = $1',
+      [codigoDeConvite],
+    );
+    return rows[0] ? paraInstituicao(rows[0].documento) : undefined;
+  }
+
+  async listar(): Promise<Instituicao[]> {
+    const { rows } = await this.pool.query(
+      'select documento from instituicoes order by id collate "C"',
+    );
+    return rows.map((r) => paraInstituicao(r.documento));
   }
 }

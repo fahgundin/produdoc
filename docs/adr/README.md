@@ -24,3 +24,4 @@ contrato incompatível ou tecnologia central.
 | [0015](0015-intencao-com-modelo-local.md)                    | Intenção do agricultor com modelo local, lista fechada e texto curado                                          |
 | [0016](0016-atendimento-em-paralelo-por-telefone.md)         | Atendimento em paralelo, com uma fila por telefone                                                             |
 | [0017](0017-intencao-com-tucano-2.md)                        | Tucano 2 3.7B no classificador de intenção (proposta)                                                          |
+| [0018](0018-roteamento-do-lead.md)                           | Roteamento do lead para a instituição certa (proposta)                                                         |

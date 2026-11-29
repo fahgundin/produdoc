@@ -16,6 +16,8 @@ trocar o canal ou a persistência sem tocar na regra de negócio, e testar tudo 
    via HTTP +                         │     │      │   │
    contratos)                         │  DOMÍNIO   │   ├──▶ ConsultaDeEmbargos ──▶ base do Ibama em arquivo
                                       │            │   │
+                                      │            │   ├──▶ RepositorioDeInstituicoes, LocalizadorDeMunicipio (#27)
+                                      │            │   │
                                       │            │   └──▶ Relogio, GeradorDeId
                                       └────────────┘
                                    portas = interfaces em packages/aplicacao/src/portas
@@ -88,6 +90,18 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
   Ficha do WhatsApp começa em `em-coleta` e só vira `novo-lead` depois da validação (#26); ficha
   criada pelo intermediário começa em `em-conferencia`.
 
+- **Roteamento do lead** (#27, ADR 0018, `dominio/src/roteamento`): `Instituicao` é o cadastro de quem
+  recebe leads (nome, tipo, municípios de MT, apelidos, pessoas citáveis e o código de convite do QR, que
+  nunca muda). `decidirRoteamento` decide, nesta ordem: **convite → instituição ou pessoa citada →
+  município de atuação → fila geral da UF**. Mais de uma citada: vale a única do município da ficha;
+  senão, o agricultor escolhe numa pergunta numerada (`escolhaDeInstituicao`, `opcaoNaResposta`). Duas ou
+  mais no município, sem citação: fila geral. O caso de uso `RotearLead` roda logo depois da validação e
+  de novo a cada mensagem enquanto o lead está na fila geral; só com consentimento. `rotear` registra
+  `ficha-atribuida` com `motivo` e o aviso "Seu cadastro foi para X" vai à família; `reencaminharLead`
+  (motivo `reencaminhado`) é o intermediário refazendo. O município dito pelo agricultor
+  (`municipioCitado`, regra sem IA) ou deduzido da localização (porta `LocalizadorDeMunicipio`, sede
+  municipal mais próxima) preenche só a ficha do WhatsApp sem município, fica em `origemDoMunicipio` e
+  não entra no perfil do checklist. A coordenada (`localizacao`) fica só na ficha.
 - **Caixa de leads** (#17): `assumirLead` atribui a ficha a quem assume e a leva para `em-conferencia`;
   `descartarLead` a encerra com motivo. As duas ações só valem em `novo-lead`. `semResponsavelHaMaisDe`
   conta os dias desde que a ficha virou lead.

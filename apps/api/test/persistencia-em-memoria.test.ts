@@ -2,6 +2,7 @@ import {
   CaixaDeEntradaEmMemoria,
   CaixaDeSaidaEmMemoria,
   RepositorioDeFichasEmMemoria,
+  RepositorioDeInstituicoesEmMemoria,
   RepositorioDeRequisitosEmMemoria,
   RepositorioDeUsuariosEmMemoria,
   TrilhaDeAuditoriaEmMemoria,
@@ -12,6 +13,7 @@ import { contratoDaPersistencia } from './contratos-das-portas';
 contratoDaPersistencia('em memória', async () => ({
   fichas: new RepositorioDeFichasEmMemoria(),
   catalogo: new RepositorioDeRequisitosEmMemoria(),
+  instituicoes: new RepositorioDeInstituicoesEmMemoria(),
   usuarios: new RepositorioDeUsuariosEmMemoria(),
   trilha: new TrilhaDeAuditoriaEmMemoria(),
 }));

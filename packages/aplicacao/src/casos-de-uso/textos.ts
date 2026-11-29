@@ -282,3 +282,22 @@ export function textoDaMinhaFicha(ficha: FichaFamilia): string {
     : 'Sua ficha ainda não tem dados anotados.';
   return `${Cpf.mascararEmTexto(resumo)} ${textoDoProximoPasso(ficha)}`;
 }
+
+/*
+ * Roteamento do lead (#27). Fonte: issue #27 (exemplo do time, 2026-11-28) e
+ * https://github.com/fahgundin/desafio3-hackathon-impacthub/blob/main/pesquisa/analises/analise-ideia-central-projeto.md
+ * (fricção 13: entrar por uma instituição que o produtor conhece reduz golpe e desconfiança).
+ */
+
+/** Quem vai atender a família. O município só aparece quando a instituição atende nele. */
+export const textoDoRoteamento = (instituicao: string, municipio?: string) =>
+  `Seu cadastro foi para ${instituicao}${municipio ? `, em ${municipio}` : ''}. ` +
+  'Uma pessoa de lá vai falar com você por aqui.';
+
+/** Menção ambígua: uma pergunta só, com as opções numeradas. */
+export const textoDaEscolhaDeInstituicao = (opcoes: readonly string[]) =>
+  'Você falou de mais de um lugar. Qual deles vai cuidar do seu cadastro? ' +
+  `Responda com o número:\n${opcoes.map((o, i) => `${i + 1}. ${o}`).join('\n')}`;
+
+export const textoDaLocalizacaoRecebida = (municipio: string | undefined) =>
+  municipio ? `Recebi sua localização: ${municipio}.` : 'Recebi sua localização.';

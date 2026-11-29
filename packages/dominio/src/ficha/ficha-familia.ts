@@ -71,6 +71,8 @@ import type { PerfilDaFicha } from '../checklist/regra-de-aplicabilidade';
 import type { Requisito } from '../checklist/requisito';
 import { TIPOS_DE_DOCUMENTO, type Documento, type SituacaoDeDocumento } from './documento';
 import { catalogoInicialDeMT } from '../checklist/catalogo-inicial';
+import { municipioDeMT } from './municipios-de-mt';
+import type { Destino, MotivoDaAtribuicao } from '../roteamento/roteamento';
 
 export type { OrigemDaFicha };
 
@@ -138,6 +140,24 @@ export interface Consentimento {
   canal: 'whatsapp';
 }
 
+/**
+ * Localização mandada pelo WhatsApp (#27). Dado pessoal: fica só na ficha, nunca na fila nem na API.
+ */
+export interface LocalizacaoDaFicha {
+  latitude: number;
+  longitude: number;
+  em: Date;
+}
+
+/** Código do QR de convite de uma instituição que chegou pelo WhatsApp (#27). */
+export interface ConviteRecebido {
+  codigo: string;
+  em: Date;
+}
+
+/** De onde veio o município de uma ficha do WhatsApp. */
+export type OrigemDoMunicipio = 'texto' | 'audio' | 'localizacao';
+
 /** Limite do WhatsApp para uma mensagem de texto. */
 export const TAMANHO_MAXIMO_DA_MENSAGEM = 4096;
 
@@ -190,6 +210,12 @@ export interface FotoDaFicha {
   avaliacoesAmbientais?: AvaliacaoAmbiental[];
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
+  /** O município veio do agricultor (fala ou localização), sem conferência de uma pessoa (#27). */
+  origemDoMunicipio?: OrigemDoMunicipio;
+  localizacao?: LocalizacaoDaFicha;
+  convite?: ConviteRecebido;
+  /** Instituições entre as quais o agricultor foi perguntado (menção ambígua, #27). */
+  escolhaDeInstituicao?: string[];
   criadaEm: Date;
   atualizadaEm: Date;
 }
@@ -206,13 +232,17 @@ export class FichaFamilia {
   private _acoes: AcaoDeRegularizacao[] = [];
   private _impedimentos: Impedimento[] = [];
   private _avaliacoesAmbientais: AvaliacaoAmbiental[] = [];
+  private _origemDoMunicipio: OrigemDoMunicipio | undefined;
+  private _localizacao: LocalizacaoDaFicha | undefined;
+  private _convite: ConviteRecebido | undefined;
+  private _escolhaDeInstituicao: string[] = [];
 
   private constructor(
     readonly id: string,
     private _nomeResponsavel: string,
     readonly telefone: Telefone,
     private _cpf: Cpf | undefined,
-    readonly municipio: string,
+    private _municipio: string,
     readonly uf: string,
     readonly origem: OrigemDaFicha,
     private readonly _checklist: ChecklistDaFicha,
@@ -348,11 +378,120 @@ export class FichaFamilia {
     ficha._impedimentos = (foto.impedimentos ?? []).map(FichaFamilia.copiarImpedimento);
     ficha._avaliacoesAmbientais = (foto.avaliacoesAmbientais ?? []).map(copiarAvaliacaoAmbiental);
     ficha._opcoesDosArquivos = foto.opcoesDosArquivos ? [...foto.opcoesDosArquivos] : undefined;
+    ficha._origemDoMunicipio = foto.origemDoMunicipio;
+    ficha._localizacao = foto.localizacao ? { ...foto.localizacao } : undefined;
+    ficha._convite = foto.convite ? { ...foto.convite } : undefined;
+    ficha._escolhaDeInstituicao = [...(foto.escolhaDeInstituicao ?? [])];
     return ficha;
   }
 
   get nomeResponsavel(): string {
     return this._nomeResponsavel;
+  }
+
+  get municipio(): string {
+    return this._municipio;
+  }
+
+  get origemDoMunicipio(): OrigemDoMunicipio | undefined {
+    return this._origemDoMunicipio;
+  }
+
+  get localizacao(): LocalizacaoDaFicha | undefined {
+    return this._localizacao ? { ...this._localizacao } : undefined;
+  }
+
+  get convite(): ConviteRecebido | undefined {
+    return this._convite ? { ...this._convite } : undefined;
+  }
+
+  /** Instituições oferecidas ao agricultor, na ordem da pergunta; vazio quando não há pergunta. */
+  get escolhaDeInstituicao(): readonly string[] {
+    return this._escolhaDeInstituicao;
+  }
+
+  /**
+   * O agricultor disse (ou mandou pela localização) o município onde mora (#27). Só na ficha do
+   * WhatsApp e só enquanto ela não tem município: o primeiro que chega vale, e o do painel nunca é
+   * trocado. Guarda o nome oficial; fora de MT é recusado. Devolve se mudou.
+   */
+  informarMunicipio(municipio: string, origem: OrigemDoMunicipio, agora: Date): boolean {
+    const oficial = municipioDeMT(municipio);
+    if (!oficial) {
+      throw new ErroDeDominio('MUNICIPIO_INVALIDO', 'Município fora de Mato Grosso');
+    }
+    if (this.origem !== 'whatsapp' || this._municipio.trim()) return false;
+    this._municipio = oficial;
+    this._origemDoMunicipio = origem;
+    this._atualizadaEm = agora;
+    return true;
+  }
+
+  /** Guarda a localização exata mandada pelo WhatsApp; a última recebida vale. */
+  registrarLocalizacao(latitude: number, longitude: number, agora: Date): void {
+    const valida =
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude) &&
+      Math.abs(latitude) <= 90 &&
+      Math.abs(longitude) <= 180;
+    if (!valida) throw new ErroDeDominio('LOCALIZACAO_INVALIDA', 'Localização inválida');
+    this._localizacao = { latitude, longitude, em: agora };
+    this._atualizadaEm = agora;
+  }
+
+  /** Guarda o código do QR de convite. Depois de a ficha ter uma instituição, não muda mais nada. */
+  registrarConvite(codigo: string, agora: Date): boolean {
+    if (this._atribuicao || this._convite?.codigo === codigo) return false;
+    this._convite = { codigo, em: agora };
+    this._atualizadaEm = agora;
+    return true;
+  }
+
+  /** Menção ambígua (#27): guarda as opções da pergunta, na ordem em que foram mostradas. */
+  perguntarInstituicao(instituicoes: readonly string[], agora: Date): void {
+    this.exigirLead();
+    if (instituicoes.length < 2) {
+      throw new ErroDeDominio('ESCOLHA_INVALIDA', 'A pergunta precisa de duas opções ou mais');
+    }
+    this._escolhaDeInstituicao = [...instituicoes];
+    this._atualizadaEm = agora;
+  }
+
+  /**
+   * Atribuição automática do lead (#27): convite, citação ou município. Só no lead ainda sem
+   * instituição; o motivo vai para a linha do tempo e a pergunta pendente, se havia, se encerra.
+   */
+  rotear(
+    destino: Destino,
+    motivo: Exclude<MotivoDaAtribuicao, 'reencaminhado'>,
+    agora: Date,
+    observacao?: string,
+  ): void {
+    this.exigirLead();
+    if (this._atribuicao) {
+      throw new ErroDeDominio('LEAD_JA_ATRIBUIDO', 'Este lead já tem uma instituição');
+    }
+    this._escolhaDeInstituicao = [];
+    this.atribuir(destino, AUTOR_SISTEMA, agora, observacao, motivo);
+  }
+
+  /**
+   * O intermediário refaz a atribuição (#27): passa o lead a outra instituição, que o recebe sem
+   * responsável. O motivo fica na linha do tempo.
+   */
+  reencaminharLead(instituicaoId: string, autor: Autor, agora: Date, observacao?: string): void {
+    this.exigirLead();
+    if (instituicaoId.trim() === this.instituicaoId) {
+      throw new ErroDeDominio('MESMA_INSTITUICAO', 'O lead já está nesta instituição');
+    }
+    this._escolhaDeInstituicao = [];
+    this.atribuir(
+      { instituicaoId },
+      autor,
+      agora,
+      observacao === undefined ? undefined : Cpf.mascararEmTexto(observacao),
+      'reencaminhado',
+    );
   }
 
   get cpf(): Cpf | undefined {
@@ -623,7 +762,8 @@ export class FichaFamilia {
     const linhaDeCredito = valor('linhaDeCredito');
     return {
       uf: this.uf,
-      municipio: this.municipio,
+      // Município dito pelo agricultor é rascunho: não escolhe exigências (#27).
+      municipio: this._origemDoMunicipio ? '' : this._municipio,
       atividades: valor('atividades') ?? [],
       ...(tipoDePosse ? { tipoDePosse } : {}),
       ...(areaHectares !== undefined ? { areaHectares } : {}),
@@ -864,7 +1004,13 @@ export class FichaFamilia {
   }
 
   /** Atribui a ficha a uma instituição e, opcionalmente, a um intermediário dela. */
-  atribuir(atribuicao: Atribuicao, autor: Autor, agora: Date, observacao?: string): void {
+  atribuir(
+    atribuicao: Atribuicao,
+    autor: Autor,
+    agora: Date,
+    observacao?: string,
+    motivo?: MotivoDaAtribuicao,
+  ): void {
     const quem = FichaFamilia.autorValido(autor);
     const instituicaoId = atribuicao.instituicaoId.trim();
     if (!instituicaoId) {
@@ -879,6 +1025,7 @@ export class FichaFamilia {
       autor: quem,
       ...this._atribuicao,
       ...(obs ? { observacao: obs } : {}),
+      ...(motivo ? { motivo } : {}),
     });
     this._atualizadaEm = agora;
   }
@@ -1400,7 +1547,7 @@ export class FichaFamilia {
       nomeResponsavel: this._nomeResponsavel,
       telefone: this.telefone.valor,
       ...(this._cpf ? { cpf: this._cpf.valor } : {}),
-      municipio: this.municipio,
+      municipio: this._municipio,
       uf: this.uf,
       origem: this.origem,
       checklist: this._checklist.foto(),
@@ -1439,6 +1586,12 @@ export class FichaFamilia {
         : {}),
       ...(this._avaliacoesAmbientais.length
         ? { avaliacoesAmbientais: this._avaliacoesAmbientais.map(copiarAvaliacaoAmbiental) }
+        : {}),
+      ...(this._origemDoMunicipio ? { origemDoMunicipio: this._origemDoMunicipio } : {}),
+      ...(this._localizacao ? { localizacao: { ...this._localizacao } } : {}),
+      ...(this._convite ? { convite: { ...this._convite } } : {}),
+      ...(this._escolhaDeInstituicao.length
+        ? { escolhaDeInstituicao: [...this._escolhaDeInstituicao] }
         : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,

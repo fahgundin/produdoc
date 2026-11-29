@@ -4,6 +4,13 @@ import { fileURLToPath } from 'node:url';
 import {
   AcessoAFichas,
   AcrescentarItemAoChecklist,
+  CadastrarInstituicao,
+  ConsultarMinhaInstituicao,
+  ListarInstituicoes,
+  ReencaminharLead,
+  RotearLead,
+  type LocalizadorDeMunicipio,
+  type RepositorioDeInstituicoes,
   AlterarAcaoDeRegularizacao,
   ConsultarAndamentoDasAcoes,
   CriarAcaoDeRegularizacao,
@@ -100,6 +107,8 @@ import { rotasDoCatalogo } from './adaptadores/entrada/http/rotas-catalogo';
 import { rotasDoChecklist } from './adaptadores/entrada/http/rotas-checklist';
 import { rotasDeFichas } from './adaptadores/entrada/http/rotas-fichas';
 import { rotasDeLeads } from './adaptadores/entrada/http/rotas-leads';
+import { rotasDeInstituicoes } from './adaptadores/entrada/http/rotas-instituicoes';
+import { LocalizadorPorSedeMunicipal } from './adaptadores/saida/localizacao/localizador-por-sede';
 import { registrarResultado, rotasDoWhatsApp } from './adaptadores/entrada/http/rotas-whatsapp';
 import { exigirSessao, rotasDeSessao } from './adaptadores/entrada/http/sessao';
 import { GeradorDeCsv } from './adaptadores/saida/exportacao/csv';
@@ -117,6 +126,7 @@ import {
   RegistroDeTranscricoesEmMemoria,
   RelogioDoSistema,
   RepositorioDeFichasEmMemoria,
+  RepositorioDeInstituicoesEmMemoria,
   RepositorioDeRequisitosEmMemoria,
   RepositorioDeUsuariosEmMemoria,
   TrilhaDeAuditoriaEmMemoria,
@@ -272,6 +282,10 @@ export interface Dependencias {
   classificador: ClassificadorDeIntencao;
   repositorio: RepositorioDeFichas;
   requisitos: RepositorioDeRequisitos;
+  /** Instituições que recebem leads (#27). */
+  instituicoes: RepositorioDeInstituicoes;
+  /** Coordenada do WhatsApp → município (#27). */
+  localizador: LocalizadorDeMunicipio;
   usuarios: RepositorioDeUsuarios;
   trilha: TrilhaDeAuditoria;
   cifrador: CifradorDeSenha;
@@ -505,6 +519,8 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     leads: configDosLeads(process.env),
     repositorio: new RepositorioDeFichasEmMemoria(),
     requisitos: new RepositorioDeRequisitosEmMemoria(),
+    instituicoes: new RepositorioDeInstituicoesEmMemoria(),
+    localizador: new LocalizadorPorSedeMunicipal(),
     usuarios: new RepositorioDeUsuariosEmMemoria(),
     trilha: new TrilhaDeAuditoriaEmMemoria(),
     cifrador: new CifradorScrypt(),
@@ -533,7 +549,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     log: true,
     debug: { habilitado: false, painelUrl: 'http://localhost:5173' },
     diagnosticoDaPersistencia: {
-      porta: 'persistência (fichas, catálogo, usuários, trilha)',
+      porta: 'persistência (fichas, catálogo, instituições, usuários, trilha)',
       adaptador: 'memória',
       tipo: 'simulado',
       observacao: 'Sem DATABASE_URL: os dados se perdem ao reiniciar',
@@ -567,6 +583,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     d.relogio,
     d.tentativas.politica,
   );
+  const rotear = new RotearLead(d.repositorio, d.instituicoes, d.usuarios, d.mensageiro, d.relogio);
   const atender = new AtenderMensagemWhatsApp(
     d.repositorio,
     d.mensageiro,
@@ -590,6 +607,8 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     respostas,
     montador,
     d.debug.habilitado ? SEM_CLASSIFICADOR : d.classificador,
+    rotear,
+    d.localizador,
   );
   const entradas = new ProcessarEntrada(
     d.caixaDeEntrada,
@@ -643,6 +662,12 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       atribuirLead: new AtribuirLead(acesso, d.usuarios, d.relogio),
       descartarLead: new DescartarLead(acesso, d.relogio),
       listarColegas: new ListarColegas(d.usuarios),
+    });
+    rotasDeInstituicoes(painel, {
+      cadastrarInstituicao: new CadastrarInstituicao(d.instituicoes, d.usuarios, d.ids, d.relogio),
+      consultarMinhaInstituicao: new ConsultarMinhaInstituicao(d.instituicoes),
+      listarInstituicoes: new ListarInstituicoes(d.instituicoes),
+      reencaminharLead: new ReencaminharLead(acesso, d.instituicoes, d.mensageiro, d.relogio),
     });
     rotasDoChecklist(painel, {
       montarChecklist: new MontarChecklistDaFicha(acesso, montador, d.relogio),

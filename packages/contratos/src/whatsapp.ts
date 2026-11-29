@@ -26,6 +26,13 @@ export const WebhookWhatsAppSchema = z
           audioMessage: z.looseObject({ seconds: z.number().optional() }).optional(),
           imageMessage: z.looseObject({}).optional(),
           documentMessage: z.looseObject({}).optional(),
+          locationMessage: z
+            .looseObject({ degreesLatitude: z.number(), degreesLongitude: z.number() })
+            .optional()
+            .openapi({
+              description:
+                'Localização mandada pelo agricultor (#27). A coordenada fica só na ficha; nunca registrar no log.',
+            }),
         })
         .nullish(),
     }),

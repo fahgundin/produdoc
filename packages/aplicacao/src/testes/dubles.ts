@@ -1,11 +1,13 @@
 import {
   FichaFamilia,
+  Instituicao,
   ModeloDeChecklist,
   Requisito,
   Telefone,
   Usuario,
   type FichaParaExportacao,
   type FotoDaFicha,
+  type FotoDaInstituicao,
   type FotoDoModelo,
   type FotoDoRequisito,
   type FotoDoUsuario,
@@ -50,6 +52,8 @@ import type {
 } from '../portas/validador-de-cadastro';
 import type { Relogio } from '../portas/relogio';
 import type { GeradorDeId } from '../portas/gerador-de-id';
+import type { RepositorioDeInstituicoes } from '../portas/repositorio-de-instituicoes';
+import type { LocalizadorDeMunicipio } from '../portas/localizador-de-municipio';
 
 /**
  * Dublês das portas, para testes de casos de uso e adaptadores.
@@ -220,6 +224,39 @@ export class RepositorioDeRequisitosEmMemoria implements RepositorioDeRequisitos
       .filter((f) => !filtro.uf || f.uf === filtro.uf.toUpperCase())
       .sort(porId)
       .map((f) => ModeloDeChecklist.restaurar(copiar(f)));
+  }
+}
+
+/** Cadastro de instituições em memória (#27). Também serve de implementação de dev (ver apps/api). */
+export class RepositorioDeInstituicoesEmMemoria implements RepositorioDeInstituicoes {
+  private readonly fotos = new Map<string, FotoDaInstituicao>();
+
+  async salvar(instituicao: Instituicao): Promise<void> {
+    this.fotos.set(instituicao.id, copiar(instituicao.foto()));
+  }
+
+  async buscarPorId(id: string): Promise<Instituicao | undefined> {
+    const foto = this.fotos.get(id);
+    return foto ? Instituicao.restaurar(copiar(foto)) : undefined;
+  }
+
+  async buscarPorCodigo(codigoDeConvite: string): Promise<Instituicao | undefined> {
+    const foto = [...this.fotos.values()].find((f) => f.codigoDeConvite === codigoDeConvite);
+    return foto ? Instituicao.restaurar(copiar(foto)) : undefined;
+  }
+
+  async listar(): Promise<Instituicao[]> {
+    return [...this.fotos.values()].sort(porId).map((f) => Instituicao.restaurar(copiar(f)));
+  }
+}
+
+/** Devolve o município combinado para qualquer coordenada e anota as consultas. */
+export class LocalizadorFixo implements LocalizadorDeMunicipio {
+  readonly consultas: { latitude: number; longitude: number }[] = [];
+  constructor(public municipio: string | undefined = undefined) {}
+  async municipioEm(latitude: number, longitude: number): Promise<string | undefined> {
+    this.consultas.push({ latitude, longitude });
+    return this.municipio;
   }
 }
 

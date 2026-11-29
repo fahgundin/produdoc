@@ -1,3 +1,4 @@
+import type { MotivoDaAtribuicao } from '../roteamento/roteamento';
 import type { EventoDaAcao } from './acao-de-regularizacao';
 import type { EventoDoImpedimento } from './impedimento';
 import type { NomeDoCampo } from './dados-cadastrais';
@@ -78,6 +79,8 @@ export type EventoDaFicha =
       instituicaoId: string;
       intermediarioId?: string;
       observacao?: string;
+      /** Roteamento do lead (#27): por que foi para esta instituição. Ausente na atribuição manual. */
+      motivo?: MotivoDaAtribuicao;
     }
   | {
       tipo: 'mensagem-recebida';

@@ -199,3 +199,16 @@ export {
 } from './portas/gerador-de-exportacao';
 
 export { PreverAplicabilidade } from './casos-de-uso/prever-aplicabilidade';
+
+export type { RepositorioDeInstituicoes } from './portas/repositorio-de-instituicoes';
+export { SEM_LOCALIZADOR, type LocalizadorDeMunicipio } from './portas/localizador-de-municipio';
+export { RotearLead, type ResultadoDoRoteamento } from './casos-de-uso/rotear-lead';
+export {
+  CadastrarInstituicao,
+  ConsultarMinhaInstituicao,
+  ListarInstituicoes,
+  ReencaminharLead,
+  mensagemDeConvite,
+  type EntradaReencaminharLead,
+  type ResultadoDoReencaminhamento,
+} from './casos-de-uso/instituicoes';

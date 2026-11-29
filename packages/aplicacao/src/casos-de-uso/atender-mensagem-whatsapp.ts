@@ -3,9 +3,11 @@ import {
   ErroDeDominio,
   FichaFamilia,
   Telefone,
+  codigoDeConviteNaFala,
   nomeCompletoNoTexto,
   type NomeDoCampo,
 } from '@produdoc/dominio';
+import { SEM_LOCALIZADOR, type LocalizadorDeMunicipio } from '../portas/localizador-de-municipio';
 import type { MontadorDeChecklist } from '../montador-de-checklist';
 import { SEM_LEITOR, type LeitorDeDocumento } from '../portas/leitor-de-documento';
 import { SEM_DOWNLOAD, type ArmazemDeMidia } from '../portas/armazem-de-midia';
@@ -53,11 +55,13 @@ import {
   textoAntesDoTecnico,
   CHAMANDO_O_TECNICO,
   textoDoProximoPasso,
+  textoDaLocalizacaoRecebida,
 } from './textos';
 import { CITA_CAF, CITA_CAR, escolhaDoMenu } from './escolha-do-menu';
 import { simOuNao } from './sim-ou-nao';
 import type { EnviarRespostas } from './enviar-respostas';
 import type { ValidarCadastro } from './validar-cadastro';
+import type { RotearLead } from './rotear-lead';
 
 type Responder = (ficha: FichaFamilia, texto: string) => Promise<string | undefined>;
 
@@ -74,7 +78,16 @@ export type MensagemRecebida =
       duracaoSegundos?: number;
     }
   /** Foto ou PDF; `referencia` é o id da mensagem, ainda não baixada. */
-  | { tipo: 'arquivo'; id?: string; telefone: string; nomePerfil?: string; referencia: string };
+  | { tipo: 'arquivo'; id?: string; telefone: string; nomePerfil?: string; referencia: string }
+  /** Localização do WhatsApp (#27). A coordenada é dado pessoal: fica só na ficha. */
+  | {
+      tipo: 'localizacao';
+      id?: string;
+      telefone: string;
+      nomePerfil?: string;
+      latitude: number;
+      longitude: number;
+    };
 
 export type ResultadoDoAtendimento =
   | { acao: 'ficha-criada'; fichaId: string }
@@ -87,6 +100,7 @@ export type ResultadoDoAtendimento =
   | { acao: 'documento-a-identificar'; fichaId: string }
   | { acao: 'arquivo-recusado'; fichaId: string }
   | { acao: 'audio-nao-entendido'; fichaId: string }
+  | { acao: 'localizacao-recebida'; fichaId: string }
   | { acao: 'encaminhado-para-humano'; fichaId: string; texto: string }
   /** A mensagem foi registrada, mas a resposta do bot não saiu (`motivo` é o erro do envio, sem o texto). */
   | { acao: 'recebida-sem-resposta'; fichaId: string; motivo: string }
@@ -137,8 +151,8 @@ function cpfNaMensagem(ficha: FichaFamilia, texto: string) {
  */
 function pareceHistoria(
   mensagem: MensagemRecebida,
-): mensagem is Exclude<MensagemRecebida, { tipo: 'arquivo' }> {
-  if (mensagem.tipo === 'arquivo') return false;
+): mensagem is Extract<MensagemRecebida, { tipo: 'texto' | 'audio' }> {
+  if (mensagem.tipo === 'arquivo' || mensagem.tipo === 'localizacao') return false;
   if (mensagem.tipo === 'audio')
     return (mensagem.duracaoSegundos ?? 0) > SEGUNDOS_MAXIMOS_ANTES_DO_ACEITE;
   const { texto } = mensagem;
@@ -208,6 +222,9 @@ export class AtenderMensagemWhatsApp {
     private readonly respostas?: EnviarRespostas,
     private readonly montador?: MontadorDeChecklist,
     private readonly classificador: ClassificadorDeIntencao = SEM_CLASSIFICADOR,
+    /** Roteia o lead depois da validação (#27). Opcional: sem ele, o lead fica na fila geral. */
+    private readonly rotear?: RotearLead,
+    private readonly localizador: LocalizadorDeMunicipio = SEM_LOCALIZADOR,
   ) {}
 
   async executar(mensagem: MensagemRecebida): Promise<ResultadoDoAtendimento> {
@@ -276,6 +293,7 @@ export class AtenderMensagemWhatsApp {
         agora: agora(),
       });
       await this.montador?.aplicar(ficha, agora(), 'sistema');
+      this.anotarConvite(ficha, mensagem);
       // A história contada já no primeiro contato fica guardada sem ser ouvida (#120).
       const retida = this.reter(ficha, mensagem);
       await this.repositorio.salvar(ficha);
@@ -287,6 +305,9 @@ export class AtenderMensagemWhatsApp {
         ? { acao: 'recebida-sem-resposta', fichaId: ficha.id, motivo: falha }
         : { acao: 'ficha-criada', fichaId: ficha.id };
     }
+
+    // O código do QR vale mesmo antes do aceite: é da instituição, não da família (#27).
+    if (this.anotarConvite(primeira, mensagem)) await this.repositorio.salvar(primeira);
 
     // Só se baixa o que pode ser ouvido; número novo não chega aqui.
     if (mensagem.tipo === 'audio' && (primeira.consentiu || podeOuvir(primeira, mensagem))) {
@@ -300,6 +321,9 @@ export class AtenderMensagemWhatsApp {
       await this.lerRetidos(primeira.id);
       return this.atender(mensagem);
     }
+
+    if (mensagem.tipo === 'localizacao')
+      return this.receberLocalizacao(primeira, mensagem, responder);
 
     if (mensagem.tipo === 'arquivo' && primeira.botPausado(agora())) {
       return this.guardarArquivoParaOTecnico(primeira, mensagem);
@@ -342,6 +366,31 @@ export class AtenderMensagemWhatsApp {
       const primeiros = !temArquivo(existente, escolhido);
       existente.classificarArquivosSemTipo(escolhido, agora());
       return this.confirmarRecebimento(existente, escolhido, primeiros, responder);
+    }
+
+    // Resposta à pergunta "qual instituição?" (#27): o número ou o nome de uma das opções.
+    const instituicao = naoEntendido
+      ? undefined
+      : await this.rotear?.opcaoEscolhida(existente, texto);
+    if (instituicao) {
+      existente.registrarMensagemRecebida(
+        {
+          texto,
+          formato: mensagem.tipo === 'audio' ? 'transcricao' : 'texto',
+          encaminhada: false,
+          ...(mensagem.id ? { idExterno: mensagem.id } : {}),
+        },
+        agora(),
+      );
+      await this.repositorio.salvar(existente);
+      await this.guardar(existente.id, mensagem, transcricao);
+      const aviso = await this.rotear!.confirmarEscolha(existente.id, instituicao);
+      const atual = (await this.repositorio.buscarPorId(existente.id)) ?? existente;
+      const proximo = textoDoProximoPasso(atual);
+      const falha = await responder(atual, aviso ? `${aviso} ${proximo}` : proximo);
+      return falha
+        ? { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha }
+        : { acao: 'proximo-passo-enviado', fichaId: existente.id };
     }
 
     const formato = mensagem.tipo === 'audio' ? 'transcricao' : 'texto';
@@ -1000,5 +1049,70 @@ export class AtenderMensagemWhatsApp {
     } catch {
       // ignorado de propósito
     }
+    // Logo depois da validação, o lead vai para a instituição certa (#27). Também nunca derruba.
+    try {
+      await this.rotear?.executar(fichaId);
+    } catch {
+      // ignorado de propósito
+    }
+  }
+
+  /** Guarda o código do QR de convite que veio no texto (#27). Devolve se a ficha mudou. */
+  private anotarConvite(ficha: FichaFamilia, mensagem: MensagemRecebida): boolean {
+    const codigo = mensagem.tipo === 'texto' ? codigoDeConviteNaFala(mensagem.texto) : undefined;
+    return !!codigo && ficha.registrarConvite(codigo, this.relogio.agora());
+  }
+
+  /**
+   * Localização do WhatsApp (#27): a coordenada fica só na ficha; o município deduzido dela preenche a
+   * ficha que ainda não tem um. Na linha do tempo entra só o município, nunca a coordenada. Com o
+   * técnico conversando, nada é respondido.
+   */
+  private async receberLocalizacao(
+    ficha: FichaFamilia,
+    mensagem: Extract<MensagemRecebida, { tipo: 'localizacao' }>,
+    responder: Responder,
+  ): Promise<ResultadoDoAtendimento> {
+    const municipio = await this.localizador
+      .municipioEm(mensagem.latitude, mensagem.longitude)
+      .catch(() => undefined);
+    // Achar o município demora: relê a ficha antes de gravar.
+    const atual = (await this.repositorio.buscarPorId(ficha.id)) ?? ficha;
+    const pausado = atual.botPausado(this.relogio.agora());
+    try {
+      atual.registrarLocalizacao(mensagem.latitude, mensagem.longitude, this.relogio.agora());
+    } catch (erro) {
+      if (erro instanceof ErroDeDominio) return { acao: 'ignorada', motivo: erro.codigo };
+      throw erro;
+    }
+    // O primeiro município que chega vale: a resposta só confirma o que ficou na ficha.
+    const anotado =
+      municipio &&
+      (atual.informarMunicipio(municipio, 'localizacao', this.relogio.agora()) ||
+        atual.municipio === municipio)
+        ? municipio
+        : undefined;
+    atual.registrarMensagemRecebida(
+      {
+        texto: municipio
+          ? `[localização enviada: ${municipio}, aproximado]`
+          : '[localização enviada]',
+        formato: 'texto',
+        encaminhada: pausado,
+        ...(mensagem.id ? { idExterno: mensagem.id } : {}),
+      },
+      this.relogio.agora(),
+    );
+    await this.repositorio.salvar(atual);
+    if (pausado) return { acao: 'encaminhado-para-humano', fichaId: atual.id, texto: '' };
+    await this.validarSemDerrubar(atual.id);
+    const depois = (await this.repositorio.buscarPorId(atual.id)) ?? atual;
+    const falha = await responder(
+      depois,
+      `${textoDaLocalizacaoRecebida(anotado)} ${textoDoProximoPasso(depois)}`,
+    );
+    return falha
+      ? { acao: 'recebida-sem-resposta', fichaId: atual.id, motivo: falha }
+      : { acao: 'localizacao-recebida', fichaId: atual.id };
   }
 }

@@ -19,7 +19,8 @@ export type CodigoDeErroDeAplicacao =
   | 'BOAS_VINDAS_NAO_PERMITIDA'
   | 'BOAS_VINDAS_JA_ENVIADAS'
   | 'REQUISITO_NAO_ENCONTRADO'
-  | 'MODELO_NAO_ENCONTRADO';
+  | 'MODELO_NAO_ENCONTRADO'
+  | 'INSTITUICAO_NAO_CADASTRADA';
 
 /** Erro de aplicação: o caso de uso não pôde ser executado (recurso inexistente, conflito, acesso...). */
 export class ErroDeAplicacao extends Error {

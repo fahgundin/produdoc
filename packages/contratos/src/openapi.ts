@@ -69,12 +69,18 @@ import {
   ListaDeColegasSchema,
   ListaDeLeadsSchema,
 } from './leads';
+import {
+  InstituicaoEntradaSchema,
+  ListaDeInstituicoesSchema,
+  MinhaInstituicaoSchema,
+  ReencaminharLeadEntradaSchema,
+} from './instituicoes';
 import { WebhookWhatsAppSchema } from './whatsapp';
 import { ExportarFichaConsultaSchema, TIPO_DE_CONTEUDO_DA_EXPORTACAO } from './exportacao';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '3.13.0';
+export const VERSAO_DO_CONTRATO = '3.14.0';
 
 const erro = (description: string) => ({
   description,
@@ -411,6 +417,78 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
     },
     responses: { ...fichaDoLead, 422: erro('INTERMEDIARIO_INVALIDO ou entrada inválida') },
   });
+  r.registerPath({
+    method: 'post',
+    path: '/leads/{id}/reencaminhar',
+    tags: ['Painel'],
+    summary:
+      'Passa o lead que chegou para a sua instituição a outra instituição cadastrada (#27); a família é avisada',
+    request: {
+      params: IdDaFicha,
+      body: { content: { 'application/json': { schema: ReencaminharLeadEntradaSchema } } },
+    },
+    responses: {
+      ...fichaDoLead,
+      200: {
+        description:
+          'Ficha atualizada, como a outra instituição a vê agora. Quem reencaminhou deixa de vê-la.',
+        content: { 'application/json': { schema: FichaAposAtualizarDocumentoSchema } },
+      },
+      403: erro(
+        'ACESSO_NEGADO: o lead está com outra pessoa ou não chegou para a sua instituição (lead da fila geral se assume)',
+      ),
+      404: erro('FICHA_NAO_ENCONTRADA ou INSTITUICAO_NAO_CADASTRADA (destino)'),
+      422: erro('MESMA_INSTITUICAO ou entrada inválida'),
+    },
+  });
+
+  // ---- Instituições que recebem leads (#27) ----
+  r.registerPath({
+    method: 'get',
+    path: '/instituicoes',
+    tags: ['Painel'],
+    summary: 'Instituições cadastradas para receber leads (para reencaminhar)',
+    responses: {
+      200: {
+        description: 'Nome, tipo e municípios de atuação, por id',
+        content: { 'application/json': { schema: ListaDeInstituicoesSchema } },
+      },
+    },
+  });
+  r.registerPath({
+    method: 'get',
+    path: '/instituicoes/minha',
+    tags: ['Painel'],
+    summary: 'Cadastro da instituição de quem está logado, com o código do QR de convite',
+    responses: {
+      200: {
+        description: 'Cadastro da instituição',
+        content: { 'application/json': { schema: MinhaInstituicaoSchema } },
+      },
+      404: erro('INSTITUICAO_NAO_CADASTRADA'),
+    },
+  });
+  r.registerPath({
+    method: 'put',
+    path: '/instituicoes/minha',
+    tags: ['Painel'],
+    summary:
+      'Cadastra ou altera a instituição de quem está logado (só o administrador); o código de convite nasce no primeiro cadastro',
+    request: {
+      body: { content: { 'application/json': { schema: InstituicaoEntradaSchema } } },
+    },
+    responses: {
+      200: {
+        description: 'Cadastro salvo',
+        content: { 'application/json': { schema: MinhaInstituicaoSchema } },
+      },
+      403: erro('ACESSO_NEGADO: só o administrador da instituição'),
+      422: erro(
+        'MUNICIPIO_INVALIDO, APELIDO_INVALIDO, INTERMEDIARIO_INVALIDO (login de fora da instituição) ou entrada inválida',
+      ),
+    },
+  });
+
   r.registerPath({
     method: 'get',
     path: '/colegas',
