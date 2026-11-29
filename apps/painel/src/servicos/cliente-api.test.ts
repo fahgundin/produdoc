@@ -319,4 +319,51 @@ describe('cliente da API', () => {
       await expect(criarClienteHttp({ buscar }).buscarFicha('f1')).rejects.toThrow();
     });
   });
+
+  describe('exportação da ficha', () => {
+    const anexo = (cabecalhos: Record<string, string>) =>
+      new Response('conteudo ficticio', { status: 200, headers: cabecalhos });
+
+    it('baixa com a sessão e devolve o arquivo com o nome que a API deu', async () => {
+      const guarda = armazenamento();
+      guarda.setItem('produdoc.sessao', 'tok');
+      const buscar = vi.fn().mockResolvedValue(
+        anexo({
+          'content-type': 'text/csv; charset=utf-8',
+          'content-disposition': 'attachment; filename="ficha-cadastral-f1-2026-11-28.csv"',
+        }),
+      );
+      const api = criarClienteHttp({ buscar, armazenamento: guarda });
+      const arquivo = await api.exportarFicha('f 1', 'csv');
+      expect(buscar).toHaveBeenCalledWith('/api/fichas/f%201/exportacao?formato=csv', {
+        headers: { 'content-type': 'application/json', authorization: 'Bearer tok' },
+      });
+      expect(arquivo.nomeDoArquivo).toBe('ficha-cadastral-f1-2026-11-28.csv');
+      expect(await arquivo.conteudo.text()).toBe('conteudo ficticio');
+    });
+
+    it('sem nome no cabeçalho, usa um nome sem dado pessoal', async () => {
+      const buscar = vi.fn().mockResolvedValue(anexo({ 'content-type': 'application/pdf' }));
+      const arquivo = await criarClienteHttp({ buscar }).exportarFicha('f1', 'pdf');
+      expect(arquivo.nomeDoArquivo).toBe('ficha-cadastral.pdf');
+    });
+
+    it('rejeita resposta de outro tipo em vez de salvar um arquivo errado', async () => {
+      const buscar = vi.fn().mockResolvedValue(anexo({ 'content-type': 'text/html' }));
+      await expect(criarClienteHttp({ buscar }).exportarFicha('f1', 'pdf')).rejects.toThrow(
+        'fora do contrato',
+      );
+    });
+
+    it('traduz a recusa da API em ErroDaApi', async () => {
+      const buscar = vi
+        .fn()
+        .mockResolvedValue(
+          resposta(404, { codigo: 'FICHA_NAO_ENCONTRADA', mensagem: 'Ficha não encontrada' }),
+        );
+      await expect(criarClienteHttp({ buscar }).exportarFicha('x', 'pdf')).rejects.toEqual(
+        new ErroDaApi('FICHA_NAO_ENCONTRADA', 'Ficha não encontrada'),
+      );
+    });
+  });
 });

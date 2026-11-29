@@ -165,5 +165,11 @@ export type {
 
 export { RevisarDadoCadastral } from './casos-de-uso/revisar-dado-cadastral';
 export type { LeituraDeAudio } from './portas/leitura-de-audio';
+export { ExportarFicha } from './casos-de-uso/exportar-ficha';
+export {
+  FORMATOS_DE_EXPORTACAO,
+  type FormatoDeExportacao,
+  type GeradorDeExportacao,
+} from './portas/gerador-de-exportacao';
 
 export { PreverAplicabilidade } from './casos-de-uso/prever-aplicabilidade';

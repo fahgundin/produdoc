@@ -36,6 +36,7 @@ export const clienteFalso = (): ClienteApi => ({
   confirmarDado: vi.fn(),
   marcarParaPerguntar: vi.fn(),
   ouvirAudio: vi.fn(),
+  exportarFicha: vi.fn(),
   responderAoAgricultor: vi.fn(),
   devolverAoBot: vi.fn(),
   listarLeads: vi.fn().mockResolvedValue({ diasParaAlerta: 3, itens: [] }),

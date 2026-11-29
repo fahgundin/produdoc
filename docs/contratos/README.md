@@ -28,7 +28,7 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v3.9.0)
+### Rotas (v3.10.0)
 
 | Método | Rota                                                     | Quem usa       | Descrição                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | -------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,6 +36,7 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
 | POST   | `/fichas`                                                | painel         | cria ficha sem WhatsApp (201, 409 telefone repetido, 422 inválido)                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | POST   | `/fichas/{id}/boas-vindas`                               | painel         | convida a família ao WhatsApp (ver abaixo)                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | GET    | `/fichas/{id}`                                           | painel         | ficha completa (404)                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| GET    | `/fichas/{id}/exportacao?formato=`                       | painel         | baixa a ficha em `pdf` ou `csv` (200, 404, 422; v3.10.0, ver abaixo)                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | PUT    | `/fichas/{id}/documentos/{itemId}`                       | painel         | muda situação; avisa o agricultor se o próximo passo mudar; `avisoNaoEnviado` se o envio falhar (v3.2.0)                                                                                                                                                                                                                                                                                                                                                                                      |
 | POST   | `/fichas/{id}/mensagens`                                 | painel         | responde ao agricultor pelo mesmo número do WhatsApp (201, 404, 422)                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | POST   | `/fichas/{id}/checagens/embargo`                         | painel         | checa o embargo do Ibama pelo CPF da ficha e grava `consulta-embargo` (200, 403 `CHECAGEM_DE_EMBARGO_DESLIGADA` ou `CHECAGEM_SO_FICHA_FICTICIA`, 404, 422 `CPF_NAO_INFORMADO`, 503 `BASE_DE_EMBARGOS_INDISPONIVEL` ou `BASE_DE_EMBARGOS_DESATUALIZADA`); desligada por padrão (`EMBARGOS_CHECAGEM`); rota desde a v1.1.0; os 403 e o 503 `BASE_DE_EMBARGOS_DESATUALIZADA` desde a v2.1.0 (#50); o 503 `BASE_DE_EMBARGOS_INDISPONIVEL` passou a cobrir data inválida ou futura na v2.3.0 (#59) |
@@ -114,6 +115,59 @@ e rota que exige responde 422 `ENTRADA_INVALIDA`.
 - `FichaDetalhe.checklist.prontidao`: `pronta`, `exigidos`, `conferidos`, `pendentes`, `enviados`,
   `irregulares` e a contagem por camada. Itens dispensados não contam, e checklist sem item exigido não
   está pronto. É prontidão **documental**: não diz nada sobre aprovação de crédito.
+
+### Exportação da ficha (v3.10.0, compatível, #22)
+
+`GET /fichas/{id}/exportacao?formato=pdf|csv` devolve `application/pdf` ou `text/csv; charset=utf-8`.
+
+- Anexo `ficha-cadastral-{id}-AAAA-MM-DD.{formato}` (data de Mato Grosso, sem dado pessoal), com
+  `cache-control: private, no-store`.
+- É acesso à ficha: mesma visibilidade da consulta (outra instituição: 404) e entra na trilha de acesso
+  como `visualizou`. Formato ausente ou desconhecido: 422 `ENTRADA_INVALIDA`.
+- **Identificação** (nome do responsável, CPF, telefone, município, UF) sai sempre, com a situação dos
+  documentos CPF e RG/CNH, ou o aviso de que o requisito padrão não está no checklist da ficha. Só os
+  requisitos padrão (ids `cpf` e `identidade`) são procurados: requisito próprio da instituição ou item
+  avulso equivalente aparece apenas na seção do checklist.
+- **Dados cadastrais** só têm valor quando `confirmado-pelo-intermediario`. Rascunho, confirmado pelo
+  agricultor e nunca informado saem como `Pendente`, sem valor. Dado conferido e marcado para perguntar de
+  novo sai com o valor e esse aviso na situação. Histórico, transcrição, áudio, anexos e linha do tempo
+  não saem.
+- **Checklist:** todos os itens (inclusive dispensados, com o motivo), órgão emissor, observação e
+  prontidão documental. Observação e motivo são texto livre de quem atende (ou da checagem de embargo).
+- CPF sempre mascarado, inclusive o digitado em texto livre.
+- **PDF:** usa as fontes padrão; caractere fora delas (emoji, outros alfabetos) vira a letra sem acento ou
+  `?`. O CSV mantém o texto original.
+
+#### CSV
+
+UTF-8 com BOM, separador `;`, linhas terminadas em CRLF e todos os campos entre aspas (aspas dobradas;
+quebras de linha ficam dentro do campo). Valor que a planilha leria como fórmula (começa por `=`, `+`, `-`
+ou `@`, mesmo depois de espaços, ou por tab ou quebra de linha) ganha um apóstrofo na frente.
+
+As colunas são sempre estas, nesta ordem (`COLUNAS_DO_CSV_DA_FICHA` em `packages/contratos`). Renomear,
+reordenar ou retirar coluna, ou renomear uma `Seção` ou um `Campo` fixo, é mudança incompatível.
+
+| Coluna          | Conteúdo                                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------- |
+| `Seção`         | bloco da linha (tabela abaixo)                                                                             |
+| `Grupo`         | `Membro N` ou a camada do checklist (`1. Pessoais` a `4. Ambiental`); vazio nos demais                     |
+| `Campo`         | o que a linha informa; no checklist, o nome do item                                                        |
+| `Valor`         | vazio quando pendente; números em formato brasileiro (`1.234,5`), datas `DD/MM/AAAA`                       |
+| `Situação`      | conferência do dado ou do documento; vazia na identificação (menos nos documentos), na prontidão e na data |
+| `Órgão emissor` | só nos itens do checklist, quando cadastrado                                                               |
+| `Observação`    | só nos itens do checklist: observação, ou `Motivo da dispensa: ...`                                        |
+
+| `Seção`                             | Linhas (`Campo`), nesta ordem                                                                                                                                                                               |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Identificação`                     | `Nome do responsável`, `CPF`, `Telefone`, `Município`, `UF`, `Documento CPF`, `Documento RG / CNH`                                                                                                          |
+| `Dados da família e da propriedade` | sempre as oito: `Comunidade`, `Área (ha)`, `Tipo de posse`, `Atividades produtivas`, `Renda anual estimada (R$)`, `Linha de crédito`, `O que quer fazer com o crédito`, `Membros da família` (a quantidade) |
+| `Membros da família`                | só com o dado conferido; por membro: `Nome`, `Parentesco`, `Idade`, `Data de nascimento`, `CPF`                                                                                                             |
+| `Checklist de documentos`           | `Prontidão documental` e uma linha por item, na ordem das camadas                                                                                                                                           |
+| `Exportação`                        | `Data e hora (horário de Cuiabá)`                                                                                                                                                                           |
+
+Situações de dado: `Pendente`, `Conferido pelo intermediário`, `Conferido pelo intermediário, marcado para
+perguntar de novo`. De documento: `Pendente`, `Enviado, a conferir`, `Conferido`, `Irregular`,
+`Dispensado` e, na identificação, `Requisito padrão não está no checklist desta ficha`.
 
 ### Revisão de dados cadastrais (v3.1.0)
 
@@ -223,6 +277,7 @@ entre o núcleo e a infraestrutura. Cada porta tem um comentário com o que gara
 | `ExtratorDeDados`           | sugere valores para campos vazios a partir da fala, com confiança e trecho; não grava; recebe a fala e nomes de campos (nunca CPF, telefone ou nome da ficha; a fala pode citar nomes); um campo nunca é sugestão e "não sei" ao mesmo tempo | por regras (padrão), Claude (opcional: `ANTHROPIC_API_KEY` + `EXTRACAO_COM_CLAUDE=sim`, até haver consentimento #9), fixo (teste) |
 | `PoliticaDeExtracaoExterna` | decide se a fala de uma ficha pode ir a um extrator de terceiros; `false` ou erro = só o extrator local (#9)                                                                                                                                 | demonstração: só ficha fictícia                                                                                                   |
 | `Relogio`, `GeradorDeId`    | tempo e ids injetáveis para testes determinísticos                                                                                                                                                                                           | sistema/UUID, fixo/sequencial                                                                                                     |
+| `GeradorDeExportacao`       | arquivo só com o que recebe do domínio; texto que o formato não representa não derruba nem corrompe; não guarda nem loga o conteúdo                                                                                                          | CSV, PDF (`pdfkit`), espião (teste)                                                                                               |
 
 Mudar a assinatura de uma porta exige atualizar todos os adaptadores e dublês no mesmo PR.
 Adaptador novo de persistência tem de passar na bateria `apps/api/test/contratos-das-portas.ts`, que roda contra a memória e o PostgreSQL ([docs/persistencia.md](../persistencia.md)).

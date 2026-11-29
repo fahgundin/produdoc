@@ -96,6 +96,10 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
 - **Prontidão** (#19): `prontidao()` conta o que falta por situação e por camada, e `temPendencia` decide o
   filtro da fila. Pendência é item não dispensado e ainda não conferido.
 - **Fila do intermediário**: fichas com irregular primeiro, depois as de menor progresso.
+- **Exportação** (#22): `exportacaoDaFicha` é o único lugar que decide o que vai para o arquivo (dados
+  cadastrais só quando conferidos pelo intermediário, CPF mascarado, sem histórico, transcrição ou
+  anexos). O caso de uso `ExportarFicha` abre a ficha como a consulta e entrega o resultado à porta
+  `GeradorDeExportacao`, com um adaptador por formato (CSV e PDF, com `pdfkit`).
 
 ## Acesso
 

@@ -13,6 +13,7 @@ import type {
   RevisarDadoCadastral,
   ResponderAoAgricultor,
   DevolverAoBot,
+  ExportarFicha,
 } from '@produdoc/aplicacao';
 import {
   AtribuirFichaEntradaSchema,
@@ -21,10 +22,12 @@ import {
   CriarFichaEntradaSchema,
   EnviarBoasVindasEntradaSchema,
   EnviarMensagemEntradaSchema,
+  ExportarFichaConsultaSchema,
   FiltroDeFichasSchema,
   MudarEtapaEntradaSchema,
   NomeDoCampoSchema,
   registrarDadoEntradaDoCampo,
+  TIPO_DE_CONTEUDO_DA_EXPORTACAO,
   type AcessosDaFichaDto,
   type ChecagemDeEmbargoDto,
   type BoasVindasEnviadasDto,
@@ -51,6 +54,7 @@ export interface CasosDeUsoDoPainel {
   devolverAoBot: DevolverAoBot;
   listarAcessos: ListarAcessosDaFicha;
   checarEmbargo: ChecarEmbargoDaFicha;
+  exportarFicha: ExportarFicha;
 }
 
 const ParamsDoCampo = z.object({ id: z.string(), campo: NomeDoCampoSchema });
@@ -92,6 +96,17 @@ export function rotasDeFichas(app: FastifyInstance, casos: CasosDeUsoDoPainel) {
   app.get('/fichas/:id', async (req) => {
     const { id } = ParamsDaFicha.parse(req.params);
     return paraDetalhe(await casos.consultarFicha.executar(atorDe(req), id));
+  });
+
+  app.get('/fichas/:id/exportacao', async (req, resposta) => {
+    const { id } = ParamsDaFicha.parse(req.params);
+    const { formato } = ExportarFichaConsultaSchema.parse(req.query);
+    const arquivo = await casos.exportarFicha.executar(atorDe(req), id, formato);
+    return resposta
+      .header('cache-control', 'private, no-store')
+      .header('content-disposition', `attachment; filename="${arquivo.nomeDoArquivo}"`)
+      .type(TIPO_DE_CONTEUDO_DA_EXPORTACAO[formato])
+      .send(Buffer.from(arquivo.conteudo));
   });
 
   app.put('/fichas/:id/documentos/:itemId', async (req) => {

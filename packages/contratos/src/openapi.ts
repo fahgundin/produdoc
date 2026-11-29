@@ -51,10 +51,11 @@ import {
   ListaDeLeadsSchema,
 } from './leads';
 import { WebhookWhatsAppSchema } from './whatsapp';
+import { ExportarFichaConsultaSchema, TIPO_DE_CONTEUDO_DA_EXPORTACAO } from './exportacao';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '3.9.0';
+export const VERSAO_DO_CONTRATO = '3.10.0';
 
 const erro = (description: string) => ({
   description,
@@ -276,6 +277,27 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
         content: { 'audio/ogg': { schema: z.string().openapi({ format: 'binary' }) } },
       },
       404: erro('Ficha ou áudio indisponível'),
+    },
+  });
+  r.registerPath({
+    method: 'get',
+    path: '/fichas/{id}/exportacao',
+    tags: ['Painel'],
+    summary:
+      'Baixa a ficha em PDF ou CSV: dados cadastrais só com valor depois de conferidos pelo intermediário',
+    request: { params: IdDaFicha, query: ExportarFichaConsultaSchema },
+    responses: {
+      200: {
+        description: 'Arquivo (Content-Disposition: attachment; sem cache)',
+        content: {
+          [TIPO_DE_CONTEUDO_DA_EXPORTACAO.pdf]: {
+            schema: z.string().openapi({ format: 'binary' }),
+          },
+          [TIPO_DE_CONTEUDO_DA_EXPORTACAO.csv]: { schema: z.string() },
+        },
+      },
+      404: erro('Não encontrada'),
+      422: erro('ENTRADA_INVALIDA: formato ausente ou desconhecido'),
     },
   });
   r.registerPath({

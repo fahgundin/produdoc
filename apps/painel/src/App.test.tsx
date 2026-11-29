@@ -74,6 +74,7 @@ const apiFalsa = (logado = true): ClienteApi => ({
   confirmarDado: vi.fn(),
   marcarParaPerguntar: vi.fn(),
   ouvirAudio: vi.fn(),
+  exportarFicha: vi.fn(),
   buscarFicha: vi.fn().mockResolvedValue(detalhe),
   criarFicha: vi.fn(),
   enviarBoasVindas: vi.fn(),

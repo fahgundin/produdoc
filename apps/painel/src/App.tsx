@@ -250,6 +250,7 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
             setAviso(null);
             void recarregar();
           }}
+          aoExportar={(formato) => api.exportarFicha(aberta.id, formato)}
           aoDevolverAoBot={() => {
             void api
               .devolverAoBot(aberta.id)

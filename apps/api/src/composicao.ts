@@ -48,6 +48,7 @@ import {
   RegistrarRelatoDoAgricultor,
   ResponderAoAgricultor,
   DevolverAoBot,
+  ExportarFicha,
   RevisarModelo,
   RevisarRequisito,
   type CifradorDeSenha,
@@ -86,6 +87,8 @@ import { rotasDeFichas } from './adaptadores/entrada/http/rotas-fichas';
 import { rotasDeLeads } from './adaptadores/entrada/http/rotas-leads';
 import { registrarResultado, rotasDoWhatsApp } from './adaptadores/entrada/http/rotas-whatsapp';
 import { exigirSessao, rotasDeSessao } from './adaptadores/entrada/http/sessao';
+import { GeradorDeCsv } from './adaptadores/saida/exportacao/csv';
+import { GeradorDePdf } from './adaptadores/saida/exportacao/pdf';
 import { tratarErro } from './adaptadores/entrada/http/tratador-de-erros';
 import { ArmazemDeMidiaEvolution } from './adaptadores/saida/armazem-de-midia-evolution';
 import { ClassificadorLocal } from './adaptadores/saida/classificador-local';
@@ -605,6 +608,11 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       responderAoAgricultor: new ResponderAoAgricultor(acesso, d.mensageiro, d.relogio),
       devolverAoBot: new DevolverAoBot(acesso, d.relogio),
       listarAcessos: new ListarAcessosDaFicha(acesso, d.trilha),
+      exportarFicha: new ExportarFicha(
+        acesso,
+        { pdf: new GeradorDePdf(), csv: new GeradorDeCsv() },
+        d.relogio,
+      ),
       checarEmbargo: new ChecarEmbargoDaFicha(
         acesso,
         d.repositorio,

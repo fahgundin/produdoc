@@ -21,6 +21,8 @@ import {
   EventoDaFichaSchema,
   FichaDetalheSchema,
   ListaDeFichasSchema,
+  TIPO_DE_CONTEUDO_DA_EXPORTACAO,
+  type FormatoDeExportacaoDto,
   ListaDeColegasSchema,
   ListaDeLeadsSchema,
   SessaoSchema,
@@ -98,6 +100,12 @@ export interface ClienteApiCatalogo {
   dispensar(fichaId: string, itemId: string, motivo: string): Promise<FichaDetalheDto>;
 }
 
+/** Arquivo exportado, pronto para salvar no computador. */
+export interface ArquivoDaFicha {
+  conteudo: Blob;
+  nomeDoArquivo: string;
+}
+
 /** O que a fila do painel filtra hoje: a pendência do checklist. */
 export type FiltroDaFila = Pick<FiltroDeFichasDto, 'pendencia' | 'situacaoDaPendencia'>;
 
@@ -129,6 +137,8 @@ export interface ClienteApi {
   confirmarDado(id: string, campo: NomeDoCampoDto): Promise<FichaDetalheDto>;
   marcarParaPerguntar(id: string, campo: NomeDoCampoDto): Promise<FichaDetalheDto>;
   ouvirAudio(id: string, campo: NomeDoCampoDto): Promise<Blob>;
+  /** Ficha em PDF ou CSV; dado cadastral ainda não conferido sai como pendente. */
+  exportarFicha(id: string, formato: FormatoDeExportacaoDto): Promise<ArquivoDaFicha>;
   /** Responde ao agricultor pelo mesmo número do WhatsApp; devolve a ficha com a linha do tempo atualizada. */
   responderAoAgricultor(id: string, texto: string): Promise<FichaDetalheDto>;
   devolverAoBot(id: string): Promise<FichaDetalheDto>;
@@ -286,6 +296,16 @@ export function criarClienteHttp(
     marcarParaPerguntar: async (id, campo) =>
       lerFicha(await pedir(`${dado(id, campo)}/perguntar-novamente`, { method: 'POST' })),
     ouvirAudio: async (id, campo) => (await requisitar(`${dado(id, campo)}/audio`)).blob(),
+    exportarFicha: async (id, formato) => {
+      const r = await requisitar(`${caminhoDoItem('/fichas', id)}/exportacao?formato=${formato}`);
+      // Como nas respostas JSON: o que sai do contrato vira erro, não um arquivo errado salvo.
+      const tipo = (valor: string | null) => valor?.split(';')[0];
+      if (tipo(r.headers.get('content-type')) !== tipo(TIPO_DE_CONTEUDO_DA_EXPORTACAO[formato])) {
+        throw new Error('A API devolveu um arquivo fora do contrato.');
+      }
+      const nome = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') ?? '')?.[1];
+      return { conteudo: await r.blob(), nomeDoArquivo: nome ?? `ficha-cadastral.${formato}` };
+    },
     devolverAoBot: async (id) =>
       lerFicha(await pedir(`/fichas/${encodeURIComponent(id)}/bot/retomar`, { method: 'POST' })),
     listarLeads: async () => ListaDeLeadsSchema.parse(await pedir('/leads')),
