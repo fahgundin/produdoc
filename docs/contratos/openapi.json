@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.5.0",
+    "version": "3.6.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -72,6 +72,14 @@
           "aguardandoResposta": {
             "type": "boolean",
             "description": "Há mensagem encaminhada para uma pessoa que ainda não foi respondida por uma pessoa"
+          },
+          "possivelLead": {
+            "type": "boolean",
+            "description": "A família consentiu e contou a história, a ficha ainda não é lead e nenhuma pessoa respondeu (#125). A API sempre envia o campo."
+          },
+          "interpretandoHistoria": {
+            "type": "boolean",
+            "description": "A história está sendo transcrita e lida agora (#125). A API sempre envia o campo."
           },
           "instituicaoId": {
             "type": [

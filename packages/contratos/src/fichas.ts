@@ -45,6 +45,14 @@ export const FichaResumoSchema = z
       description:
         'Há mensagem encaminhada para uma pessoa que ainda não foi respondida por uma pessoa',
     }),
+    possivelLead: z.boolean().optional().openapi({
+      description:
+        'A família consentiu e contou a história, a ficha ainda não é lead e nenhuma pessoa respondeu (#125). A API sempre envia o campo.',
+    }),
+    interpretandoHistoria: z.boolean().optional().openapi({
+      description:
+        'A história está sendo transcrita e lida agora (#125). A API sempre envia o campo.',
+    }),
     instituicaoId: z.string().nullable(),
     intermediarioId: z.string().nullable(),
     indicadorDeValidacao: IndicadorDeValidacaoSchema.nullable().optional().openapi({

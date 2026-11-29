@@ -37,6 +37,11 @@ export function FilaDeFichas({ fichas, aoSelecionar }: Props) {
               <button type="button" onClick={() => aoSelecionar(f.id)}>
                 {f.nomeResponsavel}
               </button>
+              {f.interpretandoHistoria ? (
+                <strong> · Interpretando a história</strong>
+              ) : (
+                f.possivelLead && <strong> · Possível lead</strong>
+              )}
               {f.aguardandoResposta && <strong> · Aguardando resposta</strong>}
             </td>
             <td>

@@ -1,4 +1,4 @@
-import type { Etapa, FichaFamilia, Papel } from '@produdoc/dominio';
+import type { FichaFamilia, Papel } from '@produdoc/dominio';
 import { ErroDeAplicacao } from './erros';
 import type { AcaoAuditada, TrilhaDeAuditoria } from './portas/acesso';
 import type { Relogio } from './portas/relogio';
@@ -11,18 +11,16 @@ export interface Ator {
   papel: Papel;
 }
 
-/** Antes da validação a ficha ainda não é lead: nenhum intermediário a vê (#26). */
-const ETAPAS_ANTES_DO_LEAD: readonly Etapa[] = ['em-coleta', 'em-validacao'];
-
 /**
  * Regra de visibilidade:
  * - ficha de uma instituição → só quem é dessa instituição;
  * - ficha sem instituição (fila geral) → qualquer intermediário, depois de virar lead ou, antes disso,
- *   se a família pediu uma pessoa (#114): o bot prometeu que alguém a atenderia.
+ *   se a família pediu uma pessoa (#114): o bot prometeu que alguém a atenderia. Também aparece quem
+ *   consentiu e contou a história (#125), para o técnico não esperar a leitura nem a validação.
  */
 export function podeVerFicha(ator: Ator, ficha: FichaFamilia): boolean {
   if (ficha.instituicaoId) return ficha.instituicaoId === ator.instituicaoId;
-  return ficha.pediuUmaPessoa || !ETAPAS_ANTES_DO_LEAD.includes(ficha.etapa);
+  return ficha.pediuUmaPessoa || ficha.contouHistoria || !ficha.antesDeSerLead;
 }
 
 /**

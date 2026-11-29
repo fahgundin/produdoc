@@ -90,6 +90,7 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
 - [x] Webhook da Evolution API (texto e áudio), com segredo e sem atender a mesma mensagem duas vezes
 - [x] Número novo cria ficha rascunho e recebe boas-vindas + próximo passo
 - [x] História contada antes do consentimento fica guardada sem ser lida e só é usada depois do SIM (#120)
+- [x] Possível lead no topo da fila enquanto a história é interpretada (#125)
 - [x] Número conhecido recebe o próximo passo; "ajuda", "não entendi", "medo" → encaminha para pessoa
 - [x] Aviso automático quando o intermediário muda o próximo passo
 - [x] Envio pela Evolution API (`WHATSAPP_MODO=evolution`), ver
