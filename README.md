@@ -93,3 +93,9 @@ apps/painel           painel do intermediário (React + Vite)
 apps/debug            painel de debug, SÓ desenvolvimento (docs/debug.md)
 docs/                 arquitetura, contratos, ADRs
 ```
+
+## Landing page institucional
+
+O site de apresentação está em [`landing-page/`](landing-page/README.md). Abra `landing-page/index.html`
+no navegador ou execute `python3 -m http.server 4173 --directory landing-page`. O formulário de interesse
+é externo e a demonstração usa dados fictícios.

@@ -202,3 +202,10 @@ Vindas da análise crítica da pesquisa (`analise-ideia-central-projeto.md`):
 
 Famílias com CAF válido; CAR sem pendência; embargos com saída encaminhada; tempo entre o primeiro
 contato e a ficha completa; mensagens encaminhadas para pessoa.
+
+## Apresentação institucional
+
+A landing page estática em `landing-page/` apresenta o ProduDoc e recebe manifestações de interesse
+por redirecionamento ao Google Forms indicado pelo responsável (#150). Usa a identidade visual oficial,
+com demonstração ilustrativa e dados fictícios. Não coleta documentos, não depende do painel ou da API
+e não promete concessão de crédito.
