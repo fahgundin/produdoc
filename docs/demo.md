@@ -92,6 +92,20 @@ Na ficha do José, em **Exportar a ficha**, use **Baixar PDF** (ou **Baixar CSV*
 
 **Para mostrar:** só o dado conferido pelo intermediário sai com valor; o resto sai como pendente.
 
+## Quem não tem CAR (#96)
+
+Use outro número (veja as opções em `scripts/demo-mensagem.sh`) e envie, uma de cada vez:
+
+`não tenho CAR` → `SIM` → `Maria Exemplo da Silva` → `Poconé` → `529.982.247-25` → `SIM` →
+`Sítio Exemplo` → `SIM` → `nunca fiz` → `tenho a posse` → `tenho uma declaração` → `não tenho` →
+`tenho` → `SIM`
+
+**Para mostrar:** uma pergunta por vez; o bot não promete inscrição; no fim entrega contato, mensagem
+para copiar e resumo. No painel, a ficha tem o quadro **Atendimento sem CAR** com o que foi relatado.
+
+**Ainda falta validar à mão** (nada disto foi feito): o caminho por WhatsApp real com áudio e os
+contatos publicados pela Sema-MT.
+
 ## Com áudio
 
 Para o passo 2 em áudio há dois caminhos, ambos fora do Docker (`pnpm dev`, veja o

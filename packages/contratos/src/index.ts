@@ -1,4 +1,5 @@
 export * from './fichas';
+export * from './atendimento-sem-car';
 export * from './checklist';
 export * from './acoes';
 export * from './impedimentos';

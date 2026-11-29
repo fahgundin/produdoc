@@ -195,7 +195,20 @@ export {
   type IndicadorDeValidacao,
   type RelatorioDeValidacao,
 } from './ficha/validacao';
-export { MUNICIPIOS_DE_MT, ehMunicipioDeMT } from './ficha/municipios-de-mt';
+export { MUNICIPIOS_DE_MT, ehMunicipioDeMT, municipiosDeMTNoTexto } from './ficha/municipios-de-mt';
+export {
+  ETAPAS_SEM_CAR,
+  RELACOES_COM_A_TERRA,
+  RESPOSTAS_SOBRE_PAPEL,
+  PENDENCIAS_SEM_CAR,
+  emAndamento,
+  pendenciasSemCar,
+  type AtendimentoSemCar,
+  type EtapaSemCar,
+  type RelacaoComATerra,
+  type RespostaSobrePapel,
+  type PendenciaSemCar,
+} from './ficha/atendimento-sem-car';
 export {
   exportacaoDaFicha,
   FUSO_DO_PROJETO,

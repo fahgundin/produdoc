@@ -36,6 +36,8 @@ const CAMPOS_DE_DATA = new Set([
   'geradoEm',
   'criadoEm',
   'revisadoEm',
+  'iniciadoEm',
+  'planoConfirmadoEm',
 ]);
 
 const reviverDatas = (valor: unknown): unknown => {

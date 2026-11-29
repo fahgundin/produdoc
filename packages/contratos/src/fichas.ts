@@ -1,5 +1,6 @@
 import { AcaoDeRegularizacaoSchema } from './acoes';
 import { EtapaSchema } from './acompanhamento';
+import { AtendimentoSemCarSchema } from './atendimento-sem-car';
 import { ImpedimentoSchema, ResumoDeImpedimentosSchema } from './impedimentos';
 import { ChecklistDaFichaSchema, ItemDoChecklistSchema } from './checklist';
 import { DadosCadastraisSchema, NomeDoCampoSchema } from './dados-cadastrais';
@@ -96,6 +97,10 @@ export const FichaDetalheSchema = FichaResumoSchema.extend({
   validacao: RelatorioDeValidacaoSchema.nullable().optional().openapi({
     description:
       'Relatório do validador anexado ao lead (#26); `null` enquanto a ficha não foi validada. A API sempre envia o campo.',
+  }),
+  atendimentoSemCar: AtendimentoSemCarSchema.nullable().optional().openapi({
+    description:
+      'Roteiro de quem não tem CAR (#96): relatos da família, não conferidos; `null` se não houve. A API sempre envia o campo.',
   }),
   criadaEm: z.iso.datetime(),
 }).openapi('FichaDetalhe');

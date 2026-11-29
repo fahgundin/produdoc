@@ -137,6 +137,9 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
 - [ ] Receber foto de documento e marcar como `enviado`
 - [x] Perguntar o nome completo antes dos documentos e confirmar nome e CPF com SIM ou NÃO (#89)
 - [x] Menu de CAF e CAR (número ou frase) e identificação antes de chamar o técnico (#110)
+- [x] Roteiro de quem não tem CAR: município e imóvel, relato sobre a terra, orientação curada,
+      contato da Sema-MT, plano confirmado, resumo e ficha no painel; "fazer o CAR" e "não tenho CAR"
+      entram nele em vez de chamar o técnico (#96, recorte da #94; validação manual pendente)
 - [x] Entender intenção sobre CAF e CAR com modelo local, desligado por padrão (#101)
 - [x] Receber o número do CPF por texto ou áudio (sem foto) e marcar como `enviado` (#73)
 - [x] Dados cadastrais extraídos do que o agricultor conta (rascunho; confiança baixa marcada para revisão; texto hoje, áudio quando houver transcrição)

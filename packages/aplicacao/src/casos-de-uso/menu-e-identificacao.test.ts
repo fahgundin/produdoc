@@ -115,15 +115,20 @@ describe('menu de CAF e CAR (#101)', () => {
     ['1', /saber do seu CAF/],
     ['2.', /fazer o CAF/],
     ['três', /saber do seu CAR/],
-    ['opção 4', /fazer o CAR/],
     ['Consultar meu CAF', /saber do seu CAF/],
-    ['quero fazer o CAR', /fazer o CAR/],
     ['tirar o café', /fazer o CAF/],
   ])('entende "%s"', async (resposta, esperado) => {
     const m = await montar();
     await m.ateOMenu();
     expect((await m.falar(resposta)).acao).toBe('encaminhado-para-humano');
     expect(m.ultima()).toMatch(esperado);
+  });
+
+  it.each(['opção 4', 'quero fazer o CAR'])('"%s" entra no roteiro do CAR (#96)', async (r) => {
+    const m = await montar();
+    await m.ateOMenu();
+    expect((await m.falar(r)).acao).toBe('proximo-passo-enviado');
+    expect(m.ultima()).toMatch(/município/);
   });
 
   it('entende o número falado em áudio', async () => {
@@ -147,7 +152,7 @@ describe('menu de CAF e CAR (#101)', () => {
     const m = await montar({ 'meu cadastro ambiental, queria resolver': 'fazer-car' });
     await m.ateOMenu();
     await m.falar('meu cadastro ambiental, queria resolver');
-    expect(m.ultima()).toMatch(/fazer o CAR/);
+    expect(m.ultima()).toMatch(/município/);
     await m.falar('tá bom então');
     expect(m.ultima()).not.toContain('*1* - Consultar');
   });
