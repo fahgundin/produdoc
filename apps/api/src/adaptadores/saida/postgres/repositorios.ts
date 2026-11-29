@@ -28,6 +28,7 @@ const CAMPOS_DE_DATA = new Set([
   'atualizadoEm',
   'em',
   'registradoEm',
+  'consultadoEm',
   'confirmadoEm',
   'substituidoEm',
   'consentimentoPedidoEm',

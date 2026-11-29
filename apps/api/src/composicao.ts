@@ -12,6 +12,10 @@ import {
   ConsultarResumoDeImpedimentos,
   MudarEstadoDoImpedimento,
   RegistrarImpedimento,
+  RegistrarAvaliacaoAmbiental,
+  RegistrarVerificacaoAmbiental,
+  ListarAvaliacoesAmbientais,
+  ConsultarResumoDasAvaliacoesAmbientais,
   AlterarItemDoChecklist,
   AlterarSituacaoDoModelo,
   AlterarSituacaoDoRequisito,
@@ -90,6 +94,7 @@ import Fastify, { type FastifyBaseLogger } from 'fastify';
 import { aceitarCorpoJsonVazio } from './adaptadores/entrada/http/corpo-json';
 import { rotasDeAcoes } from './adaptadores/entrada/http/rotas-acoes';
 import { rotasDeImpedimentos } from './adaptadores/entrada/http/rotas-impedimentos';
+import { rotasDeAvaliacoesAmbientais } from './adaptadores/entrada/http/rotas-avaliacoes-ambientais';
 import { rotasDeDebug } from './adaptadores/entrada/http/rotas-debug';
 import { rotasDoCatalogo } from './adaptadores/entrada/http/rotas-catalogo';
 import { rotasDoChecklist } from './adaptadores/entrada/http/rotas-checklist';
@@ -657,6 +662,12 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       alterarImpedimento: new AlterarImpedimento(acesso, d.usuarios, d.relogio),
       mudarEstadoDoImpedimento: new MudarEstadoDoImpedimento(acesso, d.relogio),
       resumoDeImpedimentos: new ConsultarResumoDeImpedimentos(acesso),
+    });
+    rotasDeAvaliacoesAmbientais(painel, {
+      registrarAvaliacaoAmbiental: new RegistrarAvaliacaoAmbiental(acesso, d.ids, d.relogio),
+      registrarVerificacaoAmbiental: new RegistrarVerificacaoAmbiental(acesso, d.relogio),
+      listarAvaliacoesAmbientais: new ListarAvaliacoesAmbientais(acesso),
+      resumoDasAvaliacoesAmbientais: new ConsultarResumoDasAvaliacoesAmbientais(acesso),
     });
     rotasDoCatalogo(painel, {
       preverAplicabilidade: new PreverAplicabilidade(new ListarFichas(d.repositorio)),

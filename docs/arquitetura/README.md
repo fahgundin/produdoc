@@ -133,6 +133,21 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
   `resumoDeImpedimentos()` junta `situacaoDoChecklist()` e `atendimentoImpedido` (há impedimento `ativo`)
   sem texto livre nem pessoas, para uso futuro pelo bot.
 
+- **Avaliação ambiental por imóvel** (#85, `ficha/avaliacao-ambiental.ts`, dentro da ficha): uma
+  `AvaliacaoAmbiental` por imóvel (referência textual `descricao` e `identificador` opcional; o mesmo
+  imóvel não é avaliado duas vezes), com `registros` append-only: cada registro é uma versão de uma
+  verificação (`escopo` + `descricaoDoEscopo` no escopo `outro`) com `origem`, `fonte` e situação dela,
+  `consultadoEm`, `alcance`, `resultado`, `motivo`, `limitacao`, `evidencias`, `acaoId` e
+  `proximaProvidencia`. Regras: `sem-pendencia-identificada` exige fonte `disponivel`, ao menos uma
+  evidência e origem que não seja só `relato-do-produtor`; sem conclusão ou com fonte indisponível ou
+  desatualizada o motivo é obrigatório; fora do alcance `imovel` a limitação é obrigatória; data no futuro é
+  recusada. Evidência é item do checklist desta ficha ou referência interna (link é recusado); `acaoId`
+  precisa ser uma ação (#57) desta ficha. `resumoDasAvaliacoesAmbientais()` mostra, por verificação, a
+  versão atual, se `precisaNovaVerificacao` e a `ultimaConclusiva` anterior como histórico, sem campo
+  agregado de regularidade. Avaliação e documento são **independentes**. O histórico mora na própria
+  avaliação (não gera eventos na linha do tempo nesta entrega). Permissão como a das ações (casos de uso em
+  `casos-de-uso/avaliacoes-ambientais.ts`).
+
 - **Regra "um passo por vez"**: `proximoPasso()` = primeiro item `irregular` do checklist da ficha; se não
   houver, primeiro `pendente`, na ordem das camadas. Item dispensado não conta, nem no progresso.
 - **Prontidão** (#19): `prontidao()` conta o que falta por situação e por camada, e `temPendencia` decide o

@@ -33,6 +33,18 @@ import {
   type OrigemDoImpedimento,
   type ResumoDeImpedimentos,
 } from './impedimento';
+import {
+  copiarAvaliacaoAmbiental,
+  mesmoImovel,
+  novaAvaliacaoAmbiental,
+  novoRegistroDeVerificacao,
+  resumirAvaliacaoAmbiental,
+  type AvaliacaoAmbiental,
+  type EntradaDeAvaliacaoAmbiental,
+  type EntradaDeVerificacaoAmbiental,
+  type RegistroDeVerificacaoAmbiental,
+  type ResumoDaAvaliacaoAmbiental,
+} from './avaliacao-ambiental';
 import { Cpf } from '../compartilhado/cpf';
 import { ErroDeDominio } from '../compartilhado/erro-de-dominio';
 import { Telefone } from '../compartilhado/telefone';
@@ -174,6 +186,8 @@ export interface FotoDaFicha {
   acoes?: AcaoDeRegularizacao[];
   /** Impedimentos além da documentação (#76). Ausente em fotos antigas e em fichas sem impedimentos. */
   impedimentos?: Impedimento[];
+  /** Avaliações ambientais por imóvel (#85). Ausente em fotos antigas e em fichas sem avaliação. */
+  avaliacoesAmbientais?: AvaliacaoAmbiental[];
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
   criadaEm: Date;
@@ -191,6 +205,7 @@ export class FichaFamilia {
   private _botDevolvidoEm: Date | undefined;
   private _acoes: AcaoDeRegularizacao[] = [];
   private _impedimentos: Impedimento[] = [];
+  private _avaliacoesAmbientais: AvaliacaoAmbiental[] = [];
 
   private constructor(
     readonly id: string,
@@ -331,6 +346,7 @@ export class FichaFamilia {
     ficha._botDevolvidoEm = foto.botDevolvidoEm;
     ficha._acoes = (foto.acoes ?? []).map(FichaFamilia.copiarAcao);
     ficha._impedimentos = (foto.impedimentos ?? []).map(FichaFamilia.copiarImpedimento);
+    ficha._avaliacoesAmbientais = (foto.avaliacoesAmbientais ?? []).map(copiarAvaliacaoAmbiental);
     ficha._opcoesDosArquivos = foto.opcoesDosArquivos ? [...foto.opcoesDosArquivos] : undefined;
     return ficha;
   }
@@ -1055,6 +1071,86 @@ export class FichaFamilia {
     this._impedimentos = this._impedimentos.map((i) => (i.id === novo.id ? novo : i));
   }
 
+  /** Avaliações ambientais (#85), uma por imóvel, na ordem em que foram registradas. */
+  get avaliacoesAmbientais(): readonly AvaliacaoAmbiental[] {
+    return this._avaliacoesAmbientais;
+  }
+
+  /**
+   * Começa a avaliação ambiental de um imóvel da ficha. Uma ficha pode ter vários imóveis; o mesmo
+   * imóvel (mesma descrição e identificador) não é avaliado duas vezes: novas consultas viram novas
+   * versões na avaliação existente. Nada aqui muda documento, checklist, etapa ou fala com a família.
+   */
+  registrarAvaliacaoAmbiental(
+    entrada: EntradaDeAvaliacaoAmbiental,
+    autor: Autor,
+    agora: Date,
+  ): AvaliacaoAmbiental {
+    const quem = FichaFamilia.autorValido(autor);
+    const avaliacao = novaAvaliacaoAmbiental(entrada, quem, agora);
+    if (this._avaliacoesAmbientais.some((a) => mesmoImovel(a.imovel, avaliacao.imovel))) {
+      throw new ErroDeDominio(
+        'IMOVEL_JA_AVALIADO',
+        'Este imóvel já tem avaliação ambiental nesta ficha: registre a nova verificação nela',
+      );
+    }
+    this._avaliacoesAmbientais.push(avaliacao);
+    this._atualizadaEm = agora;
+    return copiarAvaliacaoAmbiental(avaliacao);
+  }
+
+  /**
+   * Acrescenta uma versão de verificação à avaliação. As anteriores ficam intactas. As evidências só
+   * podem apontar itens do checklist desta ficha, e a ação ligada à pendência precisa ser desta ficha.
+   * Registrar uma verificação não confere documento e conferir documento não muda a avaliação.
+   */
+  registrarVerificacaoAmbiental(
+    avaliacaoId: string,
+    entrada: EntradaDeVerificacaoAmbiental,
+    autor: Autor,
+    agora: Date,
+  ): RegistroDeVerificacaoAmbiental {
+    const quem = FichaFamilia.autorValido(autor);
+    const avaliacao = this.avaliacaoEncontrada(avaliacaoId);
+    const registro = novoRegistroDeVerificacao(
+      entrada,
+      avaliacao.registros.length + 1,
+      {
+        itemExiste: (itemId) => this._checklist.itens.some((i) => i.id === itemId),
+        acaoExiste: (acaoId) => this._acoes.some((a) => a.id === acaoId),
+      },
+      quem,
+      agora,
+    );
+    this._avaliacoesAmbientais = this._avaliacoesAmbientais.map((a) =>
+      a.id === avaliacaoId
+        ? { ...a, registros: [...a.registros, registro], atualizadoEm: agora }
+        : a,
+    );
+    this._atualizadaEm = agora;
+    return registro;
+  }
+
+  /** Resumo por imóvel e por verificação, sem selo de regularidade. */
+  resumoDasAvaliacoesAmbientais(): ResumoDaAvaliacaoAmbiental[] {
+    return this._avaliacoesAmbientais.map(resumirAvaliacaoAmbiental);
+  }
+
+  avaliacaoAmbiental(id: string): AvaliacaoAmbiental {
+    return copiarAvaliacaoAmbiental(this.avaliacaoEncontrada(id));
+  }
+
+  private avaliacaoEncontrada(id: string): AvaliacaoAmbiental {
+    const avaliacao = this._avaliacoesAmbientais.find((a) => a.id === id);
+    if (!avaliacao) {
+      throw new ErroDeDominio(
+        'AVALIACAO_AMBIENTAL_NAO_ENCONTRADA',
+        'Avaliação ambiental não encontrada nesta ficha',
+      );
+    }
+    return avaliacao;
+  }
+
   /** Quando o convite ao WhatsApp foi enviado, se já foi. Ele só é enviado uma vez por ficha. */
   get boasVindasEnviadasEm(): Date | undefined {
     return this._eventos.find((e) => e.tipo === 'boas-vindas-enviada')?.em;
@@ -1340,6 +1436,9 @@ export class FichaFamilia {
       ...(this._acoes.length ? { acoes: this._acoes.map(FichaFamilia.copiarAcao) } : {}),
       ...(this._impedimentos.length
         ? { impedimentos: this._impedimentos.map(FichaFamilia.copiarImpedimento) }
+        : {}),
+      ...(this._avaliacoesAmbientais.length
+        ? { avaliacoesAmbientais: this._avaliacoesAmbientais.map(copiarAvaliacaoAmbiental) }
         : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,

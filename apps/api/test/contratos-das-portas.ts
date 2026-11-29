@@ -244,6 +244,35 @@ export function contratoDaPersistencia(nome: string, preparar: () => Promise<Per
         expect(lida?.eventos).toEqual(f.eventos);
       });
 
+      it('as avaliações ambientais voltam iguais, com datas, versões e evidências (#85)', async () => {
+        const f = fichaCompleta();
+        f.registrarAvaliacaoAmbiental(
+          { id: 'av-1', imovel: { descricao: 'Sítio fictício', identificador: 'MT-0000' } },
+          'tec-1',
+          t0,
+        );
+        f.registrarVerificacaoAmbiental(
+          'av-1',
+          {
+            escopo: 'embargo-ibama',
+            origem: 'consulta-automatizada',
+            fonte: { nome: 'Base fictícia', situacao: 'disponivel' },
+            consultadoEm: t0,
+            alcance: 'cpf-do-titular',
+            resultado: 'sem-pendencia-identificada',
+            limitacao: 'Consulta pelo CPF do titular',
+            evidencias: [{ tipo: 'referencia-interna', referencia: 'Protocolo fictício 1' }],
+          },
+          'tec-1',
+          t1,
+        );
+        await p.fichas.salvar(f);
+        const lida = await p.fichas.buscarPorId('completa');
+        expect(lida?.avaliacoesAmbientais).toEqual(f.avaliacoesAmbientais);
+        expect(lida?.avaliacoesAmbientais[0]?.registros[0]?.consultadoEm).toBeInstanceOf(Date);
+        expect(lida?.avaliacoesAmbientais[0]?.registros[0]?.registradoEm).toBeInstanceOf(Date);
+      });
+
       it('guarda o que espera o consentimento, com a data (#120)', async () => {
         const f = ficha('retida', '65999990077');
         f.reterRelato({ tipo: 'audio', conteudo: 'msg-1' }, t1);

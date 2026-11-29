@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.12.0",
+    "version": "3.13.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -3878,6 +3878,554 @@
           "origem"
         ]
       },
+      "AvaliacaoAmbiental": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "imovel": {
+            "$ref": "#/components/schemas/ReferenciaDoImovel"
+          },
+          "registros": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegistroDeVerificacaoAmbiental"
+            },
+            "description": "Todas as versões de todas as verificações, na ordem em que foram registradas"
+          },
+          "criadoPor": {
+            "type": "string"
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "atualizadoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "imovel",
+          "registros",
+          "criadoPor",
+          "criadoEm",
+          "atualizadoEm"
+        ]
+      },
+      "ReferenciaDoImovel": {
+        "type": "object",
+        "properties": {
+          "descricao": {
+            "type": "string",
+            "description": "Como o imóvel é reconhecido. CPF digitado no texto é mascarado antes de gravar."
+          },
+          "identificador": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Identificador já disponível (código do CAR, matrícula), quando houver"
+          }
+        },
+        "required": [
+          "descricao",
+          "identificador"
+        ],
+        "description": "Referência explícita ao imóvel avaliado. Uma ficha pode ter vários imóveis; o CPF do titular não identifica um imóvel."
+      },
+      "RegistroDeVerificacaoAmbiental": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "escopo": {
+            "$ref": "#/components/schemas/EscopoDaVerificacaoAmbiental"
+          },
+          "descricaoDoEscopo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origem": {
+            "$ref": "#/components/schemas/OrigemDaVerificacaoAmbiental"
+          },
+          "fonte": {
+            "type": "object",
+            "properties": {
+              "nome": {
+                "type": "string"
+              },
+              "situacao": {
+                "$ref": "#/components/schemas/SituacaoDaFonteAmbiental"
+              }
+            },
+            "required": [
+              "nome",
+              "situacao"
+            ]
+          },
+          "consultadoEm": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Quando a consulta foi feita"
+          },
+          "alcance": {
+            "$ref": "#/components/schemas/AlcanceDaVerificacaoAmbiental"
+          },
+          "resultado": {
+            "$ref": "#/components/schemas/ResultadoDaVerificacaoAmbiental"
+          },
+          "motivo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limitacao": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidencias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenciaAmbiental"
+            }
+          },
+          "acaoId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ação de regularização (#57) ligada à pendência"
+          },
+          "proximaProvidencia": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "registradoPor": {
+            "type": "string"
+          },
+          "registradoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "versao",
+          "escopo",
+          "descricaoDoEscopo",
+          "origem",
+          "fonte",
+          "consultadoEm",
+          "alcance",
+          "resultado",
+          "motivo",
+          "limitacao",
+          "evidencias",
+          "acaoId",
+          "proximaProvidencia",
+          "registradoPor",
+          "registradoEm"
+        ],
+        "description": "Uma versão do resultado. Nunca é alterada; nova consulta é nova versão."
+      },
+      "EscopoDaVerificacaoAmbiental": {
+        "type": "string",
+        "enum": [
+          "car-apresentado",
+          "embargo-ibama",
+          "outro"
+        ],
+        "description": "O que foi verificado. `outro` exige `descricaoDoEscopo`."
+      },
+      "OrigemDaVerificacaoAmbiental": {
+        "type": "string",
+        "enum": [
+          "relato-do-produtor",
+          "consulta-automatizada",
+          "avaliacao-do-intermediario"
+        ],
+        "description": "De onde veio o resultado. Não substitui a conferência humana: quem registra é sempre o usuário da sessão, e o relato do produtor nunca conclui `sem-pendencia-identificada`."
+      },
+      "SituacaoDaFonteAmbiental": {
+        "type": "string",
+        "enum": [
+          "disponivel",
+          "indisponivel",
+          "desatualizada"
+        ],
+        "description": "Fonte indisponível ou desatualizada nunca produz `sem-pendencia-identificada`."
+      },
+      "AlcanceDaVerificacaoAmbiental": {
+        "type": "string",
+        "enum": [
+          "imovel",
+          "cpf-do-titular",
+          "nao-identificado"
+        ],
+        "description": "Sobre o que a consulta respondeu. Consulta pelo CPF do titular não identifica o imóvel; fora de `imovel`, `limitacao` é obrigatória."
+      },
+      "ResultadoDaVerificacaoAmbiental": {
+        "type": "string",
+        "enum": [
+          "nao-verificado",
+          "inconclusivo",
+          "pendencia-identificada",
+          "sem-pendencia-identificada"
+        ],
+        "description": "Vale só para aquela verificação (escopo, fonte, data e alcance). `sem-pendencia-identificada` não é selo de regularidade ambiental e exige fonte disponível e ao menos uma evidência."
+      },
+      "EvidenciaAmbiental": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "documento-da-ficha"
+                ]
+              },
+              "itemId": {
+                "type": "string",
+                "description": "Item do checklist desta ficha. O arquivo continua sob as permissões da ficha; nenhum link é exposto."
+              }
+            },
+            "required": [
+              "tipo",
+              "itemId"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "referencia-interna"
+                ]
+              },
+              "referencia": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "Número de protocolo, recibo ou outra referência interna. Link é recusado."
+              }
+            },
+            "required": [
+              "tipo",
+              "referencia"
+            ]
+          }
+        ]
+      },
+      "RegistrarAvaliacaoAmbientalEntrada": {
+        "type": "object",
+        "properties": {
+          "imovel": {
+            "type": "object",
+            "properties": {
+              "descricao": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "CPF digitado no texto é mascarado antes de gravar"
+              },
+              "identificador": {
+                "type": "string",
+                "maxLength": 100,
+                "description": "CPF digitado no texto é mascarado antes de gravar"
+              }
+            },
+            "required": [
+              "descricao"
+            ]
+          }
+        },
+        "required": [
+          "imovel"
+        ],
+        "description": "O autor é o usuário da sessão. O mesmo imóvel não é avaliado duas vezes na ficha."
+      },
+      "RegistrarVerificacaoAmbientalEntrada": {
+        "type": "object",
+        "properties": {
+          "escopo": {
+            "$ref": "#/components/schemas/EscopoDaVerificacaoAmbiental"
+          },
+          "descricaoDoEscopo": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "CPF digitado no texto é mascarado antes de gravar"
+          },
+          "origem": {
+            "$ref": "#/components/schemas/OrigemDaVerificacaoAmbiental"
+          },
+          "fonte": {
+            "type": "object",
+            "properties": {
+              "nome": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "CPF digitado no texto é mascarado antes de gravar"
+              },
+              "situacao": {
+                "$ref": "#/components/schemas/SituacaoDaFonteAmbiental"
+              }
+            },
+            "required": [
+              "nome",
+              "situacao"
+            ]
+          },
+          "consultadoEm": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Quando a consulta ou avaliação foi feita. Data no futuro é recusada."
+          },
+          "alcance": {
+            "$ref": "#/components/schemas/AlcanceDaVerificacaoAmbiental"
+          },
+          "resultado": {
+            "$ref": "#/components/schemas/ResultadoDaVerificacaoAmbiental"
+          },
+          "motivo": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Obrigatório sem conclusão ou com fonte indisponível/desatualizada. CPF digitado no texto é mascarado antes de gravar."
+          },
+          "limitacao": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Obrigatória fora do alcance `imovel`. CPF digitado no texto é mascarado antes de gravar."
+          },
+          "evidencias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenciaAmbiental"
+            },
+            "maxItems": 20
+          },
+          "acaoId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Ação de regularização (#57) desta ficha ligada à pendência"
+          },
+          "proximaProvidencia": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Obrigatória em todo resultado que não seja `sem-pendencia-identificada`. CPF digitado no texto é mascarado antes de gravar."
+          }
+        },
+        "required": [
+          "escopo",
+          "origem",
+          "fonte",
+          "consultadoEm",
+          "alcance",
+          "resultado"
+        ],
+        "description": "Acrescenta uma versão à avaliação; as anteriores são preservadas. O autor é o usuário da sessão."
+      },
+      "AvaliacoesAmbientais": {
+        "type": "object",
+        "properties": {
+          "avaliacoes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvaliacaoAmbiental"
+            }
+          }
+        },
+        "required": [
+          "avaliacoes"
+        ]
+      },
+      "ResumoDasAvaliacoesAmbientais": {
+        "type": "object",
+        "properties": {
+          "avaliacoes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "imovel": {
+                  "$ref": "#/components/schemas/ReferenciaDoImovel"
+                },
+                "atualizadoEm": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "verificacoes": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResumoDaVerificacaoAmbiental"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "imovel",
+                "atualizadoEm",
+                "verificacoes"
+              ]
+            }
+          }
+        },
+        "required": [
+          "avaliacoes"
+        ],
+        "description": "Por imóvel e por verificação: o que foi verificado, quando, resultado, limitações e próxima providência. Não há campo agregado de regularidade ambiental, sem identificação de pessoas nem evidências."
+      },
+      "ResumoDaVerificacaoAmbiental": {
+        "type": "object",
+        "properties": {
+          "escopo": {
+            "$ref": "#/components/schemas/EscopoDaVerificacaoAmbiental"
+          },
+          "descricaoDoEscopo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "versoes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "atual": {
+            "type": "object",
+            "properties": {
+              "versao": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "resultado": {
+                "$ref": "#/components/schemas/ResultadoDaVerificacaoAmbiental"
+              },
+              "origem": {
+                "$ref": "#/components/schemas/OrigemDaVerificacaoAmbiental"
+              },
+              "fonte": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "situacao": {
+                    "$ref": "#/components/schemas/SituacaoDaFonteAmbiental"
+                  }
+                },
+                "required": [
+                  "nome",
+                  "situacao"
+                ]
+              },
+              "consultadoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "alcance": {
+                "$ref": "#/components/schemas/AlcanceDaVerificacaoAmbiental"
+              },
+              "motivo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "limitacao": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "proximaProvidencia": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "acaoId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "evidencias": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Quantas evidências"
+              }
+            },
+            "required": [
+              "versao",
+              "resultado",
+              "origem",
+              "fonte",
+              "consultadoEm",
+              "alcance",
+              "motivo",
+              "limitacao",
+              "proximaProvidencia",
+              "acaoId",
+              "evidencias"
+            ]
+          },
+          "precisaNovaVerificacao": {
+            "type": "boolean",
+            "description": "Sem conclusão, ou fonte que não estava disponível e atualizada"
+          },
+          "ultimaConclusiva": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "versao": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "resultado": {
+                "$ref": "#/components/schemas/ResultadoDaVerificacaoAmbiental"
+              },
+              "consultadoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "alcance": {
+                "$ref": "#/components/schemas/AlcanceDaVerificacaoAmbiental"
+              }
+            },
+            "required": [
+              "versao",
+              "resultado",
+              "consultadoEm",
+              "alcance"
+            ],
+            "description": "Última conclusão anterior, quando a atual pede nova verificação. Só histórico: não vale como resultado atual."
+          }
+        },
+        "required": [
+          "escopo",
+          "descricaoDoEscopo",
+          "versoes",
+          "atual",
+          "precisaNovaVerificacao",
+          "ultimaConclusiva"
+        ]
+      },
       "ChecagemDeEmbargo": {
         "type": "object",
         "properties": {
@@ -7435,6 +7983,290 @@
                       "description": "Resumo para consulta (inclusive futura, pelo bot): sem texto livre nem identificação de pessoas. Não diz que o crédito foi liberado, recusado ou recomendado: essa decisão é da instituição."
                     }
                   ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/avaliacoes-ambientais": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Começa a avaliação ambiental de um imóvel da ficha (só em ficha da instituição de quem está logado). Separada da conferência documental: não muda documento nem etapa",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarAvaliacaoAmbientalEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Avaliação criada, ainda sem verificações",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvaliacaoAmbiental"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: lead que está com outra pessoa da instituição",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FICHA_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACOES_EXIGEM_INSTITUICAO, IMOVEL_OBRIGATORIO, IMOVEL_JA_AVALIADO ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Avaliações ambientais da ficha com todas as versões e evidências (histórico completo)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Avaliações, na ordem em que foram criadas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvaliacoesAmbientais"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/avaliacoes-ambientais/{avaliacaoId}/verificacoes": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Registra uma nova versão de verificação (escopo, fonte, data, alcance, resultado e evidências). As versões anteriores são preservadas; nenhum documento é conferido",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "avaliacaoId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarVerificacaoAmbientalEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Avaliação com a nova versão no fim de `registros`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvaliacaoAmbiental"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: lead que está com outra pessoa da instituição",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FICHA_NAO_ENCONTRADA ou AVALIACAO_AMBIENTAL_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACOES_EXIGEM_INSTITUICAO, FONTE_NAO_PERMITE_CONCLUIR, RELATO_NAO_CONCLUI, EVIDENCIA_OBRIGATORIA, DATA_DA_CONSULTA_INVALIDA, MOTIVO_OBRIGATORIO, LIMITACAO_OBRIGATORIA, PROXIMA_PROVIDENCIA_OBRIGATORIA, EVIDENCIA_DESCONHECIDA, EVIDENCIA_COM_LINK, ACAO_DESCONHECIDA ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/avaliacoes-ambientais/resumo": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Resumo por imóvel e por verificação, para o painel e (no futuro) o bot. Sem selo de regularidade ambiental",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resumo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumoDasAvaliacoesAmbientais"
                 }
               }
             }
