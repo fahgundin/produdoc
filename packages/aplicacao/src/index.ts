@@ -123,6 +123,7 @@ export {
   type ResultadoDoAtendimento,
 } from './casos-de-uso/atender-mensagem-whatsapp';
 export { textoDoProximoPasso, DIAS_DE_RETENCAO_DO_AUDIO } from './casos-de-uso/textos';
+export { DevolverAoBot } from './casos-de-uso/devolver-ao-bot';
 export { ApagarRelatosRetidosVencidos } from './casos-de-uso/apagar-relatos-retidos';
 export {
   RegistrarDadoCadastral,

@@ -197,6 +197,15 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
             setAviso(null);
             void recarregar();
           }}
+          aoDevolverAoBot={() => {
+            void api
+              .devolverAoBot(aberta.id)
+              .then((ficha) => {
+                if (abertaId.current === ficha.id) setAberta(ficha);
+                setErro(null);
+              })
+              .catch(tratar);
+          }}
           aoResponder={(texto) =>
             api.responderAoAgricultor(aberta.id, texto).then(
               (ficha) => {

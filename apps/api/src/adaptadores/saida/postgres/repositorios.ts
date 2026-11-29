@@ -31,6 +31,7 @@ const CAMPOS_DE_DATA = new Set([
   'confirmadoEm',
   'substituidoEm',
   'consentimentoPedidoEm',
+  'botDevolvidoEm',
   'geradoEm',
   'criadoEm',
   'revisadoEm',

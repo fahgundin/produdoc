@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.5.0",
+    "version": "3.7.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -323,6 +323,14 @@
                   "$ref": "#/components/schemas/EventoDaFicha"
                 },
                 "description": "Linha do tempo, do mais antigo ao mais novo"
+              },
+              "botPausadoAte": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "Até quando o bot não responde porque um técnico está conversando (#124); `null` se devolvido ou se ninguém escreveu. Pode estar no passado. A API sempre envia o campo."
               },
               "validacao": {
                 "type": [
@@ -5308,6 +5316,61 @@
           },
           "422": {
             "description": "MENSAGEM_VAZIA, MENSAGEM_LONGA_DEMAIS ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/bot/retomar": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Intermediário devolve a conversa ao bot, que volta a responder à família",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha com o bot retomado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
             "content": {
               "application/json": {
                 "schema": {
