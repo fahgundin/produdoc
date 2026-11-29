@@ -72,6 +72,7 @@ import {
   type RegistroDeTranscricoes,
 } from '@produdoc/aplicacao';
 import Fastify, { type FastifyBaseLogger } from 'fastify';
+import { aceitarCorpoJsonVazio } from './adaptadores/entrada/http/corpo-json';
 import { rotasDeDebug } from './adaptadores/entrada/http/rotas-debug';
 import { rotasDoCatalogo } from './adaptadores/entrada/http/rotas-catalogo';
 import { rotasDoChecklist } from './adaptadores/entrada/http/rotas-checklist';
@@ -507,6 +508,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
   for (const aviso of d.tentativas.avisos) app.log.warn(aviso);
   app.setErrorHandler(tratarErro);
   app.get('/saude', async () => ({ ok: true }));
+  aceitarCorpoJsonVazio(app);
 
   // Sem sessão: login e webhook do WhatsApp (este exige o segredo da Evolution).
   rotasDeSessao(app, { entrar: new Entrar(d.usuarios, d.cifrador, d.sessoes) });
@@ -609,6 +611,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
   if (ferramentasDeDebug) {
     appDebug = Fastify({ logger: d.log });
     appDebug.setErrorHandler(tratarErro);
+    aceitarCorpoJsonVazio(appDebug);
     const ouvinteDeDebug = appDebug;
     app.addHook('onClose', async () => {
       await ouvinteDeDebug.close();
