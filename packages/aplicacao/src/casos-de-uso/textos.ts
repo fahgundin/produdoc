@@ -5,7 +5,6 @@ import {
   pendenciasSemCar,
   type AtendimentoSemCar,
   type PendenciaSemCar,
-  type RelacaoComATerra,
   type AtividadeProdutiva,
   type CampoDaColeta,
   type FichaFamilia,
@@ -392,12 +391,6 @@ export const ORIENTACAO_DO_CAR_SEM_CONSENTIMENTO =
   `Para dúvidas sobre o CAR em Mato Grosso, a Sema publica ${CONTATO_DA_SEMA}.\n\n` +
   'Se mudar de ideia, escreva SIM.';
 
-const RELACAO: Record<RelacaoComATerra, string> = {
-  propria: 'a terra é sua',
-  posse: 'você tem a posse',
-  arrendada: 'a terra é arrendada',
-  assentamento: 'a terra é de assentamento ou uso coletivo',
-};
 const PENDENCIA: Record<PendenciaSemCar, string> = {
   'orientacao-especifica': 'quem deve fazer a inscrição',
   'documento-da-terra': 'o documento da terra',
