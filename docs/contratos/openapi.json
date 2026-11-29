@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.9.0",
+    "version": "3.10.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -2187,6 +2187,13 @@
           "parentesco"
         ]
       },
+      "FormatoDeExportacao": {
+        "type": "string",
+        "enum": [
+          "pdf",
+          "csv"
+        ]
+      },
       "MudarEtapaEntrada": {
         "type": "object",
         "properties": {
@@ -4209,6 +4216,85 @@
           },
           "404": {
             "description": "Ficha ou áudio indisponível",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/exportacao": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Baixa a ficha em PDF ou CSV: dados cadastrais só com valor depois de conferidos pelo intermediário",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/FormatoDeExportacao"
+            },
+            "required": true,
+            "name": "formato",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Arquivo (Content-Disposition: attachment; sem cache)",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/csv; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ENTRADA_INVALIDA: formato ausente ou desconhecido",
             "content": {
               "application/json": {
                 "schema": {

@@ -4,6 +4,7 @@ import {
   Requisito,
   Telefone,
   Usuario,
+  type FichaParaExportacao,
   type FotoDaFicha,
   type FotoDoModelo,
   type FotoDoRequisito,
@@ -25,6 +26,7 @@ import type {
   Sessoes,
   TrilhaDeAuditoria,
 } from '../portas/acesso';
+import type { GeradorDeExportacao } from '../portas/gerador-de-exportacao';
 import type { FiltroDeFichas, RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 import type {
   FiltroDeModelos,
@@ -322,6 +324,15 @@ export class PoliticaDeEmbargoFixa implements PoliticaDeChecagemDeEmbargo {
     if (this.recusadas.includes(ficha.id)) {
       throw new ErroDeAplicacao('CHECAGEM_SO_FICHA_FICTICIA', 'Só ficha fictícia');
     }
+  }
+}
+
+/** Gerador de teste: guarda o que recebeu e devolve bytes fixos. */
+export class GeradorDeExportacaoEspiao implements GeradorDeExportacao {
+  readonly recebidas: FichaParaExportacao[] = [];
+  async gerar(ficha: FichaParaExportacao): Promise<Uint8Array> {
+    this.recebidas.push(ficha);
+    return new Uint8Array([1, 2, 3]);
   }
 }
 

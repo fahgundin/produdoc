@@ -63,6 +63,12 @@ está em `docs/arquitetura/README.md`.
   de pendências** (documentos e regularizações), que o intermediário ajusta.
 - **Plataforma do intermediário:** caixa de leads (qualificar, atribuir, descartar) e ficha familiar
   completa com os dados extraídos para revisar, o checklist e a linha do tempo.
+- **Exportação da ficha** (#22): o intermediário baixa a ficha em PDF ou CSV para usar no cadastro da
+  instituição em vez de redigitar. É o primeiro passo do "preenchimento automático de documentos" do
+  `PROJETO.md` da pesquisa. Dado cadastral só sai com valor quando **conferido pelo intermediário**; os
+  demais saem como pendentes. A identificação (nome do responsável, CPF mascarado, telefone, município e
+  UF) sai sempre, ao lado da situação dos documentos CPF e RG/CNH. **Não é** emissão de documento em nome
+  do agricultor nem integração com sistemas de bancos ou órgãos, que seguem fora do escopo.
 
 ## MVP (o que está e vai estar no código)
 
@@ -123,6 +129,7 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
 - [x] Checklist da ficha por camada, com o órgão emissor e a referência cadastrados em cada requisito (os órgãos específicos de MT no catálogo inicial ainda precisam de revisão), prontidão documental e fila filtrada por pendência (#19)
 - [ ] Agente de IA validador do lead (#26) e roteamento do lead (#27)
 - [x] Linha do tempo da ficha (mensagens, etapa, documento e campo) e resposta ao agricultor pelo painel
+- [x] Exportar a ficha em PDF e CSV, só com os dados conferidos e com o checklist (#22)
 - [x] Autenticação do intermediário e visibilidade por instituição (logins de demonstração no README)
 - [x] Persistência real (PostgreSQL), com memória como alternativa de desenvolvimento
 

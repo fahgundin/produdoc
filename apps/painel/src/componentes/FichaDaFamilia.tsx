@@ -2,6 +2,7 @@ import type { FichaDetalheDto, SituacaoDeDocumentoDto } from '@produdoc/contrato
 import { ChecklistPorCamada } from './ChecklistPorCamada';
 import { Prontidao } from './Prontidao';
 import { DadosDaFamilia } from './DadosDaFamilia';
+import { ExportarFicha } from './ExportarFicha';
 import { useState, type ComponentProps } from 'react';
 import { AjustesDoChecklist } from './AjustesDoChecklist';
 import type { ClienteApiCatalogo } from '../servicos/cliente-api';
@@ -18,6 +19,7 @@ interface Props {
   aoAtualizar: (itemId: string, situacao: SituacaoDeDocumentoDto, observacao?: string) => void;
   aoResponder: (texto: string) => Promise<boolean>;
   aoDevolverAoBot: () => void;
+  aoExportar: ComponentProps<typeof ExportarFicha>['exportar'];
   aoVoltar: () => void;
   /** De onde a ficha foi aberta (padrão: a fila). */
   rotuloDeVoltar?: string;
@@ -34,6 +36,7 @@ export function FichaDaFamilia({
   aoAtualizar,
   aoResponder,
   aoDevolverAoBot,
+  aoExportar,
   aoVoltar,
   rotuloDeVoltar = '← Voltar para a fila',
 }: Props) {
@@ -69,6 +72,7 @@ export function FichaDaFamilia({
           </button>
         </p>
       )}
+      <ExportarFicha exportar={aoExportar} aoFalhar={aoFalhar} />
       <DadosDaFamilia
         key={ficha.id}
         dados={ficha.dadosCadastrais}

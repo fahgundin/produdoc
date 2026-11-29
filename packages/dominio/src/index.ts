@@ -133,3 +133,11 @@ export {
   type RelatorioDeValidacao,
 } from './ficha/validacao';
 export { MUNICIPIOS_DE_MT, ehMunicipioDeMT } from './ficha/municipios-de-mt';
+export {
+  exportacaoDaFicha,
+  FUSO_DO_PROJETO,
+  type FichaParaExportacao,
+  type CampoExportado,
+  type ItemExportado,
+  type MembroExportado,
+} from './ficha/exportacao';

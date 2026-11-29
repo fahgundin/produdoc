@@ -199,6 +199,15 @@ form.entrada .campo {
 .camada td p {
   margin: 0;
 }
+.exportacao h3 {
+  margin-block-end: 0.25rem;
+}
+.exportacao p {
+  margin-block: 0.25rem;
+}
+.exportacao button {
+  margin-inline-end: 0.5rem;
+}
 .filtro-da-fila {
   display: flex;
   flex-wrap: wrap;

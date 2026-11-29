@@ -9,3 +9,4 @@ export * from './checagens';
 export * from './linha-do-tempo';
 export * from './validacao';
 export * from './leads';
+export * from './exportacao';
