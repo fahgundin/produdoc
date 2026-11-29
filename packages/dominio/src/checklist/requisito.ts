@@ -158,6 +158,18 @@ export class Requisito {
     this._revisadoPor = quemRevisou(por);
   }
 
+  /** Tem o mesmo conteúdo (ignora situação, datas e revisor). */
+  temOMesmoConteudoQue(outro: Requisito): boolean {
+    return JSON.stringify(this._dados) === JSON.stringify(outro._dados);
+  }
+
+  /** Substitui o conteúdo pelo de `outro`, registrando a data e o revisor. */
+  adotarConteudoDe(outro: Requisito, por: string, agora: Date): void {
+    this._dados = normalizar(outro._dados);
+    this._revisadoEm = agora;
+    this._revisadoPor = quemRevisou(por);
+  }
+
   aplicaA(perfil: PerfilDaFicha): boolean {
     return regrasAplicam(this._dados.regras, perfil);
   }
