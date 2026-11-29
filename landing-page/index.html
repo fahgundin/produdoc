@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#005A1E" />
+    <title>ProduDoc — Menos burocracia. Mais futuro no campo.</title>
+    <meta
+      name="description"
+      content="Um caminho mais simples para organizar a documentação da agricultura familiar. WhatsApp para o produtor, uma ficha organizada para quem atende e apoio humano em cada etapa."
+    />
+    <meta property="og:title" content="ProduDoc — Mais futuro no campo" />
+    <meta
+      property="og:description"
+      content="Do primeiro contato ao próximo passo: documentação organizada, orientação clara e gente por perto."
+    />
+    <meta property="og:type" content="website" />
+    <link
+      rel="preload"
+      href="assets/inter-variable.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="config.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+    <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <symbol id="i-chat" viewBox="0 0 24 24">
+          <path d="M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.4-4.8A9 9 0 1 1 21 11.5Z" />
+          <path d="M8 9h8M8 13h5" />
+        </symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></symbol>
+        <symbol id="i-file" viewBox="0 0 24 24">
+          <path d="M14 3H5v18h14V8l-5-5Z" />
+          <path d="M14 3v6h5M8 13h8M8 17h5" />
+        </symbol>
+        <symbol id="i-people" viewBox="0 0 24 24">
+          <circle cx="9" cy="8" r="3" />
+          <path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v3" />
+        </symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24">
+          <path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Z" />
+          <path d="m8 12 3 3 5-6" />
+        </symbol>
+        <symbol id="i-leaf" viewBox="0 0 24 24">
+          <path d="M20 3C9 3 3 7 5 14s15 8 15-11Z" />
+          <path d="M3 21 15 9" />
+        </symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" />
+        </symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 10 7-10 7V5Z" /></symbol>
+      </defs>
+    </svg>
+    <header class="header">
+      <div class="container nav">
+        <a class="brand" href="#inicio" aria-label="ProduDoc, início"
+          ><img src="assets/logo-produdoc.png" alt="ProduDoc" width="200" height="113"
+        /></a>
+        <nav class="desktop-nav" aria-label="Navegação principal">
+          <a href="#problema">Por que existimos</a><a href="#como-funciona">Como funciona</a
+          ><a href="#para-quem">Para quem</a>
+        </nav>
+        <a class="button button-small interest-link" href="https://forms.gle/Z1pC9aYkNcNgnxcu6"
+          >Quero conhecer</a
+        >
+        <details class="mobile-nav">
+          <summary aria-label="Abrir navegação"><span></span><span></span><span></span></summary>
+          <nav aria-label="Navegação móvel">
+            <a href="#problema">Por que existimos</a><a href="#como-funciona">Como funciona</a
+            ><a href="#para-quem">Para quem</a><a href="#duvidas">Dúvidas</a>
+          </nav>
+        </details>
+      </div>
+    </header>
+    <main id="conteudo">
+      <section class="hero container" id="inicio" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-line"></span> AO LADO DE QUEM PRODUZ</p>
+          <h1 id="hero-title">Menos burocracia.<br />Mais futuro<br /><span>no campo.</span></h1>
+          <p class="hero-description">
+            O produtor sabe cuidar da terra. Para organizar os documentos e dar o próximo passo até
+            o crédito, ele também merece apoio.
+          </p>
+          <p class="hero-detail">
+            O ProduDoc conecta a família agricultora a quem pode ajudar. Pelo WhatsApp, com
+            orientação simples e acompanhamento humano.
+          </p>
+          <div class="hero-actions">
+            <a href="https://forms.gle/Z1pC9aYkNcNgnxcu6" class="button interest-link"
+              >Quero conhecer o ProduDoc</a
+            ><a href="#demonstracao" class="text-link"
+              ><svg class="icon" aria-hidden="true"><use href="#i-play" /></svg>Veja como
+              funciona</a
+            >
+          </div>
+          <div class="hero-reassurance">
+            <span
+              ><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg> Um passo por
+              vez</span
+            ><span
+              ><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg> Pessoas por
+              perto</span
+            >
+          </div>
+        </div>
+        <div class="hero-visual">
+          <div class="photo-frame">
+            <img
+              class="hero-photo"
+              src="assets/campo.jpg"
+              alt="Paisagem rural com campos verdes, árvores e luz do sol"
+              width="1200"
+              height="1500"
+              fetchpriority="high"
+            />
+            <div class="photo-shade"></div>
+            <div class="photo-caption">
+              <span>QUEM CULTIVA O PRESENTE</span
+              ><strong>merece colher<br />novas possibilidades.</strong>
+            </div>
+          </div>
+          <div class="floating-card">
+            <div class="floating-icon">
+              <svg class="icon" aria-hidden="true"><use href="#i-file" /></svg>
+            </div>
+            <div>
+              <strong>Cada família, um caminho.</strong>
+              <p>Documentos, pendências e próximo passo no mesmo lugar.</p>
+            </div>
+            <span class="card-check" aria-hidden="true">✓</span>
+          </div>
+          <div class="photo-tag">
+            <svg class="icon" aria-hidden="true"><use href="#i-leaf" /></svg> Tecnologia com os pés
+            no campo
+          </div>
+        </div>
+      </section>
+      <div class="audience-strip">
+        <div class="container">
+          <p>Uma ponte entre <strong>quem produz</strong> e <strong>quem apoia.</strong></p>
+          <div>
+            <span>Agricultura familiar</span><span>Assistência técnica</span
+            ><span>Cooperativas</span><span>Instituições financeiras</span>
+          </div>
+        </div>
+      </div>
+      <section id="problema" class="section container problem">
+        <div>
+          <p class="eyebrow">O QUE PRECISA MUDAR</p>
+          <h2>
+            Entre a terra e o crédito,<br />há um caminho que<br /><span
+              >ninguém deveria<br />percorrer sozinho.</span
+            >
+          </h2>
+          <p class="section-intro">
+            Um documento que falta. Uma informação que não chega. Uma dúvida sem resposta. A família
+            tenta avançar, mas não sabe por onde começar.
+          </p>
+        </div>
+        <div class="pain-list">
+          <article>
+            <div class="line-icon">
+              <svg class="icon" aria-hidden="true"><use href="#i-file" /></svg>
+            </div>
+            <div>
+              <h3>“O que ainda está faltando?”</h3>
+              <p>
+                Documentos espalhados e exigências difíceis de entender tornam o próximo passo
+                incerto.
+              </p>
+            </div>
+          </article>
+          <article>
+            <div class="line-icon">
+              <svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg>
+            </div>
+            <div>
+              <h3>“Já contei essa história antes.”</h3>
+              <p>
+                Informações repetidas, mensagens perdidas e idas e vindas consomem o tempo de quem
+                produz e de quem atende.
+              </p>
+            </div>
+          </article>
+          <article>
+            <div class="line-icon">
+              <svg class="icon" aria-hidden="true"><use href="#i-people" /></svg>
+            </div>
+            <div>
+              <h3>“Quem pode me ajudar agora?”</h3>
+              <p>
+                Quando o processo complica, uma resposta automática não basta. É preciso ter uma
+                pessoa por perto.
+              </p>
+            </div>
+          </article>
+          <p class="pain-note">O ProduDoc nasce para dar clareza a esse caminho.</p>
+        </div>
+      </section>
+      <section class="solution section" id="como-funciona">
+        <div class="container">
+          <div class="section-heading">
+            <p class="eyebrow">SIMPLES PARA O PRODUTOR. ORGANIZADO PARA QUEM ATENDE.</p>
+            <h2>Uma conversa que vira<br /><span>um caminho acompanhado.</span></h2>
+            <p>O WhatsApp aproxima. A ficha organiza. Uma pessoa ajuda a seguir.</p>
+          </div>
+          <div class="journey">
+            <article>
+              <span class="step-icon"
+                ><svg class="icon" aria-hidden="true"><use href="#i-chat" /></svg
+              ></span>
+              <p class="step-label">NA CONVERSA</p>
+              <h3>A família conta sua história.</h3>
+              <p>
+                Pelo WhatsApp, o produtor compartilha o que precisa, com perguntas simples e sem um
+                formulário longo.
+              </p>
+            </article>
+            <article>
+              <span class="step-icon"
+                ><svg class="icon" aria-hidden="true"><use href="#i-file" /></svg
+              ></span>
+              <p class="step-label">NA FICHA</p>
+              <h3>As informações ganham ordem.</h3>
+              <p>
+                Dados e documentos ficam reunidos para conferência, com pendências e o andamento do
+                atendimento.
+              </p>
+            </article>
+            <article>
+              <span class="step-icon"
+                ><svg class="icon" aria-hidden="true"><use href="#i-people" /></svg
+              ></span>
+              <p class="step-label">NO ACOMPANHAMENTO</p>
+              <h3>O próximo passo fica claro.</h3>
+              <p>
+                O técnico ou consultor acompanha a família, revisa as informações e ajuda quando o
+                caso pede uma pessoa.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section
+        class="section container demo-section"
+        id="demonstracao"
+        aria-labelledby="demo-title"
+      >
+        <div class="demo-copy">
+          <p class="eyebrow">CONHEÇA NA PRÁTICA</p>
+          <h2 id="demo-title">Duas pontas.<br />Uma mesma<br /><span>história.</span></h2>
+          <p class="section-intro">
+            O que a família conta deixa de ficar perdido na conversa. Quem atende encontra o
+            contexto para ajudar.
+          </p>
+          <div class="demo-controls" aria-label="Etapas da demonstração">
+            <button type="button" class="demo-step active" aria-pressed="true" data-step="0">
+              <svg class="icon" aria-hidden="true"><use href="#i-chat" /></svg
+              ><span
+                ><strong>O produtor conversa</strong
+                ><small>Um contato simples, pelo WhatsApp</small></span
+              >
+            </button>
+            <button type="button" class="demo-step" aria-pressed="false" data-step="1">
+              <svg class="icon" aria-hidden="true"><use href="#i-file" /></svg
+              ><span
+                ><strong>O consultor organiza</strong
+                ><small>Uma visão clara da família</small></span
+              >
+            </button>
+            <button type="button" class="demo-step" aria-pressed="false" data-step="2">
+              <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg
+              ><span
+                ><strong>A família segue em frente</strong
+                ><small>Com um próximo passo definido</small></span
+              >
+            </button>
+          </div>
+          <p class="demo-disclaimer">Demonstração ilustrativa com dados fictícios.</p>
+        </div>
+        <div class="demo-stage">
+          <div class="demo-panel" id="demo-panel" aria-live="polite" aria-atomic="true"></div>
+          <div class="demo-caption">
+            <svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg
+            ><span>Informação organizada. Conferência humana.</span>
+          </div>
+        </div>
+      </section>
+      <section class="section audiences" id="para-quem">
+        <div class="container">
+          <div class="section-heading">
+            <p class="eyebrow">FEITO PARA APROXIMAR</p>
+            <h2>Quem vive do campo.<br /><span>Quem trabalha por ele.</span></h2>
+          </div>
+          <div class="audience-grid">
+            <article class="audience-card">
+              <span class="pill">PARA A FAMÍLIA AGRICULTORA</span>
+              <h3>Menos dúvida.<br />Mais direção.</h3>
+              <p>Um atendimento que respeita seu tempo e o seu jeito de se comunicar.</p>
+              <ul>
+                <li>Conversa no WhatsApp que você já usa.</li>
+                <li>Orientação de um passo por vez.</li>
+                <li>Apoio humano quando precisar.</li>
+              </ul>
+              <a href="https://forms.gle/Z1pC9aYkNcNgnxcu6" class="text-link interest-link"
+                >Quero conhecer essa possibilidade</a
+              >
+            </article>
+            <article class="audience-card professional">
+              <span class="pill">PARA QUEM ATENDE O PRODUTOR</span>
+              <h3>Menos informação solta.<br />Mais acompanhamento.</h3>
+              <p>
+                Contexto para técnicos, cooperativas, bancos, órgãos públicos e organizações de
+                apoio.
+              </p>
+              <ul>
+                <li>Uma ficha com dados, documentos e histórico.</li>
+                <li>Clareza sobre o que falta conferir.</li>
+                <li>Continuidade entre a conversa e o atendimento.</li>
+              </ul>
+              <a href="https://forms.gle/Z1pC9aYkNcNgnxcu6" class="text-link interest-link"
+                >Quero conhecer para minha instituição</a
+              >
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="section container values">
+        <div class="values-heading">
+          <p class="eyebrow">O QUE GUIA O PRODUDOC</p>
+          <h2>Tecnologia que organiza.<br /><span>Gente que cuida.</span></h2>
+          <p>A confiança se constrói em cada etapa do atendimento.</p>
+        </div>
+        <div class="value-grid">
+          <article>
+            <svg class="icon" aria-hidden="true"><use href="#i-people" /></svg>
+            <h3>Pessoas no centro</h3>
+            <p>Automatizar o simples abre espaço para a conversa que precisa de atenção humana.</p>
+          </article>
+          <article>
+            <svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg>
+            <h3>Cuidado com os dados</h3>
+            <p>
+              Confirmação das informações e acesso por instituição fazem parte do desenho do
+              produto.
+            </p>
+          </article>
+          <article>
+            <svg class="icon" aria-hidden="true"><use href="#i-leaf" /></svg>
+            <h3>Responsabilidade com o campo</h3>
+            <p>Organização documental e atenção às pendências ambientais caminham juntas.</p>
+          </article>
+        </div>
+      </section>
+      <section class="section faq-section" id="duvidas">
+        <div class="container faq-layout">
+          <div>
+            <p class="eyebrow">SEM COMPLICAÇÃO</p>
+            <h2>Antes do<br /><span>primeiro passo.</span></h2>
+          </div>
+          <div class="faq-list">
+            <details>
+              <summary>O ProduDoc concede ou garante crédito?</summary>
+              <p>
+                O ProduDoc ajuda a organizar as informações e a acompanhar a documentação da
+                família. A análise e a decisão sobre crédito continuam com a instituição financeira.
+                Documentação organizada é uma etapa desse caminho.
+              </p>
+            </details>
+            <details>
+              <summary>O produtor precisa instalar um aplicativo?</summary>
+              <p>
+                A proposta é usar o WhatsApp que o produtor já conhece. O técnico ou consultor
+                acompanha o atendimento pelo painel web do ProduDoc.
+              </p>
+            </details>
+            <details>
+              <summary>Quem ajuda quando a situação é mais complexa?</summary>
+              <p>
+                O atendimento prevê encaminhamento para uma pessoa. Técnicos, consultores e
+                instituições de apoio revisam as informações e acompanham as pendências que exigem
+                cuidado humano.
+              </p>
+            </details>
+            <details>
+              <summary>Já posso usar com documentos reais?</summary>
+              <p>
+                O projeto está em fase de demonstração, com foco inicial em Mato Grosso e dados
+                fictícios. O uso com dados reais depende da preparação do piloto. Você pode
+                manifestar interesse para conhecer os próximos passos.
+              </p>
+            </details>
+            <details>
+              <summary>O que será pedido no formulário de interesse?</summary>
+              <p>
+                Seu nome, e-mail e o motivo do interesse, para entendermos se você busca apoio para
+                sua família, sua instituição ou uma parceria. Não é necessário enviar CPF ou
+                documentos.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+      <section class="container final-section" id="interesse">
+        <div class="final-cta">
+          <div class="cta-copy">
+            <p class="eyebrow">O PRÓXIMO PASSO PODE SER MAIS SIMPLES</p>
+            <h2>O futuro do campo<br />começa com<br /><span>gente bem orientada.</span></h2>
+            <p>
+              Conte para nós como o ProduDoc pode fazer parte da sua história ou da instituição que
+              você representa.
+            </p>
+            <a class="button button-light interest-link" href="https://forms.gle/Z1pC9aYkNcNgnxcu6"
+              >Quero conhecer o ProduDoc</a
+            >
+            <p class="cta-note">
+              Nome, e-mail e o motivo do seu interesse. Só o necessário para começar a conversa.
+            </p>
+          </div>
+          <div class="cta-art" aria-hidden="true">
+            <svg viewBox="0 0 400 400">
+              <path
+                d="M15 385C25 220 300 360 380 70M15 385C60 185 260 290 365 35M15 385C95 140 210 240 330 10M15 385C145 115 160 175 280 0M15 385C160 155 125 70 220 0"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="32"
+              />
+            </svg>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="container footer">
+      <div class="footer-top">
+        <a class="brand" href="#inicio" aria-label="ProduDoc, voltar ao início"
+          ><img
+            src="assets/logo-produdoc.png"
+            alt="ProduDoc"
+            width="200"
+            height="113"
+            loading="lazy"
+        /></a>
+        <p>Conectando quem produz<br />a quem pode ajudar.</p>
+        <nav aria-label="Links do rodapé">
+          <a href="#como-funciona">Como funciona</a><a href="#duvidas">Dúvidas frequentes</a>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>ProduDoc · Agricultura familiar com mais clareza.</span
+        ><span>Projeto em demonstração · Mato Grosso</span>
+      </div>
+    </footer>
+    <dialog id="interest-dialog" aria-labelledby="dialog-title">
+      <button type="button" class="dialog-close" aria-label="Fechar">×</button
+      ><span class="dialog-icon"
+        ><svg class="icon" aria-hidden="true"><use href="#i-chat" /></svg
+      ></span>
+      <p class="eyebrow">VAMOS APROXIMAR O CAMPO</p>
+      <h2 id="dialog-title">Uma conversa<br />que começa em breve.</h2>
+      <p>
+        Nosso formulário de interesse está em preparação. Em breve, você poderá contar seu nome,
+        e-mail e como gostaria de se conectar ao ProduDoc.
+      </p>
+      <p class="dialog-note">Esta é uma prévia da página. Nenhum dado é coletado aqui.</p>
+      <button type="button" class="button" id="explore-demo">Explorar a demonstração</button>
+    </dialog>
+  </body>
+</html>
