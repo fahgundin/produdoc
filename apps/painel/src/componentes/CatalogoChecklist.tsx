@@ -1,13 +1,16 @@
 import {
-  AtividadeProdutivaSchema,
-  TipoDePosseSchema,
   type RequisitoDto,
-  type RegraDeAplicabilidadeDto,
   type PrevisaoDeAplicabilidadeDto,
   type ModeloDeChecklistDto,
 } from '@produdoc/contratos';
 import { useEffect, useState } from 'react';
 import type { ClienteApiCatalogo } from '../servicos/cliente-api';
+import {
+  EditorDeRegra,
+  converterRegra,
+  rascunhoDeRegra,
+  type RascunhoDeRegra,
+} from './EditorDeRegra';
 import {
   Campo,
   CamposDoRequisito,
@@ -20,30 +23,6 @@ import {
 type Falha = (erro: unknown) => void;
 type Props = { api: ClienteApiCatalogo; podeEditar: boolean; aoFalhar: Falha };
 const data = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' });
-const lista = (valor: string) =>
-  valor
-    .split(',')
-    .map((v) => v.trim())
-    .filter(Boolean);
-const rascunhoDeRegra = (regra: RegraDeAplicabilidadeDto = {}) => ({
-  tiposDePosse: regra.tiposDePosse ?? [],
-  atividades: regra.atividades ?? [],
-  ufs: regra.ufs?.join(', ') ?? '',
-  municipios: regra.municipios?.join(', ') ?? '',
-  linhasDeCredito: regra.linhasDeCredito?.join(', ') ?? '',
-  areaMinimaHectares: String(regra.areaMinimaHectares ?? ''),
-  areaMaximaHectares: String(regra.areaMaximaHectares ?? ''),
-});
-type Rascunho = ReturnType<typeof rascunhoDeRegra>;
-const converter = (r: Rascunho): RegraDeAplicabilidadeDto => ({
-  ...(r.tiposDePosse.length ? { tiposDePosse: r.tiposDePosse } : {}),
-  ...(r.atividades.length ? { atividades: r.atividades } : {}),
-  ...(lista(r.ufs).length ? { ufs: lista(r.ufs).map((uf) => uf.toUpperCase()) } : {}),
-  ...(lista(r.municipios).length ? { municipios: lista(r.municipios) } : {}),
-  ...(lista(r.linhasDeCredito).length ? { linhasDeCredito: lista(r.linhasDeCredito) } : {}),
-  ...(r.areaMinimaHectares ? { areaMinimaHectares: Number(r.areaMinimaHectares) } : {}),
-  ...(r.areaMaximaHectares ? { areaMaximaHectares: Number(r.areaMaximaHectares) } : {}),
-});
 
 function EditorDeRequisito({
   api,
@@ -73,7 +52,7 @@ function EditorDeRequisito({
       setOcupado(false);
     }
   };
-  const atualizar = (proximas: Rascunho[]) => {
+  const atualizar = (proximas: RascunhoDeRegra[]) => {
     setRegras(proximas);
     setPrevia(undefined);
   };
@@ -86,7 +65,7 @@ function EditorDeRequisito({
         const { orgaoEmissor, validadeEmDias, ...campos } = colherRequisito(
           new FormData(ev.currentTarget),
         );
-        const regrasDoFormulario = regras.map(converter);
+        const regrasDoFormulario = regras.map(converterRegra);
         void executar(async () => {
           const salvo = inicial
             ? await api.salvarRequisito(inicial.id, {
@@ -116,89 +95,24 @@ function EditorDeRequisito({
           ficha. Sem regras, o requisito se aplica a todas as fichas do modelo.
         </p>
         {erros.regras && <p role="alert">{erros.regras}</p>}
-        {regras.map((regra, i) => {
-          const erroDoCampo = (campo: keyof Rascunho) => erros[`regras.${i}.${campo}`];
-          const alterar = (mudanca: Partial<Rascunho>) =>
-            atualizar(regras.map((r, indice) => (indice === i ? { ...r, ...mudanca } : r)));
-          return (
-            <fieldset key={i}>
-              <legend>Regra {i + 1}</legend>
-              <Campo
-                rotulo="Tipos de posse"
-                erro={erroDoCampo('tiposDePosse')}
-                controle={(p) => (
-                  <select
-                    {...p}
-                    multiple
-                    value={regra.tiposDePosse}
-                    onChange={(e) =>
-                      alterar({
-                        tiposDePosse: Array.from(e.currentTarget.selectedOptions, ({ value }) =>
-                          TipoDePosseSchema.parse(value),
-                        ),
-                      })
-                    }
-                  >
-                    {TipoDePosseSchema.options.map((opcao) => (
-                      <option key={opcao}>{opcao}</option>
-                    ))}
-                  </select>
-                )}
-              />
-              <Campo
-                rotulo="Atividades"
-                erro={erroDoCampo('atividades')}
-                controle={(p) => (
-                  <select
-                    {...p}
-                    multiple
-                    value={regra.atividades}
-                    onChange={(e) =>
-                      alterar({
-                        atividades: Array.from(e.currentTarget.selectedOptions, ({ value }) =>
-                          AtividadeProdutivaSchema.parse(value),
-                        ),
-                      })
-                    }
-                  >
-                    {AtividadeProdutivaSchema.options.map((opcao) => (
-                      <option key={opcao}>{opcao}</option>
-                    ))}
-                  </select>
-                )}
-              />
-              <p>Separe as UFs, os municípios e as linhas de crédito por vírgulas.</p>
-              {(
-                [
-                  ['ufs', 'UFs', 'text'],
-                  ['municipios', 'Municípios', 'text'],
-                  ['linhasDeCredito', 'Linhas de crédito', 'text'],
-                  ['areaMinimaHectares', 'Área mínima (ha)', 'number'],
-                  ['areaMaximaHectares', 'Área máxima exclusiva (ha)', 'number'],
-                ] as const
-              ).map(([campo, rotulo, tipo]) => (
-                <Campo
-                  key={campo}
-                  rotulo={rotulo}
-                  erro={erroDoCampo(campo)}
-                  controle={(p) => (
-                    <input
-                      {...p}
-                      type={tipo}
-                      min={tipo === 'number' ? 0 : undefined}
-                      step={tipo === 'number' ? 'any' : undefined}
-                      value={regra[campo]}
-                      onChange={(e) => alterar({ [campo]: e.target.value })}
-                    />
-                  )}
-                />
-              ))}
-              <button type="button" onClick={() => atualizar(regras.filter((_, j) => j !== i))}>
-                Remover regra {i + 1}
-              </button>
-            </fieldset>
-          );
-        })}
+        {regras.map((regra, i) => (
+          <div key={i}>
+            {i > 0 && (
+              <p role="separator">
+                <strong>OU</strong>
+              </p>
+            )}
+            <EditorDeRegra
+              indice={i}
+              regra={regra}
+              erros={erros}
+              aoAlterar={(mudanca) =>
+                atualizar(regras.map((r, indice) => (indice === i ? { ...r, ...mudanca } : r)))
+              }
+              aoRemover={() => atualizar(regras.filter((_, j) => j !== i))}
+            />
+          </div>
+        ))}
         <button type="button" onClick={() => atualizar([...regras, rascunhoDeRegra()])}>
           Acrescentar regra
         </button>{' '}
@@ -208,7 +122,7 @@ function EditorDeRequisito({
             void executar(async () => {
               setPrevia(
                 await api.preverAplicabilidade({
-                  regras: regras.map(converter),
+                  regras: regras.map(converterRegra),
                   ...(inicial ? { regrasAnteriores: inicial.regras } : {}),
                 }),
               );
