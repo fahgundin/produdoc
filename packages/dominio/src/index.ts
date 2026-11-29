@@ -72,6 +72,25 @@ export {
   type AndamentoDasAcoes,
 } from './ficha/acao-de-regularizacao';
 export {
+  TIPOS_DE_IMPEDIMENTO,
+  ORIGENS_DO_IMPEDIMENTO,
+  ESTADOS_DO_IMPEDIMENTO,
+  TRANSICOES_DO_IMPEDIMENTO,
+  TAMANHOS_MAXIMOS_DO_IMPEDIMENTO,
+  CAMPOS_ALTERAVEIS_DO_IMPEDIMENTO,
+  type TipoDeImpedimento,
+  type OrigemDoImpedimento,
+  type EstadoDoImpedimento,
+  type CampoAlteravelDoImpedimento,
+  type Impedimento,
+  type FechamentoDoImpedimento,
+  type EntradaDeImpedimento,
+  type AlteracaoDeImpedimento,
+  type MudancaDeCampoDoImpedimento,
+  type EventoDoImpedimento,
+  type ResumoDeImpedimentos,
+} from './ficha/impedimento';
+export {
   catalogoInicialDeMT,
   ID_DO_MODELO_INICIAL_DE_MT,
   REVISOR_DO_SEED,

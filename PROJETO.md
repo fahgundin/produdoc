@@ -68,6 +68,18 @@ está em `docs/arquitetura/README.md`.
   documento nem declara regularidade ambiental. Só em ficha da instituição de quem registra. O andamento
   resumido sai por contrato para uso futuro pelo bot, que **ainda não conversa** sobre isso. **Não é** emissão
   de documento, integração com órgãos nem gestão genérica de projetos.
+- **Impedimentos além da documentação** (#76, ampliação aprovada pelo responsável): o intermediário
+  registra, por ficha, o que trava o atendimento mesmo com os documentos em ordem: documental, garantia
+  não informada, garantia a avaliar, garantia insuficiente ou recusada (segundo a instituição), valor
+  disponível insuficiente (segundo avaliação registrada), aguardando análise e outro (com justificativa).
+  Cada registro guarda a origem da informação (relato do produtor, consultor ou retorno da instituição),
+  autor e data, estado (`a avaliar`, `ativo`, `resolvido`, `descartado`), justificativa e próximo
+  responsável e passo; pode haver vários ao mesmo tempo. É **só registro** do que foi informado: ausência
+  de informação não vira "sem garantia", e o produto **não** decide concessão ou recusa, não calcula
+  aprovação nem valor, não avalia bens e não tem score, motor de decisão nem catálogo de regras
+  bancárias. Resolver ou descartar exige justificativa e mantém o registro anterior no histórico. A ficha
+  mostra a prontidão documental **separada** da liberação de crédito (decisão da instituição). O resumo
+  estruturado sai por contrato para uso futuro pelo bot, que **ainda não conversa** sobre isso.
 - **Plataforma do intermediário:** caixa de leads (qualificar, atribuir, descartar) e ficha familiar
   completa com os dados extraídos para revisar, o checklist e a linha do tempo.
 - **Exportação da ficha** (#22): o intermediário baixa a ficha em PDF ou CSV para usar no cadastro da
@@ -135,6 +147,7 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
 - [x] Cadastro de regulamentações e modelos de checklist; ajustes e prévia na ficha (#5, #25)
 - [x] Checklist da ficha por camada, com o órgão emissor e a referência cadastrados em cada requisito (os órgãos específicos de MT no catálogo inicial ainda precisam de revisão), prontidão documental e fila filtrada por pendência (#19)
 - [x] Ações de regularização de cada pendência: responsável, próximo passo, estados, conclusão com justificativa, reabertura e histórico (#57)
+- [x] Impedimentos além da documentação (garantia, valor disponível, análise pendente), com origem, estados, histórico e resumo estruturado (#76)
 - [ ] Agente de IA validador do lead (#26) e roteamento do lead (#27)
 - [x] Linha do tempo da ficha (mensagens, etapa, documento e campo) e resposta ao agricultor pelo painel
 - [x] Exportar a ficha em PDF e CSV, só com os dados conferidos e com o checklist (#22)
@@ -157,7 +170,10 @@ Não implementar sem decisão em `DECISOES.md`: outras UFs; camadas 5 a 7 (fisca
 crédito); mapa/perímetro do imóvel; emissão de documentos em nome do agricultor; integração com
 sistemas de bancos ou órgãos; assistente de IA com resposta livre ao agricultor ou ao intermediário (a
 única exceção é o agente validador do lead, que só valida e aponta, não altera dados nem orienta, e tem
-saída revisada por humano; transcrição e extração geram só rascunho); app nativo.
+saída revisada por humano; transcrição e extração geram só rascunho); decisão de concessão ou
+recusa de crédito, score, motor de decisão, avaliação de bens e catálogo de regras bancárias (a única
+exceção é o registro de impedimentos da #76, que só guarda o que foi informado e por quem, sem decidir
+nada); app nativo.
 
 ## Perguntas em aberto (afetam o código)
 

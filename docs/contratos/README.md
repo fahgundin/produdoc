@@ -28,7 +28,7 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v3.11.0)
+### Rotas (v3.12.0)
 
 | Método | Rota                                                     | Quem usa       | Descrição                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | -------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -44,6 +44,10 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
 | PUT    | `/fichas/{id}/acoes/{acaoId}`                            | painel         | altera uma ação aberta (200, 403, 404, 422; v3.11.0)                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | PUT    | `/fichas/{id}/acoes/{acaoId}/estado`                     | painel         | muda o estado, conclui ou reabre a ação (200, 403, 404, 422; v3.11.0)                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | GET    | `/fichas/{id}/acoes/andamento`                           | painel         | andamento resumido das ações, sem texto livre (200, 404; v3.11.0)                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| POST   | `/fichas/{id}/impedimentos`                              | painel         | registra um impedimento além da documentação (201, 403, 404, 422; v3.12.0, ver abaixo)                                                                                                                                                                                                                                                                                                                                                                                                        |
+| PUT    | `/fichas/{id}/impedimentos/{impedimentoId}`              | painel         | muda responsável ou próximo passo de um impedimento aberto (200, 403, 404, 422; v3.12.0)                                                                                                                                                                                                                                                                                                                                                                                                      |
+| PUT    | `/fichas/{id}/impedimentos/{impedimentoId}/estado`       | painel         | muda o estado, resolve, descarta ou reabre, com a origem (200, 403, 404, 422; v3.12.0)                                                                                                                                                                                                                                                                                                                                                                                                        |
+| GET    | `/fichas/{id}/impedimentos/resumo`                       | painel         | resumo ao lado da prontidão documental, sem texto livre (200, 404; v3.12.0)                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | GET    | `/leads`                                                 | painel         | caixa de leads (v3.8.0, ver abaixo)                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | POST   | `/leads/{id}/assumir`                                    | painel         | assume o lead (200, 403, 404, 409 `LEAD_INDISPONIVEL`; v3.8.0)                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | POST   | `/leads/{id}/descartar`                                  | painel         | encerra o lead com motivo (200, 403, 404, 409, 422 `MOTIVO_OBRIGATORIO`; v3.8.0)                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -67,7 +71,9 @@ Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis
 `TRANSICAO_INVALIDA`, `MOTIVO_OBRIGATORIO`, `PENDENCIAS_ABERTAS`, `INSTITUICAO_OBRIGATORIA`,
 `AUTOR_OBRIGATORIO`, das ações de regularização, `ACOES_EXIGEM_INSTITUICAO`, `ACAO_NAO_ENCONTRADA` (404),
 `ACAO_CONCLUIDA`, `ITEM_SEM_PENDENCIA`, `DESCRICAO_OBRIGATORIA`, `PROXIMO_PASSO_OBRIGATORIO`,
-`JUSTIFICATIVA_OBRIGATORIA` e `DEPENDENCIA_INCOMPATIVEL`, da conversa, `MENSAGEM_VAZIA` e `MENSAGEM_LONGA_DEMAIS` e, de acesso, `CREDENCIAIS_INVALIDAS` (401), `SESSAO_INVALIDA` (401),
+`JUSTIFICATIVA_OBRIGATORIA` e `DEPENDENCIA_INCOMPATIVEL`, dos impedimentos, `IMPEDIMENTO_NAO_ENCONTRADO` (404),
+`IMPEDIMENTO_FECHADO`, `ORIGEM_INCOMPATIVEL`, `RESPONSAVEL_OBRIGATORIO` e `TEXTO_LONGO_DEMAIS` (tipo, origem e estado fora da lista saem como `ENTRADA_INVALIDA`; valem também
+`ACOES_EXIGEM_INSTITUICAO`, `PROXIMO_PASSO_OBRIGATORIO`, `JUSTIFICATIVA_OBRIGATORIA` e `TRANSICAO_INVALIDA`), da conversa, `MENSAGEM_VAZIA` e `MENSAGEM_LONGA_DEMAIS` e, de acesso, `CREDENCIAIS_INVALIDAS` (401), `SESSAO_INVALIDA` (401),
 `ACESSO_NEGADO` (403), `LEAD_INDISPONIVEL` (409), `INTERMEDIARIO_INVALIDO` (422), `CONSENTIMENTO_NAO_CONFIRMADO` (422), `BOAS_VINDAS_NAO_PERMITIDA` (422), `BOAS_VINDAS_JA_ENVIADAS` (409) e, das checagens, `CPF_NAO_INFORMADO` (422), `CONSENTIMENTO_AUSENTE` (403, só na checagem automática, sem rota ainda), `CHECAGEM_DE_EMBARGO_DESLIGADA` (403, padrão até a #9), `CHECAGEM_SO_FICHA_FICTICIA` (403), `BASE_DE_EMBARGOS_INDISPONIVEL` (503, base ausente, corrompida, ilegível ou com data inválida ou futura) e `BASE_DE_EMBARGOS_DESATUALIZADA` (503, base mais velha que o limite).
 
 `ENTRADA_INVALIDA` traz, além de `mensagem`, a lista estruturada `campos` (`{ campo, motivo }`), para o painel
@@ -208,6 +214,47 @@ de escrita devolvem a ficha atualizada.
   protocolo ou pessoas. É o contrato para uma consulta futura pelo bot; hoje o bot não o usa.
 - Limites (422 `ENTRADA_INVALIDA`): descrição e próximo passo 500, justificativa 1000, órgão 200,
   protocolo 100. Datas em `AAAA-MM-DD`.
+
+### Impedimentos além da documentação (v3.12.0, compatível, #76)
+
+`FichaDetalhe.impedimentos` traz os impedimentos, abertos e fechados, na ordem de registro, e
+`FichaDetalhe.resumoDeImpedimentos` traz o resumo. As três rotas de escrita devolvem a ficha atualizada.
+É um **registro do que foi informado**, não uma decisão: não há tipo "sem garantia" nem estado "aceito", e
+nenhuma resposta recomenda contratação nem diz que o crédito foi liberado ou recusado.
+
+- `POST /fichas/{id}/impedimentos`: `tipo`, `origem` e `proximoPasso` obrigatórios; `estado` inicial
+  (`a-avaliar` ou `ativo`; sem valor, `ativo` para `retorno-da-instituicao` e `a-avaliar` nos demais),
+  `justificativa` (obrigatória no tipo `outro`, 422 `JUSTIFICATIVA_OBRIGATORIA`) e `responsavelId` (sem
+  valor, quem está logado) opcionais. Tipos: `documental`, `garantia-nao-informada`, `garantia-a-avaliar`,
+  `garantia-insuficiente-ou-recusada`, `valor-disponivel-insuficiente`, `aguardando-analise` e `outro`.
+  Origens: `relato-do-produtor`, `consultor`, `retorno-da-instituicao`. Garantia insuficiente ou recusada só
+  com origem `retorno-da-instituicao`; valor insuficiente com origem `relato-do-produtor` só em
+  `a-avaliar` (422 `ORIGEM_INCOMPATIVEL`).
+- `PUT /fichas/{id}/impedimentos/{impedimentoId}`: só `responsavelId` e `proximoPasso`; a justificativa
+  registrada nunca muda. Impedimento fechado responde 422 `IMPEDIMENTO_FECHADO` (reabra antes).
+- `PUT /fichas/{id}/impedimentos/{impedimentoId}/estado`: `{ estado, origem, justificativa? }`. De
+  `a-avaliar` e de `ativo` para qualquer outro estado; de `resolvido` e `descartado` só para `a-avaliar`
+  ou `ativo` (reabrir). Fora disso: 422 `TRANSICAO_INVALIDA`. Resolver e descartar exigem `justificativa`
+  (o retorno ou o motivo): 422 `JUSTIFICATIVA_OBRIGATORIA`. O registro anterior não é apagado:
+  `justificativa` e `origem` originais ficam no impedimento e nos eventos, e o fechamento atual sai em
+  `fechamento`.
+- **Independência:** nenhuma rota de impedimento muda documento, prontidão ou etapa, nem avisa a família, e
+  conferir documentos não resolve impedimento. `resumoDeImpedimentos.prontidaoDocumental` vem só do
+  checklist e `atendimentoImpedido` (há impedimento `ativo`) só dos impedimentos.
+- **Acesso:** o mesmo das ações de regularização: visibilidade da ficha (outra instituição: 404), trilha de
+  acesso, ficha da fila geral responde 422 `ACOES_EXIGEM_INSTITUICAO`, em lead com responsável só ele ou o
+  administrador, e pôr um **colega** como responsável é só do administrador (403 `ACESSO_NEGADO`; pessoa de
+  fora ou inativa: 422 `INTERMEDIARIO_INVALIDO`).
+- **Histórico:** a linha do tempo ganha `impedimento-registrado` (`origem`, `estado`, `justificativa`),
+  `impedimento-alterado` (`alteracoes`, com `campo`, `de` e `para`) e `estado-do-impedimento-alterado`
+  (`de`, `para`, `origem`, `justificativa`), todos com `impedimentoId`, `impedimento` (o tipo) e autor.
+- **Dados pessoais:** CPF digitado em justificativa e próximo passo é mascarado antes de gravar. Os
+  impedimentos não vão na fila nem na caixa de leads.
+- `GET /fichas/{id}/impedimentos/resumo` devolve `ResumoDeImpedimentos`: `prontidaoDocumental`,
+  `atendimentoImpedido`, `abertos`, `fechados` e, de cada impedimento aberto, `id`, `tipo`, `estado`,
+  `origem` e `atualizadoEm`. Sem texto livre nem pessoas. É o contrato para uma consulta futura pelo bot;
+  hoje o bot não o usa e não há conversa nova sobre o assunto.
+- Limites (422 `ENTRADA_INVALIDA`): justificativa 1000, próximo passo 500.
 
 ### Revisão de dados cadastrais (v3.1.0)
 

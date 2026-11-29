@@ -21,6 +21,7 @@ import type {
 } from '@produdoc/contratos';
 import { paraAcao } from './mapeadores-acoes';
 import { paraChecklist, paraItem } from './mapeadores-checklist';
+import { paraImpedimento, paraResumoDeImpedimentos } from './mapeadores-impedimentos';
 
 /** Domínio → contrato. Único lugar onde a forma pública é montada. CPF nunca sai sem máscara. */
 
@@ -113,6 +114,8 @@ export const paraDetalhe = (f: FichaFamilia): FichaDetalheDto => ({
   cpfMascarado: f.cpf?.mascarado() ?? null,
   checklist: paraChecklist(f.checklist),
   acoes: f.acoes.map(paraAcao),
+  impedimentos: f.impedimentos.map(paraImpedimento),
+  resumoDeImpedimentos: paraResumoDeImpedimentos(f.resumoDeImpedimentos()),
   dadosCadastrais: paraDadosCadastrais(f.dados, f.consentiu),
   camposSemResposta: f.camposSemResposta,
   eventos: f.eventos.map(evento),

@@ -146,6 +146,15 @@ export {
   type EntradaAlterarAcao,
   type EntradaMudarEstadoDaAcao,
 } from './casos-de-uso/acoes-de-regularizacao';
+export {
+  RegistrarImpedimento,
+  AlterarImpedimento,
+  MudarEstadoDoImpedimento,
+  ConsultarResumoDeImpedimentos,
+  type EntradaRegistrarImpedimento,
+  type EntradaAlterarImpedimento,
+  type EntradaMudarEstadoDoImpedimento,
+} from './casos-de-uso/impedimentos';
 export { EnviarBoasVindas, type EntradaEnviarBoasVindas } from './casos-de-uso/enviar-boas-vindas';
 export {
   ListarLeads,

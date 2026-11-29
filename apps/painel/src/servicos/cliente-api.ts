@@ -1,4 +1,7 @@
 import {
+  type AlterarImpedimentoEntradaDto,
+  type MudarEstadoDoImpedimentoEntradaDto,
+  type RegistrarImpedimentoEntradaDto,
   type AlterarAcaoEntradaDto,
   type CriarAcaoEntradaDto,
   type MudarEstadoDaAcaoEntradaDto,
@@ -125,12 +128,29 @@ export interface ClienteApiAcoes {
   ): Promise<FichaDetalheDto>;
 }
 
+/** Impedimentos além da documentação (#76); todos devolvem a ficha atualizada. */
+export interface ClienteApiImpedimentos {
+  registrar(fichaId: string, entrada: RegistrarImpedimentoEntradaDto): Promise<FichaDetalheDto>;
+  alterar(
+    fichaId: string,
+    impedimentoId: string,
+    mudancas: AlterarImpedimentoEntradaDto,
+  ): Promise<FichaDetalheDto>;
+  /** Muda o estado, resolve, descarta ou reabre, sempre dizendo de quem veio a informação. */
+  mudarEstado(
+    fichaId: string,
+    impedimentoId: string,
+    entrada: MudarEstadoDoImpedimentoEntradaDto,
+  ): Promise<FichaDetalheDto>;
+}
+
 /** O que a fila do painel filtra hoje: a pendência do checklist. */
 export type FiltroDaFila = Pick<FiltroDeFichasDto, 'pendencia' | 'situacaoDaPendencia'>;
 
 export interface ClienteApi {
   catalogo: ClienteApiCatalogo;
   acoes: ClienteApiAcoes;
+  impedimentos: ClienteApiImpedimentos;
   entrar(email: string, senha: string): Promise<UsuarioDto>;
   /** Usuário da sessão guardada, ou `null` se não houver sessão válida. */
   usuarioAtual(): Promise<UsuarioDto | null>;
@@ -217,8 +237,18 @@ export function criarClienteHttp(
   const caminhoDoItem = (base: string, id: string) => `${base}/${encodeURIComponent(id)}`;
   const checklist = (id: string) => caminhoDoItem('/fichas', id) + '/checklist';
   const acoes = (id: string) => caminhoDoItem('/fichas', id) + '/acoes';
+  const impedimentos = (id: string) => caminhoDoItem('/fichas', id) + '/impedimentos';
 
   return {
+    impedimentos: {
+      registrar: async (id, entrada) => lerFicha(await enviar(impedimentos(id), 'POST', entrada)),
+      alterar: async (id, impedimentoId, mudancas) =>
+        lerFicha(await enviar(caminhoDoItem(impedimentos(id), impedimentoId), 'PUT', mudancas)),
+      mudarEstado: async (id, impedimentoId, entrada) =>
+        lerFicha(
+          await enviar(caminhoDoItem(impedimentos(id), impedimentoId) + '/estado', 'PUT', entrada),
+        ),
+    },
     acoes: {
       criar: async (id, entrada) => lerFicha(await enviar(acoes(id), 'POST', entrada)),
       alterar: async (id, acaoId, mudancas) =>

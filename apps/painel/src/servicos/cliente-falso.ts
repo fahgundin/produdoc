@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { acoesFalsas } from './acoes-falsas';
+import { impedimentosFalsos } from './impedimentos-falsos';
 import { catalogoFalso } from './catalogo-falso';
 import type { ClienteApi } from './cliente-api';
 
@@ -7,6 +8,7 @@ import type { ClienteApi } from './cliente-api';
 export const clienteFalso = (): ClienteApi => ({
   catalogo: catalogoFalso(),
   acoes: acoesFalsas(),
+  impedimentos: impedimentosFalsos(),
   entrar: vi.fn(),
   usuarioAtual: vi.fn().mockResolvedValue(null),
   sair: vi.fn(),

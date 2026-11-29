@@ -29,7 +29,11 @@ const STATUS_DA_APLICACAO: Record<ErroDeAplicacao['codigo'], number> = {
 };
 
 /** Erros de domínio que são "não encontrado" (o padrão do domínio é 422). */
-const NAO_ENCONTRADO_NO_DOMINIO = new Set(['ITEM_NAO_ENCONTRADO', 'ACAO_NAO_ENCONTRADA']);
+const NAO_ENCONTRADO_NO_DOMINIO = new Set([
+  'ITEM_NAO_ENCONTRADO',
+  'ACAO_NAO_ENCONTRADA',
+  'IMPEDIMENTO_NAO_ENCONTRADO',
+]);
 /** Erros de domínio em que outra ação chegou antes (409). */
 const CONFLITO_NO_DOMINIO = new Set(['LEAD_INDISPONIVEL']);
 

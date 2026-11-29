@@ -107,6 +107,32 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
   (`acao-criada`, `acao-alterada`, `estado-da-acao-alterado`). Só ficha de uma instituição recebe ação
   (regra dos casos de uso). `andamentoDasAcoes()` é o resumo sem texto livre.
 
+- **Impedimentos além da documentação** (#76, `ficha/impedimento.ts`, dentro da ficha): registro do que
+  alguém informou sobre o que trava o atendimento. Tipos: `documental`, `garantia-nao-informada`,
+  `garantia-a-avaliar`, `garantia-insuficiente-ou-recusada`, `valor-disponivel-insuficiente`,
+  `aguardando-analise` e `outro` (exige justificativa). Não existe "sem garantia" nem "aceito": ausência
+  de informação é `garantia-nao-informada` ou `garantia-a-avaliar`, e a decisão é da instituição. Cada
+  registro tem origem (`relato-do-produtor`, `consultor`, `retorno-da-instituicao`), estado, justificativa
+  (nunca reescrita), responsável e próximo passo; vários por ficha. Transições:
+
+  ```
+  a-avaliar ⇄ ativo ──▶ resolvido | descartado ──▶ a-avaliar ou ativo (reabrir)
+  a-avaliar ──▶ resolvido | descartado
+  ```
+
+  Regras de origem, só ao **afirmar** o impedimento (registrar, ir para `ativo` ou `a-avaliar`,
+  inclusive reabrir): garantia insuficiente ou recusada só vale como `retorno-da-instituicao`; valor
+  insuficiente relatado pelo produtor não vira `ativo`. Resolver e descartar aceitam qualquer origem,
+  sempre com justificativa, e a origem fica no fechamento e no histórico. Toda mudança de estado diz a
+  origem. Impedimento e documento são **independentes**:
+  nada no impedimento muda item, prontidão, etapa ou avisa a família, e conferir documentos não resolve
+  impedimento. O histórico são os eventos da linha do tempo (`impedimento-registrado`,
+  `impedimento-alterado`, `estado-do-impedimento-alterado`), append-only: o fechamento atual fica no
+  registro, e os anteriores e a avaliação original permanecem nos eventos. Permissão como a das ações
+  (ficha de uma instituição; casos de uso em `casos-de-uso/impedimentos.ts`).
+  `resumoDeImpedimentos()` junta `situacaoDoChecklist()` e `atendimentoImpedido` (há impedimento `ativo`)
+  sem texto livre nem pessoas, para uso futuro pelo bot.
+
 - **Regra "um passo por vez"**: `proximoPasso()` = primeiro item `irregular` do checklist da ficha; se não
   houver, primeiro `pendente`, na ordem das camadas. Item dispensado não conta, nem no progresso.
 - **Prontidão** (#19): `prontidao()` conta o que falta por situação e por camada, e `temPendencia` decide o

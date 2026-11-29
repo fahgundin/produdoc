@@ -16,6 +16,12 @@ import {
   CriarAcaoEntradaSchema,
   MudarEstadoDaAcaoEntradaSchema,
 } from './acoes';
+import {
+  AlterarImpedimentoEntradaSchema,
+  MudarEstadoDoImpedimentoEntradaSchema,
+  RegistrarImpedimentoEntradaSchema,
+  ResumoDeImpedimentosSchema,
+} from './impedimentos';
 import { ChecagemDeEmbargoSchema } from './checagens';
 import {
   AcrescentarItemEntradaSchema,
@@ -61,7 +67,7 @@ import { ExportarFichaConsultaSchema, TIPO_DE_CONTEUDO_DA_EXPORTACAO } from './e
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '3.11.0';
+export const VERSAO_DO_CONTRATO = '3.12.0';
 
 const erro = (description: string) => ({
   description,
@@ -709,6 +715,76 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       200: {
         description: 'Resumo',
         content: { 'application/json': { schema: AndamentoDasAcoesSchema } },
+      },
+      404: erro('Não encontrada'),
+    },
+  });
+
+  // ---- Impedimentos além da documentação (#76) ----
+  const IdDoImpedimento = IdDaFicha.extend({ impedimentoId: z.string() });
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/impedimentos',
+    tags: ['Painel'],
+    summary:
+      'Registra um impedimento além da documentação (só em ficha da instituição de quem está logado). É um registro do que foi informado, não uma decisão de crédito',
+    request: { params: IdDaFicha, body: corpo(RegistrarImpedimentoEntradaSchema) },
+    responses: {
+      201: respostaDaFicha,
+      ...recusasDeEscrita,
+      404: erro('FICHA_NAO_ENCONTRADA'),
+      422: erro(
+        'ACOES_EXIGEM_INSTITUICAO, ORIGEM_INCOMPATIVEL, JUSTIFICATIVA_OBRIGATORIA, PROXIMO_PASSO_OBRIGATORIO, INTERMEDIARIO_INVALIDO ou entrada inválida',
+      ),
+    },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/fichas/{id}/impedimentos/{impedimentoId}',
+    tags: ['Painel'],
+    summary:
+      'Muda o responsável ou o próximo passo de um impedimento aberto; a justificativa registrada nunca muda',
+    request: { params: IdDoImpedimento, body: corpo(AlterarImpedimentoEntradaSchema) },
+    responses: {
+      200: respostaDaFicha,
+      ...recusasDeEscrita,
+      404: erro('FICHA_NAO_ENCONTRADA ou IMPEDIMENTO_NAO_ENCONTRADO'),
+      422: erro(
+        'ACOES_EXIGEM_INSTITUICAO, IMPEDIMENTO_FECHADO, INTERMEDIARIO_INVALIDO, PROXIMO_PASSO_OBRIGATORIO ou entrada inválida',
+      ),
+    },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/fichas/{id}/impedimentos/{impedimentoId}/estado',
+    tags: ['Painel'],
+    summary:
+      'Muda o estado, resolve, descarta ou reabre o impedimento, com a origem da informação. O histórico anterior é mantido e os documentos não mudam',
+    request: { params: IdDoImpedimento, body: corpo(MudarEstadoDoImpedimentoEntradaSchema) },
+    responses: {
+      200: respostaDaFicha,
+      403: erro('ACESSO_NEGADO: lead que está com outra pessoa da instituição'),
+      404: erro('FICHA_NAO_ENCONTRADA ou IMPEDIMENTO_NAO_ENCONTRADO'),
+      422: erro(
+        'ACOES_EXIGEM_INSTITUICAO, TRANSICAO_INVALIDA, ORIGEM_INCOMPATIVEL, JUSTIFICATIVA_OBRIGATORIA ou entrada inválida',
+      ),
+    },
+  });
+
+  r.registerPath({
+    method: 'get',
+    path: '/fichas/{id}/impedimentos/resumo',
+    tags: ['Painel'],
+    summary:
+      'Resumo dos impedimentos ao lado da prontidão documental, sem texto livre (uso futuro pelo bot)',
+    request: { params: IdDaFicha },
+    responses: {
+      200: {
+        description: 'Resumo',
+        content: { 'application/json': { schema: ResumoDeImpedimentosSchema } },
       },
       404: erro('Não encontrada'),
     },

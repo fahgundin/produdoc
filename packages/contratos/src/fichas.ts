@@ -1,5 +1,6 @@
 import { AcaoDeRegularizacaoSchema } from './acoes';
 import { EtapaSchema } from './acompanhamento';
+import { ImpedimentoSchema, ResumoDeImpedimentosSchema } from './impedimentos';
 import { ChecklistDaFichaSchema, ItemDoChecklistSchema } from './checklist';
 import { DadosCadastraisSchema, NomeDoCampoSchema } from './dados-cadastrais';
 import { EventoDaFichaSchema } from './linha-do-tempo';
@@ -71,6 +72,14 @@ export const FichaDetalheSchema = FichaResumoSchema.extend({
   acoes: z.array(AcaoDeRegularizacaoSchema).optional().openapi({
     description:
       'Ações de regularização das pendências (#57), abertas e concluídas, na ordem de criação. A API sempre envia o campo.',
+  }),
+  impedimentos: z.array(ImpedimentoSchema).optional().openapi({
+    description:
+      'Impedimentos além da documentação (#76), abertos e fechados, na ordem de registro. A API sempre envia o campo.',
+  }),
+  resumoDeImpedimentos: ResumoDeImpedimentosSchema.optional().openapi({
+    description:
+      'Prontidão documental e impedimentos lado a lado, sem que um decida o outro. A API sempre envia o campo.',
   }),
   dadosCadastrais: DadosCadastraisSchema,
   camposSemResposta: z.array(NomeDoCampoSchema).optional().openapi({

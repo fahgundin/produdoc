@@ -9,8 +9,12 @@ import {
   ROTULO_CAMPO_DA_ACAO,
   ROTULO_DEPENDENCIA,
   ROTULO_DOCUMENTO,
+  ROTULO_CAMPO_DO_IMPEDIMENTO,
   ROTULO_ESTADO_DA_ACAO,
+  ROTULO_ESTADO_DO_IMPEDIMENTO,
   ROTULO_ETAPA,
+  ROTULO_ORIGEM_DO_IMPEDIMENTO,
+  ROTULO_TIPO_DE_IMPEDIMENTO,
   ROTULO_SITUACAO,
 } from './rotulos';
 
@@ -66,6 +70,29 @@ function descreverAcao(evento: EventoDaAcao, { itens, acoes, nomeDaPessoa }: Con
     : `${acao}: ${passagem}${observacao}`;
 }
 
+type EventoDoImpedimento = Extract<EventoDaFichaDto, { impedimentoId: string }>;
+
+/** Impedimentos (#76): o histórico mostra o tipo, a origem da informação e cada mudança. */
+function descreverImpedimento(evento: EventoDoImpedimento, { nomeDaPessoa }: Contexto): string {
+  const tipo = ROTULO_TIPO_DE_IMPEDIMENTO[evento.impedimento];
+  if (evento.tipo === 'impedimento-registrado') {
+    const justificativa = evento.justificativa ? `: ${evento.justificativa}` : '';
+    return `Impedimento registrado (${tipo}), ${ROTULO_ESTADO_DO_IMPEDIMENTO[evento.estado].toLowerCase()}, informado por ${ROTULO_ORIGEM_DO_IMPEDIMENTO[evento.origem].toLowerCase()}${justificativa}`;
+  }
+  if (evento.tipo === 'impedimento-alterado') {
+    const mudancas = evento.alteracoes.map(({ campo, de, para }) => {
+      const valor = (v: string) => (campo === 'responsavelId' ? (nomeDaPessoa?.(v) ?? v) : v);
+      return `${ROTULO_CAMPO_DO_IMPEDIMENTO[campo]}: ${valor(de)} → ${valor(para)}`;
+    });
+    return `Impedimento (${tipo}) alterado. ${mudancas.join('; ')}`;
+  }
+  const { de, para, origem, justificativa } = evento;
+  const passagem = `${ROTULO_ESTADO_DO_IMPEDIMENTO[de]} → ${ROTULO_ESTADO_DO_IMPEDIMENTO[para]}`;
+  const motivo = justificativa ? `: ${justificativa}` : '';
+  const quem = `informado por ${ROTULO_ORIGEM_DO_IMPEDIMENTO[origem].toLowerCase()}`;
+  return `Impedimento (${tipo}): ${passagem}, ${quem}${motivo}`;
+}
+
 export const quando = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', {
     dateStyle: 'short',
@@ -94,6 +121,10 @@ function pendentesDeResposta(eventos: EventoDaFichaDto[]): Set<number> {
 
 function Descricao({ evento, contexto }: { evento: EventoDaFichaDto; contexto: Contexto }) {
   switch (evento.tipo) {
+    case 'impedimento-registrado':
+    case 'impedimento-alterado':
+    case 'estado-do-impedimento-alterado':
+      return <>{descreverImpedimento(evento, contexto)}</>;
     case 'acao-criada':
     case 'acao-alterada':
     case 'estado-da-acao-alterado':

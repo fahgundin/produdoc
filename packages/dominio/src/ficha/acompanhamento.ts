@@ -1,4 +1,5 @@
 import type { EventoDaAcao } from './acao-de-regularizacao';
+import type { EventoDoImpedimento } from './impedimento';
 import type { NomeDoCampo } from './dados-cadastrais';
 import type { SituacaoDeDocumento, TipoDeDocumento } from './documento';
 
@@ -58,6 +59,8 @@ export interface Atribuicao {
 export type EventoDaFicha =
   /** Ações de regularização das pendências (#57). */
   | EventoDaAcao
+  /** Impedimentos além da documentação (#76). */
+  | EventoDoImpedimento
   | { tipo: 'exclusao-de-dados-pedida'; em: Date; autor: Autor }
   | { tipo: 'ficha-criada'; em: Date; autor: Autor; origem: OrigemDaFicha }
   | {
