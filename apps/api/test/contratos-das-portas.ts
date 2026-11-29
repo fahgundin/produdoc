@@ -213,6 +213,37 @@ export function contratoDaPersistencia(nome: string, preparar: () => Promise<Per
         expect(lida?.eventos).toEqual(f.eventos);
       });
 
+      it('os impedimentos voltam iguais, com datas, fechamento e histórico (#76)', async () => {
+        const f = fichaCompleta();
+        f.registrarImpedimento(
+          {
+            id: 'imp-1',
+            tipo: 'garantia-insuficiente-ou-recusada',
+            origem: 'retorno-da-instituicao',
+            justificativa: 'Retorno fictício da instituição',
+            responsavelId: 'tec-1',
+            proximoPasso: 'Conversar com a agência',
+          },
+          'tec-1',
+          t0,
+        );
+        f.alterarImpedimento('imp-1', { proximoPasso: 'Aguardar nova avaliação' }, 'tec-1', t1);
+        f.mudarEstadoDoImpedimento(
+          'imp-1',
+          'resolvido',
+          'retorno-da-instituicao',
+          'tec-1',
+          t1,
+          'Nova avaliação registrada',
+        );
+        await p.fichas.salvar(f);
+        const lida = await p.fichas.buscarPorId('completa');
+        expect(lida?.impedimentos).toEqual(f.impedimentos);
+        expect(lida?.impedimentos[0]?.criadoEm).toBeInstanceOf(Date);
+        expect(lida?.impedimentos[0]?.fechamento?.em).toBeInstanceOf(Date);
+        expect(lida?.eventos).toEqual(f.eventos);
+      });
+
       it('guarda o que espera o consentimento, com a data (#120)', async () => {
         const f = ficha('retida', '65999990077');
         f.reterRelato({ tipo: 'audio', conteudo: 'msg-1' }, t1);

@@ -10,15 +10,21 @@ import { DadosDaFamilia } from './DadosDaFamilia';
 import { ExportarFicha } from './ExportarFicha';
 import { useCallback, useState, type ComponentProps } from 'react';
 import { AjustesDoChecklist } from './AjustesDoChecklist';
-import type { ClienteApiAcoes, ClienteApiCatalogo } from '../servicos/cliente-api';
+import type {
+  ClienteApiAcoes,
+  ClienteApiCatalogo,
+  ClienteApiImpedimentos,
+} from '../servicos/cliente-api';
 import { LinhaDoTempo } from './LinhaDoTempo';
 import { AcoesDeRegularizacao } from './AcoesDeRegularizacao';
+import { ImpedimentosDaFicha } from './ImpedimentosDaFicha';
 import { RespostaAoAgricultor } from './RespostaAoAgricultor';
 import { nomeDaPessoa, useColegas } from './useColegas';
 
 interface Props {
   ficha: FichaDetalheDto;
   catalogo: ClienteApiCatalogo;
+  impedimentos: ClienteApiImpedimentos;
   acoes: { api: ClienteApiAcoes; usuario: UsuarioDto; listarColegas: () => Promise<ColegaDto[]> };
   aoAjustar: (ficha: FichaDetalheDto) => void;
   aoFalhar: (erro: unknown) => void;
@@ -38,6 +44,7 @@ export function FichaDaFamilia({
   ficha,
   catalogo,
   acoes,
+  impedimentos,
   aoAjustar,
   aoFalhar,
   revisao,
@@ -53,7 +60,8 @@ export function FichaDaFamilia({
   // Os nomes de quem responde pelas ações aparecem nas ações e na linha do tempo: a lista é carregada
   // uma vez, se a ficha já tem ações ou quando um formulário de ação abre.
   const [formularioDeAcao, setFormularioDeAcao] = useState(false);
-  const precisaDeColegas = formularioDeAcao || (ficha.acoes?.length ?? 0) > 0;
+  const precisaDeColegas =
+    formularioDeAcao || (ficha.acoes?.length ?? 0) > 0 || (ficha.impedimentos?.length ?? 0) > 0;
   const { colegas, indisponiveis } = useColegas(acoes.listarColegas, precisaDeColegas, aoFalhar);
   const aoPrecisarDeColegas = useCallback(() => setFormularioDeAcao(true), []);
   const mudar = (itemId: string, situacao: SituacaoDeDocumentoDto) => {
@@ -126,6 +134,16 @@ export function FichaDaFamilia({
       <AcoesDeRegularizacao
         ficha={ficha}
         api={acoes.api}
+        usuario={acoes.usuario}
+        colegas={colegas}
+        colegasIndisponiveis={indisponiveis}
+        aoPrecisarDeColegas={aoPrecisarDeColegas}
+        aoAlterar={aoAjustar}
+        aoFalhar={aoFalhar}
+      />
+      <ImpedimentosDaFicha
+        ficha={ficha}
+        api={impedimentos}
         usuario={acoes.usuario}
         colegas={colegas}
         colegasIndisponiveis={indisponiveis}

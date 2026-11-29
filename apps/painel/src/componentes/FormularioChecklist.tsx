@@ -31,6 +31,8 @@ const CAMPOS_POR_CODIGO: Record<string, string> = {
   INTERMEDIARIO_INVALIDO: 'responsavelId',
   DEPENDENCIA_INCOMPATIVEL: 'dependeDe',
   JUSTIFICATIVA_OBRIGATORIA: 'justificativa',
+  // Impedimentos (#76).
+  ORIGEM_INCOMPATIVEL: 'origem',
 };
 
 export function errosDoFormulario(erro: unknown, aoFalhar: (erro: unknown) => void): Erros {

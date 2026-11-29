@@ -21,6 +21,18 @@ import {
   type EntradaDeAcao,
   type EstadoDaAcao,
 } from './acao-de-regularizacao';
+import {
+  aplicarAlteracaoDeImpedimento,
+  novoImpedimento,
+  resumirImpedimentos,
+  transitarImpedimento,
+  type AlteracaoDeImpedimento,
+  type EntradaDeImpedimento,
+  type EstadoDoImpedimento,
+  type Impedimento,
+  type OrigemDoImpedimento,
+  type ResumoDeImpedimentos,
+} from './impedimento';
 import { Cpf } from '../compartilhado/cpf';
 import { ErroDeDominio } from '../compartilhado/erro-de-dominio';
 import { Telefone } from '../compartilhado/telefone';
@@ -160,6 +172,8 @@ export interface FotoDaFicha {
   botDevolvidoEm?: Date;
   /** Ações de regularização das pendências (#57). Ausente em fotos antigas e em fichas sem ações. */
   acoes?: AcaoDeRegularizacao[];
+  /** Impedimentos além da documentação (#76). Ausente em fotos antigas e em fichas sem impedimentos. */
+  impedimentos?: Impedimento[];
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
   criadaEm: Date;
@@ -176,6 +190,7 @@ export class FichaFamilia {
   private _opcoesDosArquivos: string[] | undefined;
   private _botDevolvidoEm: Date | undefined;
   private _acoes: AcaoDeRegularizacao[] = [];
+  private _impedimentos: Impedimento[] = [];
 
   private constructor(
     readonly id: string,
@@ -315,6 +330,7 @@ export class FichaFamilia {
     );
     ficha._botDevolvidoEm = foto.botDevolvidoEm;
     ficha._acoes = (foto.acoes ?? []).map(FichaFamilia.copiarAcao);
+    ficha._impedimentos = (foto.impedimentos ?? []).map(FichaFamilia.copiarImpedimento);
     ficha._opcoesDosArquivos = foto.opcoesDosArquivos ? [...foto.opcoesDosArquivos] : undefined;
     return ficha;
   }
@@ -734,6 +750,13 @@ export class FichaFamilia {
     return { ...acao, ...(acao.conclusao ? { conclusao: { ...acao.conclusao } } : {}) };
   }
 
+  private static copiarImpedimento(impedimento: Impedimento): Impedimento {
+    return {
+      ...impedimento,
+      ...(impedimento.fechamento ? { fechamento: { ...impedimento.fechamento } } : {}),
+    };
+  }
+
   private static comAnexosEmLista(documento: Documento): Documento {
     const { anexo, ...resto } = documento as Documento & { anexo?: string };
     return anexo ? { ...resto, anexos: [anexo] } : resto;
@@ -933,6 +956,103 @@ export class FichaFamilia {
 
   private trocarAcao(nova: AcaoDeRegularizacao): void {
     this._acoes = this._acoes.map((a) => (a.id === nova.id ? nova : a));
+  }
+
+  /** Impedimentos além da documentação (#76), na ordem em que foram registrados. */
+  get impedimentos(): readonly Impedimento[] {
+    return this._impedimentos;
+  }
+
+  /**
+   * Registra um impedimento: o que alguém informou, não uma decisão. Nada aqui (nem nas mudanças do
+   * impedimento) altera documento, prontidão documental ou etapa, nem avisa a família.
+   */
+  registrarImpedimento(entrada: EntradaDeImpedimento, autor: Autor, agora: Date): Impedimento {
+    const quem = FichaFamilia.autorValido(autor);
+    const impedimento = novoImpedimento(entrada, quem, agora);
+    this._impedimentos.push(impedimento);
+    this._eventos.push({
+      tipo: 'impedimento-registrado',
+      em: agora,
+      autor: quem,
+      impedimentoId: impedimento.id,
+      impedimento: impedimento.tipo,
+      origem: impedimento.origem,
+      estado: impedimento.estado,
+      ...(impedimento.justificativa ? { justificativa: impedimento.justificativa } : {}),
+    });
+    this._atualizadaEm = agora;
+    return impedimento;
+  }
+
+  /** Muda responsável ou próximo passo de um impedimento aberto; o de → para vai à linha do tempo. */
+  alterarImpedimento(
+    id: string,
+    mudancas: AlteracaoDeImpedimento,
+    autor: Autor,
+    agora: Date,
+  ): void {
+    const quem = FichaFamilia.autorValido(autor);
+    const antes = this.impedimentoEncontrado(id);
+    const { impedimento, alteracoes } = aplicarAlteracaoDeImpedimento(antes, mudancas, agora);
+    if (alteracoes.length === 0) return;
+    this.trocarImpedimento(impedimento);
+    this._eventos.push({
+      tipo: 'impedimento-alterado',
+      em: agora,
+      autor: quem,
+      impedimentoId: id,
+      impedimento: antes.tipo,
+      alteracoes,
+    });
+    this._atualizadaEm = agora;
+  }
+
+  /** Transição de estado (inclusive resolver, descartar e reabrir), com a origem da informação. */
+  mudarEstadoDoImpedimento(
+    id: string,
+    para: EstadoDoImpedimento,
+    origem: OrigemDoImpedimento,
+    autor: Autor,
+    agora: Date,
+    justificativa?: string,
+  ): void {
+    const quem = FichaFamilia.autorValido(autor);
+    const antes = this.impedimentoEncontrado(id);
+    const mudanca = transitarImpedimento(antes, para, origem, quem, agora, justificativa);
+    this.trocarImpedimento(mudanca.impedimento);
+    this._eventos.push({
+      tipo: 'estado-do-impedimento-alterado',
+      em: agora,
+      autor: quem,
+      impedimentoId: id,
+      impedimento: antes.tipo,
+      de: antes.estado,
+      para,
+      origem,
+      ...(mudanca.justificativa ? { justificativa: mudanca.justificativa } : {}),
+    });
+    this._atualizadaEm = agora;
+  }
+
+  /** Prontidão documental e impedimentos lado a lado, sem que um decida o outro. */
+  resumoDeImpedimentos(): ResumoDeImpedimentos {
+    return resumirImpedimentos(this._impedimentos, this.situacaoDoChecklist());
+  }
+
+  private impedimentoEncontrado(id: string): Impedimento {
+    const impedimento = this._impedimentos.find((i) => i.id === id);
+    if (!impedimento) {
+      throw new ErroDeDominio(
+        'IMPEDIMENTO_NAO_ENCONTRADO',
+        'Impedimento não encontrado nesta ficha',
+      );
+    }
+    return impedimento;
+  }
+
+  private trocarImpedimento(novo: Impedimento): void {
+    this._impedimentos = this._impedimentos.map((i) => (i.id === novo.id ? novo : i));
   }
 
   /** Quando o convite ao WhatsApp foi enviado, se já foi. Ele só é enviado uma vez por ficha. */
@@ -1218,6 +1338,9 @@ export class FichaFamilia {
       ...(this._relatosRetidos.length ? { relatosRetidos: [...this._relatosRetidos] } : {}),
       ...(this._historia ? { historia: { ...this._historia } } : {}),
       ...(this._acoes.length ? { acoes: this._acoes.map(FichaFamilia.copiarAcao) } : {}),
+      ...(this._impedimentos.length
+        ? { impedimentos: this._impedimentos.map(FichaFamilia.copiarImpedimento) }
+        : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,
     };

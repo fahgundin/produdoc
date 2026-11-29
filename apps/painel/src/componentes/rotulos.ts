@@ -1,4 +1,9 @@
 import type {
+  CampoAlteravelDoImpedimentoDto,
+  EstadoDoImpedimentoDto,
+  OrigemDoImpedimentoDto,
+  ResumoDeImpedimentosDto,
+  TipoDeImpedimentoDto,
   CampoAlteravelDaAcaoDto,
   DependenciaDaAcaoDto,
   EstadoDaAcaoDto,
@@ -91,6 +96,43 @@ export const ROTULO_CAMPO_DA_ACAO: Record<CampoAlteravelDaAcaoDto, string> = {
   orgao: 'Órgão',
   protocolo: 'Protocolo',
   dataDoProtocolo: 'Data do protocolo',
+};
+
+export const ROTULO_TIPO_DE_IMPEDIMENTO: Record<TipoDeImpedimentoDto, string> = {
+  documental: 'Documental',
+  'garantia-nao-informada': 'Garantia não informada',
+  'garantia-a-avaliar': 'Garantia a avaliar',
+  'garantia-insuficiente-ou-recusada': 'Garantia insuficiente ou recusada (segundo a instituição)',
+  'valor-disponivel-insuficiente': 'Valor disponível insuficiente',
+  'aguardando-analise': 'Aguardando análise',
+  outro: 'Outro',
+};
+
+export const ROTULO_ORIGEM_DO_IMPEDIMENTO: Record<OrigemDoImpedimentoDto, string> = {
+  'relato-do-produtor': 'Relato do produtor',
+  consultor: 'Consultor',
+  'retorno-da-instituicao': 'Retorno da instituição',
+};
+
+export const ROTULO_ESTADO_DO_IMPEDIMENTO: Record<EstadoDoImpedimentoDto, string> = {
+  'a-avaliar': 'A avaliar',
+  ativo: 'Ativo',
+  resolvido: 'Resolvido',
+  descartado: 'Descartado',
+};
+
+export const ROTULO_CAMPO_DO_IMPEDIMENTO: Record<CampoAlteravelDoImpedimentoDto, string> = {
+  responsavelId: 'Responsável',
+  proximoPasso: 'Próximo passo',
+};
+
+export const ROTULO_PRONTIDAO_DOCUMENTAL: Record<
+  ResumoDeImpedimentosDto['prontidaoDocumental'],
+  string
+> = {
+  'com-a-familia': 'documentos com a família',
+  'aguardando-conferencia': 'documentos aguardando conferência',
+  concluido: 'documentos conferidos',
 };
 
 /** Data de calendário (AAAA-MM-DD) em DD/MM/AAAA, sem passar por fuso horário. */

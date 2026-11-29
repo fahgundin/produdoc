@@ -1,4 +1,10 @@
 import { CampoAlteravelDaAcaoSchema, EstadoDaAcaoSchema } from './acoes';
+import {
+  CampoAlteravelDoImpedimentoSchema,
+  EstadoDoImpedimentoSchema,
+  OrigemDoImpedimentoSchema,
+  TipoDeImpedimentoSchema,
+} from './impedimentos';
 import { EtapaSchema } from './acompanhamento';
 import { NomeDoCampoSchema } from './dados-cadastrais';
 import { SituacaoDeDocumentoSchema, TipoDeDocumentoSchema } from './tipos-de-documento';
@@ -11,6 +17,12 @@ import { z } from './zod';
 const base = { em: z.iso.datetime(), autor: z.string() };
 /** Eventos das ações de regularização (#57): apontam a ação e a pendência. */
 const baseDaAcao = { ...base, acaoId: z.string(), itemId: z.string() };
+/** Eventos dos impedimentos (#76): apontam o impedimento e o tipo dele. */
+const baseDoImpedimento = {
+  ...base,
+  impedimentoId: z.string(),
+  impedimento: TipoDeImpedimentoSchema,
+};
 
 export const EventoDaFichaSchema = z
   .discriminatedUnion('tipo', [
@@ -91,6 +103,34 @@ export const EventoDaFichaSchema = z
       para: EstadoDaAcaoSchema.openapi({
         description: 'Chegar a `concluida` é concluir; sair dela é reabrir.',
       }),
+      justificativa: z.string().optional(),
+    }),
+    z.object({
+      tipo: z.literal('impedimento-registrado'),
+      ...baseDoImpedimento,
+      origem: OrigemDoImpedimentoSchema,
+      estado: EstadoDoImpedimentoSchema,
+      justificativa: z.string().optional(),
+    }),
+    z.object({
+      tipo: z.literal('impedimento-alterado'),
+      ...baseDoImpedimento,
+      alteracoes: z.array(
+        z.object({
+          campo: CampoAlteravelDoImpedimentoSchema,
+          de: z.string(),
+          para: z.string(),
+        }),
+      ),
+    }),
+    z.object({
+      tipo: z.literal('estado-do-impedimento-alterado'),
+      ...baseDoImpedimento,
+      de: EstadoDoImpedimentoSchema,
+      para: EstadoDoImpedimentoSchema.openapi({
+        description: 'Chegar a `resolvido` ou `descartado` é fechar; sair deles é reabrir.',
+      }),
+      origem: OrigemDoImpedimentoSchema,
       justificativa: z.string().optional(),
     }),
   ])

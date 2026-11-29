@@ -45,7 +45,7 @@ a aplicação preserva as situações, observações, datas e anexos dos documen
   numa transação, com advisory lock para duas instâncias não migrarem juntas.
 - **Migration aplicada nunca é editada.** Correção ou mudança = migration nova.
 - Mudou a forma da `FotoDaFicha`? Se o campo novo for opcional, `FichaFamilia.restaurar` dá o valor padrão
-  (como já acontece com `dadosCadastrais`, `etapa` e `acoes`). Se não for, escreva uma migration que atualize os
+  (como já acontece com `dadosCadastrais`, `etapa`, `acoes` e `impedimentos`). Se não for, escreva uma migration que atualize os
   documentos e registre a decisão em ADR.
 
 ## Testes

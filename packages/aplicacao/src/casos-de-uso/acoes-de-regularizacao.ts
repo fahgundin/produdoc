@@ -23,15 +23,17 @@ import { exigirDestinoPermitido, exigirDonoDoLeadOuAdmin } from './acompanhament
  * livre (descrição, protocolo, justificativa) ficaria visível a todas. Em lead com responsável vale a
  * regra das demais ações sobre a ficha.
  */
-const exigirPermissaoNasAcoes = (ator: Ator) => (ficha: FichaFamilia) => {
-  if (ficha.instituicaoId !== ator.instituicaoId) {
-    throw new ErroDeAplicacao(
-      'ACOES_EXIGEM_INSTITUICAO',
-      'A ficha ainda está na fila geral. Assuma o atendimento antes de registrar ações.',
-    );
-  }
-  exigirDonoDoLeadOuAdmin(ator)(ficha);
-};
+export const exigirPermissaoNasAcoes =
+  (ator: Ator, objeto = 'ações') =>
+  (ficha: FichaFamilia) => {
+    if (ficha.instituicaoId !== ator.instituicaoId) {
+      throw new ErroDeAplicacao(
+        'ACOES_EXIGEM_INSTITUICAO',
+        `A ficha ainda está na fila geral. Assuma o atendimento antes de registrar ${objeto}.`,
+      );
+    }
+    exigirDonoDoLeadOuAdmin(ator)(ficha);
+  };
 
 const SO_O_ADMINISTRADOR = 'Só o administrador define um colega como responsável pela ação';
 

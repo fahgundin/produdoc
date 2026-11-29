@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.11.0",
+    "version": "3.12.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -330,6 +330,16 @@
                   "$ref": "#/components/schemas/AcaoDeRegularizacao"
                 },
                 "description": "Ações de regularização das pendências (#57), abertas e concluídas, na ordem de criação. A API sempre envia o campo."
+              },
+              "impedimentos": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Impedimento"
+                },
+                "description": "Impedimentos além da documentação (#76), abertos e fechados, na ordem de registro. A API sempre envia o campo."
+              },
+              "resumoDeImpedimentos": {
+                "$ref": "#/components/schemas/ResumoDeImpedimentos"
               },
               "dadosCadastrais": {
                 "$ref": "#/components/schemas/DadosCadastrais"
@@ -858,6 +868,198 @@
           "aguardando-orgao",
           "concluida"
         ]
+      },
+      "Impedimento": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoDeImpedimento"
+          },
+          "origem": {
+            "$ref": "#/components/schemas/OrigemDoImpedimento"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDoImpedimento"
+          },
+          "justificativa": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "O que foi informado ao registrar. Nunca é reescrita."
+          },
+          "responsavelId": {
+            "type": "string",
+            "description": "Id do intermediário responsável"
+          },
+          "proximoPasso": {
+            "type": "string"
+          },
+          "criadoPor": {
+            "type": "string"
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "atualizadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fechamento": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "estado": {
+                "type": "string",
+                "enum": [
+                  "resolvido",
+                  "descartado"
+                ]
+              },
+              "origem": {
+                "$ref": "#/components/schemas/OrigemDoImpedimento"
+              },
+              "justificativa": {
+                "type": "string"
+              },
+              "por": {
+                "type": "string"
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "estado",
+              "origem",
+              "justificativa",
+              "por",
+              "em"
+            ],
+            "description": "Só enquanto resolvido ou descartado; fechamentos anteriores ficam na linha do tempo. Não altera o registro original nem o estado dos documentos."
+          }
+        },
+        "required": [
+          "id",
+          "tipo",
+          "origem",
+          "estado",
+          "justificativa",
+          "responsavelId",
+          "proximoPasso",
+          "criadoPor",
+          "criadoEm",
+          "atualizadoEm",
+          "fechamento"
+        ]
+      },
+      "TipoDeImpedimento": {
+        "type": "string",
+        "enum": [
+          "documental",
+          "garantia-nao-informada",
+          "garantia-a-avaliar",
+          "garantia-insuficiente-ou-recusada",
+          "valor-disponivel-insuficiente",
+          "aguardando-analise",
+          "outro"
+        ],
+        "description": "Ausência de informação sobre garantia é `garantia-nao-informada` ou `garantia-a-avaliar`, nunca \"sem garantia\". `garantia-insuficiente-ou-recusada` só vale como retorno da instituição; `valor-disponivel-insuficiente` registra a informação de que o valor é insuficiente (a origem diz de quem veio), sem cálculo nem recomendação."
+      },
+      "OrigemDoImpedimento": {
+        "type": "string",
+        "enum": [
+          "relato-do-produtor",
+          "consultor",
+          "retorno-da-instituicao"
+        ],
+        "description": "De quem veio a informação"
+      },
+      "EstadoDoImpedimento": {
+        "type": "string",
+        "enum": [
+          "a-avaliar",
+          "ativo",
+          "resolvido",
+          "descartado"
+        ]
+      },
+      "ResumoDeImpedimentos": {
+        "type": "object",
+        "properties": {
+          "prontidaoDocumental": {
+            "type": "string",
+            "enum": [
+              "com-a-familia",
+              "aguardando-conferencia",
+              "concluido"
+            ],
+            "description": "De quem é a próxima ação sobre os documentos. Vem só do checklist; não é liberação de crédito."
+          },
+          "atendimentoImpedido": {
+            "type": "boolean",
+            "description": "Há impedimento `ativo`. Vem só dos impedimentos e não muda a situação dos documentos."
+          },
+          "abertos": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fechados": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "impedimentos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "tipo": {
+                  "$ref": "#/components/schemas/TipoDeImpedimento"
+                },
+                "estado": {
+                  "type": "string",
+                  "enum": [
+                    "a-avaliar",
+                    "ativo"
+                  ]
+                },
+                "origem": {
+                  "$ref": "#/components/schemas/OrigemDoImpedimento"
+                },
+                "atualizadoEm": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "tipo",
+                "estado",
+                "origem",
+                "atualizadoEm"
+              ]
+            },
+            "description": "Só os abertos, na ordem em que foram registrados"
+          }
+        },
+        "required": [
+          "prontidaoDocumental",
+          "atendimentoImpedido",
+          "abertos",
+          "fechados",
+          "impedimentos"
+        ],
+        "description": "Prontidão documental e impedimentos lado a lado, sem que um decida o outro. A API sempre envia o campo."
       },
       "DadosCadastrais": {
         "type": "object",
@@ -2193,6 +2395,155 @@
               "de",
               "para"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "impedimento-registrado"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "impedimentoId": {
+                "type": "string"
+              },
+              "impedimento": {
+                "$ref": "#/components/schemas/TipoDeImpedimento"
+              },
+              "origem": {
+                "$ref": "#/components/schemas/OrigemDoImpedimento"
+              },
+              "estado": {
+                "$ref": "#/components/schemas/EstadoDoImpedimento"
+              },
+              "justificativa": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "impedimentoId",
+              "impedimento",
+              "origem",
+              "estado"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "impedimento-alterado"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "impedimentoId": {
+                "type": "string"
+              },
+              "impedimento": {
+                "$ref": "#/components/schemas/TipoDeImpedimento"
+              },
+              "alteracoes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "campo": {
+                      "$ref": "#/components/schemas/CampoAlteravelDoImpedimento"
+                    },
+                    "de": {
+                      "type": "string"
+                    },
+                    "para": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "campo",
+                    "de",
+                    "para"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "impedimentoId",
+              "impedimento",
+              "alteracoes"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "estado-do-impedimento-alterado"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "impedimentoId": {
+                "type": "string"
+              },
+              "impedimento": {
+                "$ref": "#/components/schemas/TipoDeImpedimento"
+              },
+              "de": {
+                "$ref": "#/components/schemas/EstadoDoImpedimento"
+              },
+              "para": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EstadoDoImpedimento"
+                  },
+                  {
+                    "description": "Chegar a `resolvido` ou `descartado` é fechar; sair deles é reabrir."
+                  }
+                ]
+              },
+              "origem": {
+                "$ref": "#/components/schemas/OrigemDoImpedimento"
+              },
+              "justificativa": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "impedimentoId",
+              "impedimento",
+              "de",
+              "para",
+              "origem"
+            ]
           }
         ]
       },
@@ -2219,6 +2570,13 @@
           "orgao",
           "protocolo",
           "dataDoProtocolo"
+        ]
+      },
+      "CampoAlteravelDoImpedimento": {
+        "type": "string",
+        "enum": [
+          "responsavelId",
+          "proximoPasso"
         ]
       },
       "IndicadorDeValidacao": {
@@ -3444,6 +3802,81 @@
           "acoes"
         ],
         "description": "Resumo para consulta (inclusive futura, pelo bot): sem texto livre, órgão, protocolo nem identificação de pessoas."
+      },
+      "RegistrarImpedimentoEntrada": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "$ref": "#/components/schemas/TipoDeImpedimento"
+          },
+          "origem": {
+            "$ref": "#/components/schemas/OrigemDoImpedimento"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "a-avaliar",
+              "ativo"
+            ],
+            "description": "Sem valor: `ativo` para retorno da instituição, `a-avaliar` nos demais."
+          },
+          "justificativa": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Obrigatória no tipo `outro`. CPF digitado no texto é mascarado antes de gravar."
+          },
+          "responsavelId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Sem valor: quem está logado. Para um colega, só o administrador da instituição."
+          },
+          "proximoPasso": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "CPF digitado no texto é mascarado antes de gravar"
+          }
+        },
+        "required": [
+          "tipo",
+          "origem",
+          "proximoPasso"
+        ],
+        "description": "O autor é o usuário da sessão."
+      },
+      "AlterarImpedimentoEntrada": {
+        "type": "object",
+        "properties": {
+          "responsavelId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "proximoPasso": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "CPF digitado no texto é mascarado antes de gravar"
+          }
+        },
+        "description": "Só o que for enviado muda. A justificativa registrada nunca é alterada."
+      },
+      "MudarEstadoDoImpedimentoEntrada": {
+        "type": "object",
+        "properties": {
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDoImpedimento"
+          },
+          "origem": {
+            "$ref": "#/components/schemas/OrigemDoImpedimento"
+          },
+          "justificativa": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Retorno ou motivo. Obrigatória para resolver ou descartar. CPF digitado no texto é mascarado antes de gravar."
+          }
+        },
+        "required": [
+          "estado",
+          "origem"
+        ]
       },
       "ChecagemDeEmbargo": {
         "type": "object",
@@ -6672,6 +7105,336 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AndamentoDasAcoes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/impedimentos": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Registra um impedimento além da documentação (só em ficha da instituição de quem está logado). É um registro do que foi informado, não uma decisão de crédito",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarImpedimentoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: lead com outra pessoa, ou responsável colega definido sem ser administrador",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FICHA_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACOES_EXIGEM_INSTITUICAO, ORIGEM_INCOMPATIVEL, JUSTIFICATIVA_OBRIGATORIA, PROXIMO_PASSO_OBRIGATORIO, INTERMEDIARIO_INVALIDO ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/impedimentos/{impedimentoId}": {
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Muda o responsável ou o próximo passo de um impedimento aberto; a justificativa registrada nunca muda",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "impedimentoId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlterarImpedimentoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: lead com outra pessoa, ou responsável colega definido sem ser administrador",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FICHA_NAO_ENCONTRADA ou IMPEDIMENTO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACOES_EXIGEM_INSTITUICAO, IMPEDIMENTO_FECHADO, INTERMEDIARIO_INVALIDO, PROXIMO_PASSO_OBRIGATORIO ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/impedimentos/{impedimentoId}/estado": {
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Muda o estado, resolve, descarta ou reabre o impedimento, com a origem da informação. O histórico anterior é mantido e os documentos não mudam",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "impedimentoId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MudarEstadoDoImpedimentoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: lead que está com outra pessoa da instituição",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FICHA_NAO_ENCONTRADA ou IMPEDIMENTO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACOES_EXIGEM_INSTITUICAO, TRANSICAO_INVALIDA, ORIGEM_INCOMPATIVEL, JUSTIFICATIVA_OBRIGATORIA ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/impedimentos/resumo": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Resumo dos impedimentos ao lado da prontidão documental, sem texto livre (uso futuro pelo bot)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resumo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ResumoDeImpedimentos"
+                    },
+                    {
+                      "description": "Resumo para consulta (inclusive futura, pelo bot): sem texto livre nem identificação de pessoas. Não diz que o crédito foi liberado, recusado ou recomendado: essa decisão é da instituição."
+                    }
+                  ]
                 }
               }
             }

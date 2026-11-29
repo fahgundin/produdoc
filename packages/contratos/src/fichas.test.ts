@@ -34,6 +34,10 @@ describe('contratos', () => {
       '/fichas/{id}/documentos/{itemId}',
       '/fichas/{id}/etapa',
       '/fichas/{id}/exportacao',
+      '/fichas/{id}/impedimentos',
+      '/fichas/{id}/impedimentos/resumo',
+      '/fichas/{id}/impedimentos/{impedimentoId}',
+      '/fichas/{id}/impedimentos/{impedimentoId}/estado',
       '/fichas/{id}/mensagens',
 
       '/leads',

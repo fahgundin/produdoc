@@ -237,6 +237,38 @@ form.entrada .campo {
 .acoes-de-regularizacao li p {
   margin: 0.25rem 0;
 }
+.impedimentos-da-ficha ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.impedimentos-da-ficha li {
+  border: 1px solid #8886;
+  border-radius: 0.375rem;
+  padding: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.impedimentos-da-ficha h4 {
+  margin: 0;
+}
+.impedimentos-da-ficha li p {
+  margin: 0.25rem 0;
+}
+.formulario-do-impedimento {
+  max-width: 32rem;
+  margin-block: 0.75rem;
+}
+.formulario-do-impedimento fieldset {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  border-color: #8886;
+}
+.formulario-do-impedimento .campo {
+  display: grid;
+  gap: 0.25rem;
+}
 .formulario-da-acao {
   max-width: 32rem;
   margin-block: 0.75rem;

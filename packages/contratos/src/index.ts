@@ -1,6 +1,7 @@
 export * from './fichas';
 export * from './checklist';
 export * from './acoes';
+export * from './impedimentos';
 export * from './whatsapp';
 export * from './dados-cadastrais';
 export * from './acompanhamento';

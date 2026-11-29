@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { acoesFalsas } from './servicos/acoes-falsas';
+import { impedimentosFalsos } from './servicos/impedimentos-falsos';
 import { catalogoFalso } from './servicos/catalogo-falso';
 import { ErroDaApi, type ClienteApi } from './servicos/cliente-api';
 
@@ -63,6 +64,7 @@ const usuario = {
 const apiFalsa = (logado = true): ClienteApi => ({
   catalogo: catalogoFalso(),
   acoes: acoesFalsas(),
+  impedimentos: impedimentosFalsos(),
   listarLeads: vi.fn(),
   assumirLead: vi.fn(),
   descartarLead: vi.fn(),
