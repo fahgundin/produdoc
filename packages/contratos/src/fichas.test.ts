@@ -16,6 +16,7 @@ describe('contratos', () => {
       '/fichas/{id}/acessos',
       '/fichas/{id}/atribuicao',
       '/fichas/{id}/boas-vindas',
+      '/fichas/{id}/bot/retomar',
       '/fichas/{id}/checagens/embargo',
       '/fichas/{id}/checklist/itens',
       '/fichas/{id}/checklist/itens/{itemId}',
