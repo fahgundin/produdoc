@@ -21,5 +21,5 @@ A página é independente da API e do painel. Não precisa de build, instalaçã
 
 ## Verificação
 
-Com as dependências do monorepo instaladas, execute `node --test landing-page/landing.test.cjs` na raiz.
+Com as dependências do monorepo instaladas, execute `node --test landing-page/landing.test.mjs` na raiz.
 Os testes verificam os CTAs, a demonstração, o aviso de prévia e os links locais, sem acesso à rede.

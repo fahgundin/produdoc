@@ -1,15 +1,17 @@
-/* global __dirname */
-const { readFileSync, existsSync } = require('node:fs');
-const path = require('node:path');
-const { createRequire } = require('node:module');
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const { runInContext } = require('node:vm');
-const { JSDOM } = createRequire(path.resolve(__dirname, '../apps/painel/package.json'))('jsdom');
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { runInContext } from 'node:vm';
 
-const html = readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-const script = readFileSync(path.join(__dirname, 'app.js'), 'utf8');
-const config = readFileSync(path.join(__dirname, 'config.js'), 'utf8');
+const directory = import.meta.dirname;
+const carregar = createRequire(path.resolve(directory, '../apps/painel/package.json'));
+const { JSDOM } = carregar('jsdom');
+
+const html = readFileSync(path.join(directory, 'index.html'), 'utf8');
+const script = readFileSync(path.join(directory, 'app.js'), 'utf8');
+const config = readFileSync(path.join(directory, 'config.js'), 'utf8');
 const form = 'https://forms.gle/Z1pC9aYkNcNgnxcu6';
 
 function abrir(url) {
@@ -78,7 +80,7 @@ test('assets e âncoras são locais e o menu móvel fecha ao navegar', () => {
   const doc = dom.window.document;
   for (const el of doc.querySelectorAll('[src],link[href]')) {
     const value = el.getAttribute('src') || el.getAttribute('href');
-    assert.equal(existsSync(path.join(__dirname, value)), true, value);
+    assert.equal(existsSync(path.join(directory, value)), true, value);
   }
   for (const el of doc.querySelectorAll('a[href^="#"]')) {
     assert.ok(doc.getElementById(el.hash.slice(1)), el.href);
