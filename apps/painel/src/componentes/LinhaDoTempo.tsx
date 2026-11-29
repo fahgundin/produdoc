@@ -169,14 +169,14 @@ function Descricao({ evento, contexto }: { evento: EventoDaFichaDto; contexto: C
               ? 'Áudio (transcrição, pode ter erros)'
               : 'Mensagem recebida'}
           </strong>
-          : {evento.texto}
+          : <span className="whitespace-pre-wrap">{evento.texto}</span>
         </>
       );
     case 'mensagem-enviada':
       return (
         <>
           <strong>{evento.automatica ? 'Resposta automática' : 'Mensagem enviada'}</strong>:{' '}
-          {evento.texto}
+          <span className="whitespace-pre-wrap">{evento.texto}</span>
         </>
       );
   }
