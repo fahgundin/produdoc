@@ -60,6 +60,14 @@ export class CaixaDeEntradaPostgres implements CaixaDeEntrada {
     return rows[0] ? paraEntrada(rows[0]) : undefined;
   }
 
+  async remetente(chave: string) {
+    const { rows } = await this.pool.query<{ telefone: string | null }>(
+      `select mensagem ->> 'telefone' as telefone from entradas_do_whatsapp where chave = $1`,
+      [chave],
+    );
+    return rows[0]?.telefone ?? undefined;
+  }
+
   async concluir(chave: string, agora: Date) {
     await this.pool.query(
       `update entradas_do_whatsapp

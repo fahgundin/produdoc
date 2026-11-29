@@ -110,6 +110,7 @@ import { MensageiroEvolution } from './adaptadores/saida/mensageiro-evolution';
 import { MensageiroRestrito } from './adaptadores/saida/mensageiro-restrito';
 import { numerosPermitidosDoAmbiente, type NumeroPermitido } from './numeros-permitidos';
 import { SessoesAssinadas } from './adaptadores/saida/sessoes-assinadas';
+import { TranscritorEmFila } from './adaptadores/saida/transcritor-em-fila';
 import { TranscritorFasterWhisper } from './adaptadores/saida/transcritor-faster-whisper';
 import { criarClienteAnthropic } from './adaptadores/saida/cliente-anthropic';
 import {
@@ -289,6 +290,8 @@ export interface ConfigDasTentativas {
   politica: PoliticaDeTentativas;
   /** `ENTRADA_VARREDURA_SEGUNDOS`: de quanto em quanto tempo o worker olha as caixas (padrão 30). */
   varreduraMs: number;
+  /** `ENTRADA_SIMULTANEAS`: quantas famílias são atendidas ao mesmo tempo (padrão 2). */
+  simultaneas: number;
   avisos: string[];
 }
 
@@ -315,6 +318,7 @@ export function configDasTentativas(env: Record<string, string | undefined>): Co
       travaMs: inteiro('ENTRADA_TRAVA_SEGUNDOS', p.travaMs / 1000) * 1000,
     },
     varreduraMs: inteiro('ENTRADA_VARREDURA_SEGUNDOS', 30) * 1000,
+    simultaneas: inteiro('ENTRADA_SIMULTANEAS', 2),
     avisos,
   };
 }
@@ -516,7 +520,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
   const atender = new AtenderMensagemWhatsApp(
     d.repositorio,
     d.mensageiro,
-    d.transcritor,
+    new TranscritorEmFila(d.transcritor),
     d.transcricoes,
     d.descarte,
     d.ids,
@@ -542,6 +546,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     atender,
     d.relogio,
     d.tentativas.politica,
+    d.tentativas.simultaneas,
   );
   const webhook = rotasDoWhatsApp(app, {
     processar: entradas,

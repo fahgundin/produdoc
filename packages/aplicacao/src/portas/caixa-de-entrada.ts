@@ -24,12 +24,15 @@ export interface EntradaDaCaixa {
  * - `reivindicar` é atômico: só uma chamada leva a entrada de `recebida` (ou `falhou` já vencida) para
  *   `em-processamento`, e soma uma tentativa;
  * - `concluir` apaga o conteúdo da mensagem; `falhar` com `proximaTentativaEm: null` marca `esgotada`;
+ * - `remetente` devolve o telefone da mensagem guardada, sem reivindicá-la; `undefined` se a chave não
+ *   existe ou o conteúdo já foi apagado;
  * - nada se perde em silêncio: entrada esgotada continua listável (`esgotadas`) até alguém autorizado
  *   a reabrir.
  */
 export interface CaixaDeEntrada {
   registrar(chave: string, mensagem: MensagemRecebida, agora: Date): Promise<'nova' | 'repetida'>;
   reivindicar(chave: string, agora: Date): Promise<EntradaDaCaixa | undefined>;
+  remetente(chave: string): Promise<string | undefined>;
   concluir(chave: string, agora: Date): Promise<void>;
   falhar(chave: string, erro: string, proximaTentativaEm: Date | null, agora: Date): Promise<void>;
   /**

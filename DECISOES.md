@@ -37,3 +37,4 @@ Append-only. Formato: `- AAAA-MM-DD — decisão — quem decidiu`. Decisões de
 - 2026-11-28 — Depois do nome e do CPF o bot pede SIM ou NÃO, mostrando o CPF mascarado; NÃO descarta os dois e pergunta de novo (#89) — Cuasare
 - 2026-11-28 — Intenção sobre CAF/CAR e pedido de ajuda entendida por modelo local (Apertus 8B Instruct 2509, quantização Q4_K_M da comunidade), atrás de porta, com lista fechada; a resposta é texto curado e a mensagem vai para uma pessoa, que revisa depois; AGENTS.md atualizado (#101, ADR 0015) — Cuasare
 - 2026-11-28 — Técnico só é chamado depois de nome e CPF confirmados; exceções: pedido de ajuda (na hora) e duas tentativas de identificação sem sucesso. Depois de CPF, RG e residência, menu de CAF/CAR por número ou frase (#110) — Cuasare
+- 2026-11-28 — Atendimento do WhatsApp em paralelo, com uma fila por telefone (padrão 2 famílias, uma transcrição por vez), recorte da #116 pós-MVP trazido para agora (#117, ADR 0016) — Cuasare

@@ -145,13 +145,14 @@ function registrarResultado(log: FastifyBaseLogger, r: ResultadoDaEntrada) {
  * Adaptador de entrada da frente do agricultor (webhook da Evolution API).
  * Grava a mensagem na caixa de entrada (idempotente por instância + `key.id`) **antes** de responder
  * 200; se não conseguir gravar, responde 500 e a Evolution reenvia (ADR 0013). O atendimento roda em
- * seguida, na ordem de chegada; falha dele vira nova tentativa do worker, não perda.
+ * seguida, em ordem para cada telefone e em paralelo entre telefones (#117); falha dele vira nova
+ * tentativa do worker, não perda.
  */
 export function rotasDoWhatsApp(
   app: FastifyInstance,
   deps: { processar: ProcessarEntrada; segredo: string; permitido: NumeroPermitido },
 ) {
-  let fila: Promise<void> = Promise.resolve();
+  const emCurso = new Set<Promise<void>>();
 
   app.post(
     '/webhooks/whatsapp',
@@ -169,7 +170,7 @@ export function rotasDoWhatsApp(
         req.log.warn({ problemas: lido.problemas }, 'webhook do WhatsApp fora do contrato');
         return resposta.status(200).send();
       }
-      const gravadas: string[] = [];
+      const gravadas: MensagemDoWebhook[] = [];
       for (const recebida of lido.mensagens) {
         // Fora da lista (#66): nada é guardado nem respondido.
         if (!deps.permitido(recebida.mensagem.telefone)) {
@@ -186,20 +187,21 @@ export function rotasDoWhatsApp(
           );
           return resposta.status(500).send();
         }
-        gravadas.push(recebida.chave);
+        gravadas.push(recebida);
       }
-      for (const chave of gravadas) {
-        fila = fila.then(async () => {
-          // Logs sem dado pessoal: nada da fala do produtor nem `detail` do pg (traz o telefone).
-          try {
-            registrarResultado(req.log, await deps.processar.processar(chave));
-          } catch (erro) {
+      for (const { chave, mensagem } of gravadas) {
+        // Logs sem dado pessoal: nada da fala do produtor nem `detail` do pg (traz o telefone).
+        const atendimento: Promise<void> = deps.processar
+          .processar(chave, mensagem.telefone)
+          .then((r) => registrarResultado(req.log, r))
+          .catch((erro: unknown) => {
             req.log.error(
               { erro: resumoDoErro(erro) },
               'caixa de entrada indisponível; o worker tenta de novo',
             );
-          }
-        });
+          })
+          .finally(() => emCurso.delete(atendimento));
+        emCurso.add(atendimento);
       }
       return resposta.status(200).send();
     },
@@ -207,7 +209,9 @@ export function rotasDoWhatsApp(
 
   return {
     /** Resolve quando tudo o que já foi aceito terminou de ser atendido. */
-    ocioso: () => fila,
+    ocioso: async () => {
+      while (emCurso.size) await Promise.all(emCurso);
+    },
   };
 }
 
