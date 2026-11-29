@@ -101,7 +101,7 @@ describe('CSV da ficha', () => {
       `Membros da família|Membro 1|CPF|***.444.777-**|${conferido}||`,
       `Membros da família|Membro 2|CPF|Não informado|${conferido}||`,
       'Checklist de documentos||Prontidão documental|1 de 6 itens exigidos conferidos|||',
-      'Checklist de documentos|2. Enquadramento|CAF||Dispensado|Ministério do Desenvolvimento Agrário (MDA)|Motivo da dispensa: Família dispensada',
+      'Checklist de documentos|2. Enquadramento|CAF||Dispensado|Ministério do Desenvolvimento Agrário (MDA); em Mato Grosso, Empaer|Motivo da dispensa: Família dispensada',
       'Checklist de documentos|4. Ambiental|CAR||Irregular|Sicar (Serviço Florestal Brasileiro)|CAR suspenso',
       'Exportação||Data e hora (horário de Cuiabá)|28/11/2026 às 22:30|||',
     ]) {
@@ -195,7 +195,7 @@ describe('PDF da ficha', () => {
       '1. Pessoais',
       'Órgão emissor: Receita Federal',
       'Observação: CAR suspenso',
-      'CAF: DispensadoÓrgão emissor: Ministério do Desenvolvimento Agrário (MDA)Motivo da dispensa:',
+      'CAF: DispensadoÓrgão emissor: Ministério do Desenvolvimento Agrário (MDA); em Mato Grosso, EmpaerMotivo da dispensa:',
       'Página 1 de',
     ]) {
       expect(texto).toContain(semEspacos(esperado));
