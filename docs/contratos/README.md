@@ -144,6 +144,31 @@ Ordem e regras na [ADR 0018](../adr/0018-roteamento-do-lead.md).
 - Webhook: `message.locationMessage` (`degreesLatitude`, `degreesLongitude`) é aceito. A coordenada fica
   só na ficha e não sai em nenhuma resposta; a linha do tempo mostra só o município aproximado.
 
+### Orientações de regularização (v3.15.0, compatível, #54)
+
+Como resolver a pendência de um requisito do catálogo: finalidade, passos, documentos a levar, serviço e
+canais de atendimento, UF (e municípios, opcionais) e regras de perfil (as mesmas do catálogo, sem `ufs`
+nem `municipios`). É conteúdo curado por uma pessoa, com **fonte** (link http/https) obrigatória: sem ela,
+422 `FONTE_OBRIGATORIA` (ou `FONTE_INVALIDA`).
+
+- Escrita só pelo administrador (senão 403 `ACESSO_NEGADO`); leitura por qualquer intermediário.
+- `POST /orientacoes` (`requisitoId` do catálogo, senão 404) cria o **rascunho** na versão 1.
+  `PUT /orientacoes/{id}/rascunho` substitui o rascunho aberto ou abre a próxima versão; a versão
+  publicada nunca muda.
+- `POST /orientacoes/{id}/publicacao` (`{ "versao": n }`, a versão revisada; outra: 409
+  `VERSAO_DESATUALIZADA`) publica o rascunho. Quem publica fica em `revisao.por` e `revisao.em`. A versão
+  publicada antes passa a `retirado` ("Substituída pela versão n").
+- `POST /orientacoes/{id}/retirada` (`{ "motivo": "..." }`) tira a versão publicada do atendimento.
+- `GET /orientacoes`, `GET /orientacoes/{id}` (todas as versões e `versaoPublicada`) e
+  `GET /orientacoes/{id}/versoes/{versao}` (versão histórica, em qualquer estado).
+- `GET /fichas/{id}/checklist/itens/{itemId}/orientacao` (visibilidade da ficha; entra na trilha como
+  `visualizou`): só versão **publicada**, da UF da ficha, do município confirmado quando a orientação é
+  municipal, e cujas regras valem para o perfil. Vence a mais específica (municipal antes de estadual; com
+  regra de perfil antes de geral). Nenhuma, ou duas igualmente específicas, responde
+  `tipo: "sem-orientacao-confiavel"` com `motivo` (`ausente` ou `conflito`) e `encaminhamento: "humano"`.
+  Com orientação, `orientacaoId` + `versao.versao` identificam o conteúdo entregue. Item avulso não tem
+  orientação (`requisitoId: null`).
+
 ### Acompanhamento do cadastro
 
 `FichaResumo` traz `etapa`, `instituicaoId`, `intermediarioId` e `aguardandoResposta`; `FichaDetalhe` traz

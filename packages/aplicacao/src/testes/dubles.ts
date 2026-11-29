@@ -2,6 +2,7 @@ import {
   FichaFamilia,
   Instituicao,
   ModeloDeChecklist,
+  OrientacaoDeRegularizacao,
   Requisito,
   Telefone,
   Usuario,
@@ -9,6 +10,7 @@ import {
   type FotoDaFicha,
   type FotoDaInstituicao,
   type FotoDoModelo,
+  type FotoDaOrientacao,
   type FotoDoRequisito,
   type FotoDoUsuario,
 } from '@produdoc/dominio';
@@ -32,6 +34,7 @@ import type { GeradorDeExportacao } from '../portas/gerador-de-exportacao';
 import type { FiltroDeFichas, RepositorioDeFichas } from '../portas/repositorio-de-fichas';
 import type {
   FiltroDeModelos,
+  FiltroDeOrientacoes,
   FiltroDeRequisitos,
   RepositorioDeRequisitos,
 } from '../portas/repositorio-de-requisitos';
@@ -184,6 +187,7 @@ const porId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id
 export class RepositorioDeRequisitosEmMemoria implements RepositorioDeRequisitos {
   private readonly requisitos = new Map<string, FotoDoRequisito>();
   private readonly modelos = new Map<string, FotoDoModelo>();
+  private readonly orientacoes = new Map<string, FotoDaOrientacao>();
 
   async salvar(requisito: Requisito): Promise<void> {
     this.requisitos.set(requisito.id, copiar(requisito.foto()));
@@ -224,6 +228,22 @@ export class RepositorioDeRequisitosEmMemoria implements RepositorioDeRequisitos
       .filter((f) => !filtro.uf || f.uf === filtro.uf.toUpperCase())
       .sort(porId)
       .map((f) => ModeloDeChecklist.restaurar(copiar(f)));
+  }
+
+  async salvarOrientacao(orientacao: OrientacaoDeRegularizacao): Promise<void> {
+    this.orientacoes.set(orientacao.id, copiar(orientacao.foto()));
+  }
+
+  async buscarOrientacaoPorId(id: string): Promise<OrientacaoDeRegularizacao | undefined> {
+    const foto = this.orientacoes.get(id);
+    return foto ? OrientacaoDeRegularizacao.restaurar(copiar(foto)) : undefined;
+  }
+
+  async listarOrientacoes(filtro: FiltroDeOrientacoes = {}): Promise<OrientacaoDeRegularizacao[]> {
+    return [...this.orientacoes.values()]
+      .filter((f) => !filtro.requisitoId || f.requisitoId === filtro.requisitoId)
+      .sort(porId)
+      .map((f) => OrientacaoDeRegularizacao.restaurar(copiar(f)));
   }
 }
 

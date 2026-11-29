@@ -10,6 +10,7 @@ import {
   Instituicao,
   type FotoDaFicha,
   ModeloDeChecklist,
+  OrientacaoDeRegularizacao,
   Requisito,
   Usuario,
   catalogoInicialDeMT,
@@ -467,6 +468,67 @@ export function contratoDaPersistencia(nome: string, preparar: () => Promise<Per
           expect(await ids({ uf: 'mt' })).toEqual(['m1']);
           expect(await ids({ situacao: 'ativo' })).toEqual(['m2']);
           expect(await ids({ uf: 'PA', situacao: 'inativo' })).toEqual([]);
+        });
+      });
+
+      describe('orientações de regularização (#54)', () => {
+        const orientacao = (id: string, requisitoId = 'caf') =>
+          OrientacaoDeRegularizacao.criar({
+            id,
+            requisitoId,
+            conteudo: {
+              uf: 'MT',
+              municipios: ['Poconé'],
+              regras: [{ tiposDePosse: ['arrendada'], areaMinimaHectares: 1 }],
+              finalidade: 'Para quê',
+              passos: ['Passo 1', 'Passo 2'],
+              documentosNecessarios: ['CPF'],
+              atendimento: {
+                servico: 'Serviço',
+                canais: [{ tipo: 'site', descricao: 'https://www.gov.br/' }],
+              },
+              fonte: 'https://www.gov.br/',
+            },
+            por: 'adm-1',
+            agora: t0,
+          });
+
+        it('guarda e devolve a orientação com todas as versões e datas', async () => {
+          const o = orientacao('o1');
+          o.publicar(1, 'adm-2', t0);
+          o.redigir({ ...o.versoes[0]!.conteudo, finalidade: 'Nova' }, 'adm-1', t1);
+          o.publicar(2, 'adm-2', t1);
+          o.redigir({ ...o.versoes[0]!.conteudo, passos: ['Outro'] }, 'adm-1', t1);
+          await p.catalogo.salvarOrientacao(o);
+          const lida = await p.catalogo.buscarOrientacaoPorId('o1');
+          expect(lida?.foto()).toEqual(o.foto());
+          expect(lida?.versao(1)?.retirada?.em).toBeInstanceOf(Date);
+          expect(lida?.versao(2)?.revisao?.em).toEqual(t1);
+          expect(lida?.versao(3)?.redigidaEm).toEqual(t1);
+          expect(await p.catalogo.buscarOrientacaoPorId('nada')).toBeUndefined();
+        });
+
+        it('salvar de novo atualiza sem perder versões; devolve cópias', async () => {
+          const o = orientacao('o1');
+          await p.catalogo.salvarOrientacao(o);
+          o.publicar(1, 'adm-2', t1);
+          await p.catalogo.salvarOrientacao(o);
+          (await p.catalogo.buscarOrientacaoPorId('o1'))?.retirar('x', 'adm-2', t1);
+          const lida = await p.catalogo.buscarOrientacaoPorId('o1');
+          expect(lida?.vigente()?.versao).toBe(1);
+          expect(lida?.versoes).toHaveLength(1);
+          expect(await p.catalogo.listarOrientacoes()).toHaveLength(1);
+        });
+
+        it('lista por id, com filtro de requisito', async () => {
+          for (const o of [orientacao('c'), orientacao('a', 'car'), orientacao('b')]) {
+            await p.catalogo.salvarOrientacao(o);
+          }
+          const ids = async (f?: Parameters<RepositorioDeRequisitos['listarOrientacoes']>[0]) =>
+            (await p.catalogo.listarOrientacoes(f)).map((o) => o.id);
+          expect(await ids()).toEqual(['a', 'b', 'c']);
+          expect(await ids({ requisitoId: 'caf' })).toEqual(['b', 'c']);
+          expect(await ids({ requisitoId: 'nada' })).toEqual([]);
         });
       });
     });

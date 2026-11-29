@@ -28,7 +28,7 @@ describe.skipIf(!url)('PostgreSQL', () => {
 
   contratoDaPersistencia('PostgreSQL', async () => {
     await conexao.pool.query(
-      'truncate fichas, usuarios, acessos_a_fichas, requisitos, modelos_de_checklist, instituicoes restart identity',
+      'truncate fichas, usuarios, acessos_a_fichas, orientacoes_de_regularizacao, requisitos, modelos_de_checklist, instituicoes restart identity',
     );
     return {
       fichas: conexao.repositorio,
@@ -53,6 +53,7 @@ describe.skipIf(!url)('PostgreSQL', () => {
 
       '0003_catalogo_de_requisitos',
       '0004_instituicoes',
+      '0005_orientacoes_de_regularizacao',
     ]);
   });
 

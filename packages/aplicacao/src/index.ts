@@ -15,6 +15,7 @@ export type {
   RepositorioDeRequisitos,
   FiltroDeRequisitos,
   FiltroDeModelos,
+  FiltroDeOrientacoes,
 } from './portas/repositorio-de-requisitos';
 export { MontadorDeChecklist } from './montador-de-checklist';
 export { CarregarCatalogoInicial } from './casos-de-uso/carregar-catalogo-inicial';
@@ -35,6 +36,23 @@ export {
   type EntradaCadastrarModelo,
   type EntradaRevisarModelo,
 } from './casos-de-uso/catalogo';
+export {
+  CriarOrientacao,
+  RedigirOrientacao,
+  PublicarOrientacao,
+  RetirarOrientacao,
+  ListarOrientacoes,
+  ConsultarOrientacao,
+  ConsultarVersaoDaOrientacao,
+  OrientadorDePendencias,
+  OrientarPendenciaDaFicha,
+  type EntradaCriarOrientacao,
+  type EntradaRedigirOrientacao,
+  type EntradaPublicarOrientacao,
+  type EntradaRetirarOrientacao,
+  type EntradaOrientarPendencia,
+  type OrientacaoDaPendencia,
+} from './casos-de-uso/orientacoes';
 export {
   MontarChecklistDaFicha,
   AcrescentarItemAoChecklist,

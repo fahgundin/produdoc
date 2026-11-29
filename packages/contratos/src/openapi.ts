@@ -31,6 +31,17 @@ import {
 } from './avaliacoes-ambientais';
 import { ChecagemDeEmbargoSchema } from './checagens';
 import {
+  CriarOrientacaoEntradaSchema,
+  FiltroDeOrientacoesSchema,
+  ListaDeOrientacoesSchema,
+  OrientacaoDaPendenciaSchema,
+  OrientacaoDeRegularizacaoSchema,
+  PublicarOrientacaoEntradaSchema,
+  RedigirOrientacaoEntradaSchema,
+  RetirarOrientacaoEntradaSchema,
+  VersaoHistoricaDaOrientacaoSchema,
+} from './orientacoes';
+import {
   AcrescentarItemEntradaSchema,
   AlterarItemEntradaSchema,
   AlterarSituacaoEntradaSchema,
@@ -80,7 +91,7 @@ import { ExportarFichaConsultaSchema, TIPO_DE_CONTEUDO_DA_EXPORTACAO } from './e
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '3.14.0';
+export const VERSAO_DO_CONTRATO = '3.15.0';
 
 const erro = (description: string) => ({
   description,
@@ -872,6 +883,135 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
         content: { 'application/json': { schema: ResumoDeImpedimentosSchema } },
       },
       404: erro('Não encontrada'),
+    },
+  });
+
+  // ---- Orientações de regularização por requisito (#54; global, só o administrador escreve) ----
+  const IdDaOrientacao = z.object({ id: z.string() });
+  const respostaDaOrientacao = (description: string) => ({
+    description,
+    content: { 'application/json': { schema: OrientacaoDeRegularizacaoSchema } },
+  });
+  const ERROS_DO_CONTEUDO =
+    'FONTE_OBRIGATORIA, FONTE_INVALIDA, PASSOS_OBRIGATORIOS, SERVICO_OBRIGATORIO, CANAL_OBRIGATORIO, ' +
+    'UF_INVALIDA, REGRA_INVALIDA ou outra entrada inválida';
+
+  r.registerPath({
+    method: 'get',
+    path: '/orientacoes',
+    tags: ['Painel'],
+    summary: 'Orientações de regularização do catálogo, com todas as versões',
+    request: { query: FiltroDeOrientacoesSchema },
+    responses: {
+      200: {
+        description: 'Lista por id',
+        content: { 'application/json': { schema: ListaDeOrientacoesSchema } },
+      },
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/orientacoes',
+    tags: ['Painel'],
+    summary:
+      'Cria a orientação de um requisito como rascunho na versão 1 (só administrador). Sem fonte é recusada',
+    request: { body: corpo(CriarOrientacaoEntradaSchema) },
+    responses: {
+      201: respostaDaOrientacao('Criada'),
+      403: erro('ACESSO_NEGADO'),
+      404: erro('REQUISITO_NAO_ENCONTRADO'),
+      422: erro(ERROS_DO_CONTEUDO),
+    },
+  });
+
+  r.registerPath({
+    method: 'get',
+    path: '/orientacoes/{id}',
+    tags: ['Painel'],
+    summary: 'Uma orientação, com todas as versões',
+    request: { params: IdDaOrientacao },
+    responses: {
+      200: respostaDaOrientacao('Orientação'),
+      404: erro('ORIENTACAO_NAO_ENCONTRADA'),
+    },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/orientacoes/{id}/rascunho',
+    tags: ['Painel'],
+    summary:
+      'Escreve o rascunho (só administrador): substitui o aberto ou abre a próxima versão; a publicada não muda',
+    request: { params: IdDaOrientacao, body: corpo(RedigirOrientacaoEntradaSchema) },
+    responses: {
+      200: respostaDaOrientacao('Orientação'),
+      403: erro('ACESSO_NEGADO'),
+      404: erro('ORIENTACAO_NAO_ENCONTRADA'),
+      422: erro(ERROS_DO_CONTEUDO),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/orientacoes/{id}/publicacao',
+    tags: ['Painel'],
+    summary:
+      'Publica o rascunho revisado (só administrador); quem publica fica como revisor. A versão publicada antes é retirada',
+    request: { params: IdDaOrientacao, body: corpo(PublicarOrientacaoEntradaSchema) },
+    responses: {
+      200: respostaDaOrientacao('Orientação'),
+      403: erro('ACESSO_NEGADO'),
+      404: erro('ORIENTACAO_NAO_ENCONTRADA'),
+      409: erro('VERSAO_DESATUALIZADA: o rascunho aberto é outra versão'),
+      422: erro('SEM_RASCUNHO'),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/orientacoes/{id}/retirada',
+    tags: ['Painel'],
+    summary: 'Tira a versão publicada do atendimento (só administrador); ela fica no histórico',
+    request: { params: IdDaOrientacao, body: corpo(RetirarOrientacaoEntradaSchema) },
+    responses: {
+      200: respostaDaOrientacao('Orientação'),
+      403: erro('ACESSO_NEGADO'),
+      404: erro('ORIENTACAO_NAO_ENCONTRADA'),
+      422: erro('SEM_VERSAO_PUBLICADA ou MOTIVO_OBRIGATORIO'),
+    },
+  });
+
+  r.registerPath({
+    method: 'get',
+    path: '/orientacoes/{id}/versoes/{versao}',
+    tags: ['Painel'],
+    summary: 'Uma versão do histórico: identifica o conteúdo entregue com orientacaoId + versao',
+    request: {
+      params: IdDaOrientacao.extend({ versao: z.coerce.number().int().positive() }),
+    },
+    responses: {
+      200: {
+        description: 'Versão',
+        content: { 'application/json': { schema: VersaoHistoricaDaOrientacaoSchema } },
+      },
+      404: erro('ORIENTACAO_NAO_ENCONTRADA ou VERSAO_NAO_ENCONTRADA'),
+    },
+  });
+
+  r.registerPath({
+    method: 'get',
+    path: '/fichas/{id}/checklist/itens/{itemId}/orientacao',
+    tags: ['Painel'],
+    summary:
+      'Como resolver a pendência: orientação publicada que vale para o perfil e a região da ficha, ou encaminhamento humano',
+    request: { params: IdDaFicha.extend({ itemId: z.string() }) },
+    responses: {
+      200: {
+        description: 'Orientação publicada (com a versão) ou sem orientação confiável',
+        content: { 'application/json': { schema: OrientacaoDaPendenciaSchema } },
+      },
+      404: erro('FICHA_NAO_ENCONTRADA ou ITEM_NAO_ENCONTRADO'),
     },
   });
 

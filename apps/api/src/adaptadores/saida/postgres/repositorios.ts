@@ -1,6 +1,7 @@
 import type {
   FiltroDeFichas,
   FiltroDeModelos,
+  FiltroDeOrientacoes,
   FiltroDeRequisitos,
   RegistroDeAcesso,
   RepositorioDeFichas,
@@ -13,12 +14,14 @@ import {
   FichaFamilia,
   Instituicao,
   ModeloDeChecklist,
+  OrientacaoDeRegularizacao,
   Requisito,
   Telefone,
   Usuario,
   type FotoDaFicha,
   type FotoDaInstituicao,
   type FotoDoModelo,
+  type FotoDaOrientacao,
   type FotoDoRequisito,
   type Papel,
 } from '@produdoc/dominio';
@@ -39,6 +42,7 @@ const CAMPOS_DE_DATA = new Set([
   'geradoEm',
   'criadoEm',
   'revisadoEm',
+  'redigidaEm',
 ]);
 
 const reviverDatas = (valor: unknown): unknown => {
@@ -232,6 +236,8 @@ const paraRequisito = (documento: unknown) =>
   Requisito.restaurar(reviverDatas(documento) as FotoDoRequisito);
 const paraModelo = (documento: unknown) =>
   ModeloDeChecklist.restaurar(reviverDatas(documento) as FotoDoModelo);
+const paraOrientacao = (documento: unknown) =>
+  OrientacaoDeRegularizacao.restaurar(reviverDatas(documento) as FotoDaOrientacao);
 
 /** Catálogo de requisitos e modelos: objeto inteiro em JSONB, colunas só para filtrar. */
 export class RepositorioDeRequisitosPostgres implements RepositorioDeRequisitos {
@@ -316,6 +322,35 @@ export class RepositorioDeRequisitosPostgres implements RepositorioDeRequisitos 
       valores,
     );
     return rows.map((r) => paraModelo(r.documento));
+  }
+
+  async salvarOrientacao(orientacao: OrientacaoDeRegularizacao): Promise<void> {
+    const foto = orientacao.foto();
+    await this.pool.query(
+      `insert into orientacoes_de_regularizacao (id, requisito_id, documento, criado_em, atualizado_em)
+       values ($1, $2, $3, $4, $5)
+       on conflict (id) do update set
+         documento = excluded.documento, atualizado_em = excluded.atualizado_em`,
+      [foto.id, foto.requisitoId, JSON.stringify(foto), foto.criadoEm, orientacao.atualizadaEm],
+    );
+  }
+
+  async buscarOrientacaoPorId(id: string): Promise<OrientacaoDeRegularizacao | undefined> {
+    const { rows } = await this.pool.query(
+      'select documento from orientacoes_de_regularizacao where id = $1',
+      [id],
+    );
+    return rows[0] ? paraOrientacao(rows[0].documento) : undefined;
+  }
+
+  async listarOrientacoes(filtro: FiltroDeOrientacoes = {}): Promise<OrientacaoDeRegularizacao[]> {
+    const { rows } = await this.pool.query(
+      `select documento from orientacoes_de_regularizacao
+       where $1::text is null or requisito_id = $1
+       order by id collate "C"`,
+      [filtro.requisitoId ?? null],
+    );
+    return rows.map((r) => paraOrientacao(r.documento));
   }
 }
 
