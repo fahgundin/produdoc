@@ -99,7 +99,7 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     expect(ficha?.consentimento).toEqual({
       aceito: true,
       em: new Date('2026-11-28T12:00:00Z'),
-      versao: '2026-11-28.6',
+      versao: '2026-11-28.7',
       canal: 'whatsapp',
     });
     expect(ficha?.nomeResponsavel).toBe('Zé');
@@ -144,9 +144,10 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
   });
 
   it.each([
-    ['já respondeu NÃO', [texto('oi'), texto('não')], audio],
-    ['manda áudio longo', [texto('oi')], { ...audio, duracaoSegundos: 11 }],
-  ])('não ouve quem %s', async (_caso, antes, mensagem) => {
+    ['já respondeu NÃO', [texto('oi'), texto('não')], audio, ['a.ogg']],
+    // O áudio longo fica guardado sem ser aberto, à espera do SIM (#120).
+    ['manda áudio longo', [texto('oi')], { ...audio, duracaoSegundos: 11 }, []],
+  ])('não ouve quem %s', async (_caso, antes, mensagem, descartados) => {
     const { repositorio, descarte, caso } = await montar('sim', new ExtratorFixo(), {
       transcrever: async () => {
         throw new Error('não podia transcrever');
@@ -159,7 +160,7 @@ describe('AtenderMensagemWhatsApp: consentimento', () => {
     );
     expect((await caso.executar(mensagem)).acao).toBe('aguardando-consentimento');
     expect(transcrever).not.toHaveBeenCalled();
-    expect(descarte.descartados).toEqual(['a.ogg']);
+    expect(descarte.descartados).toEqual(descartados);
     expect((await repositorio.buscarPorId('ficha-1'))?.consentiu).toBe(false);
   });
 

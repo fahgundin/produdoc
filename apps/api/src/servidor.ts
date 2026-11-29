@@ -1,3 +1,4 @@
+import { ApagarRelatosRetidosVencidos } from '@produdoc/aplicacao';
 import { apagarAudiosVencidos, diasDeRetencao } from './adaptadores/saida/retencao-de-audios';
 
 import { CarregarCatalogoInicial } from '@produdoc/aplicacao';
@@ -124,6 +125,20 @@ if (!process.env.SESSAO_SEGREDO) {
 for (const sinal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(sinal, () => void app.close().then(() => process.exit(0)));
 }
+
+// O que ficou guardado à espera do consentimento e venceu o prazo (#120).
+const relatosVencidos = new ApagarRelatosRetidosVencidos(
+  dependencias.repositorio,
+  dependencias.relogio,
+);
+const limparRelatos = () =>
+  relatosVencidos
+    .executar()
+    .catch((erro: unknown) =>
+      app.log.error({ erro: resumoDoErro(erro) }, 'falha ao apagar relatos retidos'),
+    );
+await limparRelatos();
+setInterval(() => void limparRelatos(), 3_600_000).unref();
 
 const pastaDeAudios = process.env.AUDIO_PASTA;
 if (pastaDeAudios) {

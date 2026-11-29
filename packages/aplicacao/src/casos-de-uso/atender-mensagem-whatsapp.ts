@@ -27,6 +27,8 @@ import type {
 } from './registrar-relato-do-agricultor';
 import {
   ANOTEI_O_QUE_CONTOU,
+  NAO_LI_O_DE_ANTES,
+  limiteDaRetencao,
   ARQUIVO_GRANDE_DEMAIS,
   ARQUIVO_NAO_RECEBIDO,
   CONVITE_AO_OUTRO_LADO,
@@ -147,8 +149,10 @@ const AUDIO_NAO_ENTENDIDO = '[áudio não entendido]';
 /**
  * Atende uma mensagem que chegou pelo WhatsApp.
  * - Número desconhecido: cria ficha rascunho só com o telefone e pede o consentimento.
- * - Sem aceite: não guarda nem extrai nada. Só o áudio curto de quem ainda não respondeu é
- *   transcrito, para entender a resposta, e a cópia local é descartada em seguida.
+ * - Sem aceite: não lê nem extrai nada. Só o áudio curto de quem ainda não respondeu é
+ *   transcrito, para entender a resposta, e a cópia local é descartada em seguida. Texto longo ou
+ *   áudio maior enviado antes da resposta fica retido sem ser aberto (#120): no SIM é lido; no NÃO,
+ *   no pedido de exclusão ou no fim do prazo é apagado.
  * - "Apagar meus dados": revoga o aceite e registra o pedido para o intermediário.
  * - Áudio que não deu para transcrever: pede para repetir ou escrever.
  * - Pedido de ajuda: encaminha para uma pessoa (o bot resolve o simples e passa o resto adiante).
@@ -229,8 +233,12 @@ export class AtenderMensagemWhatsApp {
         agora: agora(),
       });
       await this.montador?.aplicar(ficha, agora(), 'sistema');
+      // A história contada já no primeiro contato fica guardada sem ser ouvida (#120).
+      const retida = this.reter(ficha, mensagem);
       await this.repositorio.salvar(ficha);
-      if (mensagem.tipo === 'audio') await this.descarte.descartar(mensagem.referenciaDoAudio);
+      if (mensagem.tipo === 'audio' && !retida) {
+        await this.descarte.descartar(mensagem.referenciaDoAudio);
+      }
       const falha = await this.pedirConsentimento(ficha, responder);
       return falha
         ? { acao: 'recebida-sem-resposta', fichaId: ficha.id, motivo: falha }
@@ -243,6 +251,12 @@ export class AtenderMensagemWhatsApp {
     }
 
     if (!primeira.consentiu) return this.atenderSemConsentimento(primeira, mensagem, responder);
+
+    // Se uma falha interrompeu o SIM, o que ficou guardado é lido agora.
+    if (primeira.relatosRetidos.length) {
+      await this.lerRetidos(primeira.id);
+      return this.executar(mensagem);
+    }
 
     if (mensagem.tipo === 'arquivo')
       return this.receberArquivo(primeira, mensagem.referencia, responder);
@@ -532,11 +546,14 @@ export class AtenderMensagemWhatsApp {
     responder: Responder,
   ): Promise<ResultadoDoAtendimento> {
     const fichaId = ficha.id;
+    // História longa antes da resposta: fica guardada, sem ser lida; a pergunta se repete.
+    const retida = this.reter(ficha, mensagem);
+    if (retida) await this.repositorio.salvar(ficha);
     // Foto ou PDF sem aceite não é baixado: cai na repetição da pergunta.
     const texto =
       mensagem.tipo === 'texto'
         ? mensagem.texto
-        : mensagem.tipo === 'audio'
+        : mensagem.tipo === 'audio' && !retida
           ? await this.ouvirSemGuardar(mensagem.referenciaDoAudio, podeOuvir(ficha, mensagem))
           : '';
 
@@ -558,10 +575,16 @@ export class AtenderMensagemWhatsApp {
         ficha.identificar(mensagem.nomePerfil);
       }
       await this.repositorio.salvar(ficha);
+      const guardado = await this.lerRetidos(fichaId);
+      const atual = (await this.repositorio.buscarPorId(fichaId)) ?? ficha;
+      const aviso = guardado
+        ? `${guardado === 'lido' ? ANOTEI_O_QUE_CONTOU : NAO_LI_O_DE_ANTES} `
+        : '';
       await responder(
-        ficha,
+        atual,
         'Obrigado! Um técnico da sua região vai confirmar seus dados. ' +
-          textoDoProximoPasso(ficha),
+          aviso +
+          textoDoProximoPasso(atual),
       );
       return { acao: 'consentimento-registrado', fichaId };
     }
@@ -577,6 +600,76 @@ export class AtenderMensagemWhatsApp {
       await this.pedirConsentimento(ficha, responder);
     }
     return { acao: 'aguardando-consentimento', fichaId };
+  }
+
+  /**
+   * Guarda, sem ler, a mensagem que parece contar a história: texto longo, ou áudio longo demais
+   * para ser um SIM ou NÃO. Pedido de apagar dados não é guardado.
+   */
+  private reter(ficha: FichaFamilia, mensagem: MensagemRecebida): boolean {
+    if (ficha.consentimento || mensagem.tipo === 'arquivo') return false;
+    if (mensagem.tipo === 'texto') {
+      const { texto } = mensagem;
+      if (texto.trim().split(/\s+/).length < PALAVRAS_DE_UMA_HISTORIA) return false;
+      if (PEDIDO_DE_EXCLUSAO.test(texto)) return false;
+      ficha.reterRelato({ tipo: 'texto', conteudo: texto }, this.relogio.agora());
+      return true;
+    }
+    if ((mensagem.duracaoSegundos ?? 0) <= SEGUNDOS_MAXIMOS_ANTES_DO_ACEITE) return false;
+    ficha.reterRelato(
+      { tipo: 'audio', conteudo: mensagem.referenciaDoAudio },
+      this.relogio.agora(),
+    );
+    return true;
+  }
+
+  /**
+   * Com o aceite, o que estava guardado é transcrito, entra na linha do tempo e vira rascunho.
+   * `undefined` se não havia nada; `ilegivel` se nada pôde ser entendido.
+   */
+  private async lerRetidos(fichaId: string): Promise<'lido' | 'ilegivel' | undefined> {
+    const antes = await this.repositorio.buscarPorId(fichaId);
+    if (!antes?.relatosRetidos.length) return undefined;
+    const limite = limiteDaRetencao(this.relogio.agora());
+    const lidos: { texto: string; mensagem: MensagemRecebida; transcricao: Transcricao | null }[] =
+      [];
+    for (const retido of antes.relatosRetidos.filter((r) => r.em >= limite)) {
+      const telefone = antes.telefone.valor;
+      if (retido.tipo === 'texto') {
+        const mensagem = { tipo: 'texto' as const, telefone, texto: retido.conteudo };
+        lidos.push({ texto: retido.conteudo, mensagem, transcricao: null });
+        continue;
+      }
+      const referencia = await this.baixar(retido.conteudo);
+      const transcricao = await this.tentarTranscrever(referencia);
+      if (!transcricao) continue;
+      const mensagem = { tipo: 'audio' as const, telefone, referenciaDoAudio: referencia };
+      // O número do CPF não fica na transcrição guardada.
+      const texto = Cpf.mascararEmTexto(transcricao.texto);
+      lidos.push({ texto, mensagem, transcricao: { ...transcricao, texto } });
+    }
+
+    // Transcrever demora: relê antes de gravar.
+    const ficha = (await this.repositorio.buscarPorId(fichaId)) ?? antes;
+    for (const { texto, mensagem } of lidos) {
+      ficha.registrarMensagemRecebida(
+        {
+          texto,
+          formato: mensagem.tipo === 'audio' ? 'transcricao' : 'texto',
+          encaminhada: PEDIDOS_DE_AJUDA.test(texto),
+        },
+        this.relogio.agora(),
+      );
+    }
+    ficha.descartarRelatosRetidos(this.relogio.agora());
+    await this.repositorio.salvar(ficha);
+
+    for (const { texto, mensagem, transcricao } of lidos) {
+      await this.guardar(fichaId, mensagem, transcricao);
+      const referencia = mensagem.tipo === 'audio' ? mensagem.referenciaDoAudio : undefined;
+      await this.registrarRelato(fichaId, texto, mensagem.tipo as 'audio' | 'texto', referencia);
+    }
+    return lidos.length ? 'lido' : 'ilegivel';
   }
 
   private async receberArquivo(

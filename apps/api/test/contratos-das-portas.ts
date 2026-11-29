@@ -149,6 +149,14 @@ export function contratoDaPersistencia(nome: string, preparar: () => Promise<Per
         expect(lida?.proximoPasso()?.id).toBe('car');
       });
 
+      it('guarda o que espera o consentimento, com a data (#120)', async () => {
+        const f = ficha('retida', '65999990077');
+        f.reterRelato({ tipo: 'audio', conteudo: 'msg-1' }, t1);
+        await p.fichas.salvar(f);
+        const lida = await p.fichas.buscarPorId('retida');
+        expect(lida?.relatosRetidos).toEqual([{ tipo: 'audio', conteudo: 'msg-1', em: t1 }]);
+      });
+
       it('salvar de novo atualiza a mesma ficha', async () => {
         const f = ficha('f1', '65999990001');
         await p.fichas.salvar(f);

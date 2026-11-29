@@ -29,14 +29,21 @@ export const NOME_SIMPLES: Record<TipoDeDocumento, string> = {
 /** Prazo que o consentimento promete ao agricultor (#102); a retenção não pode passar disso. */
 export const DIAS_DE_RETENCAO_DO_AUDIO = 15;
 
+/** Prazo do que se guarda sem abrir, à espera da resposta ao consentimento (#120). */
+export const DIAS_DE_RETENCAO_DO_RELATO = 7;
+export const limiteDaRetencao = (agora: Date) =>
+  new Date(agora.getTime() - DIAS_DE_RETENCAO_DO_RELATO * 86_400_000);
+
 /** Mudou o texto do consentimento? Mude também a versão. */
-export const VERSAO_DO_CONSENTIMENTO = '2026-11-28.6';
+export const VERSAO_DO_CONSENTIMENTO = '2026-11-28.7';
 export const PEDIDO_DE_CONSENTIMENTO =
   'Olá! Esta é uma mensagem automática da Produdoc. Para ajudar com seus documentos, ' +
   'precisamos guardar seus dados e usar nos nossos servidores. Suas fotos e seu áudio não são ' +
   'enviados a outras empresas para serem lidos ou transcritos. Se você aceitar, seus áudios ficam ' +
   `guardados por até ${DIAS_DE_RETENCAO_DO_AUDIO} dias e depois são apagados; o que foi dito ` +
-  'continua escrito na sua ficha. Você aceita? Responda SIM ou NÃO, ' +
+  'continua escrito na sua ficha. Se você já contou sua história numa mensagem antes desta ' +
+  'resposta, ela fica separada e só é aberta depois do seu SIM; com NÃO, ou sem resposta em ' +
+  `${DIAS_DE_RETENCAO_DO_RELATO} dias, é apagada. Você aceita? Responda SIM ou NÃO, ` +
   'escrevendo ou por áudio. Se responder por áudio, ele só é usado para entender o seu sim ou não.';
 
 export const ORIENTACAO_SEM_CONSENTIMENTO =
@@ -131,6 +138,8 @@ export const PERGUNTAS: Record<CampoDaColeta, string> = {
   objetivo: `O que você quer fazer com o crédito? Conte do seu jeito. ${COMO_RESPONDER}`,
 };
 export const ANOTEI_O_QUE_CONTOU = 'Anotei o que você contou.';
+export const NAO_LI_O_DE_ANTES =
+  'Não consegui entender o que você mandou antes. Depois pode contar de novo.';
 
 export function textoDoProximoPasso(ficha: FichaFamilia): string {
   const passo = ficha.proximoPasso();
