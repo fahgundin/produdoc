@@ -104,7 +104,7 @@ describe('AtenderMensagemWhatsApp: intenção (#101)', () => {
     expect((await m.falar('preciso fazer o cadastro ambiental')).acao).toBe(
       'proximo-passo-enviado',
     );
-    expect(m.ultima()).toMatch(/vamos ver o CAR/);
+    expect(m.ultima()).toMatch(/nome|município|propriedade|chama/i);
     expect(await m.destacada()).toBe(false);
   });
 

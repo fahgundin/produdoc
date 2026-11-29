@@ -60,6 +60,9 @@ import {
   ORIENTACAO_DO_CAR_SEM_CONSENTIMENTO,
   PARA_QUE_O_CONSENTIMENTO,
   SEM_CAR_ENTENDIDO,
+  CPF_NAO_CONFERE_NO_ROTEIRO,
+  OBRIGADO,
+  anoteiONome,
 } from './textos';
 import {
   PALAVRAS_DE_HISTORIA_NO_ROTEIRO,
@@ -458,10 +461,13 @@ export class AtenderMensagemWhatsApp {
     }
     if (nome) {
       await this.guardar(existente.id, mensagem, transcricao);
-      const falha = await responder(
-        existente,
-        `${saudacaoPeloNome(nome)} ${textoDoProximoPasso(existente)}`,
-      );
+      const falha = emAndamento(existente.atendimentoSemCar)
+        ? await this.emPartes(
+            existente,
+            `${anoteiONome(nome)} ${textoDoProximoPasso(existente)}`,
+            responder,
+          )
+        : await responder(existente, `${saudacaoPeloNome(nome)} ${textoDoProximoPasso(existente)}`);
       return falha
         ? { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha }
         : { acao: 'proximo-passo-enviado', fichaId: existente.id };
@@ -492,7 +498,9 @@ export class AtenderMensagemWhatsApp {
     if (await this.tecnicoAssumiu(atual)) {
       return { acao: 'encaminhado-para-humano', fichaId: existente.id, texto };
     }
-    const falha = await responder(atual, resposta);
+    const falha = comecaRoteiro
+      ? await this.emPartes(atual, resposta, responder)
+      : await responder(atual, resposta);
     if (falha) return { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha };
     return encaminhada
       ? { acao: 'encaminhado-para-humano', fichaId: existente.id, texto }
@@ -508,6 +516,23 @@ export class AtenderMensagemWhatsApp {
     await this.registrarRelato(fichaId, texto, tipo, referenciaDoAudio);
     const atual = (await this.repositorio.buscarPorId(fichaId))!;
     return `${SEM_CAR_ENTENDIDO} ${textoDoProximoPasso(atual)}`;
+  }
+
+  /**
+   * Cada bloco separado por linha em branco sai como uma mensagem, como no roteiro da #96. Todas são
+   * tentadas, para a caixa de saída não perder as seguintes quando uma falha.
+   */
+  private async emPartes(
+    ficha: FichaFamilia,
+    texto: string,
+    responder: Responder,
+  ): Promise<string | undefined> {
+    let falha: string | undefined;
+    for (const parte of texto.split('\n\n')) {
+      const erro = await responder(ficha, parte);
+      falha ??= erro;
+    }
+    return falha;
   }
 
   /** Grava a resposta do roteiro antes de falar; sem gravar o plano, não diz que salvou. */
@@ -542,7 +567,7 @@ export class AtenderMensagemWhatsApp {
       await this.registrarRelato(ficha.id, texto, mensagem.tipo);
     }
     const atual = (await this.repositorio.buscarPorId(ficha.id)) ?? ficha;
-    const falha = await responder(atual, resposta.texto);
+    const falha = await this.emPartes(atual, resposta.texto, responder);
     if (falha) return { acao: 'recebida-sem-resposta', fichaId: ficha.id, motivo: falha };
     return encaminhada
       ? { acao: 'encaminhado-para-humano', fichaId: ficha.id, texto: Cpf.mascararEmTexto(texto) }
@@ -682,13 +707,18 @@ export class AtenderMensagemWhatsApp {
     // A marca começa com "[": nada vai ao extrator, mas a validação do cadastro roda.
     if (anotado) await this.registrarRelato(ficha.id, marca, 'texto');
     const atual = (await this.repositorio.buscarPorId(ficha.id)) ?? ficha;
+    const noRoteiro = emAndamento(atual.atendimentoSemCar);
     const resposta = desistir
       ? CHAMANDO_O_TECNICO
       : encaminhada
         ? CHAMAR_PESSOA
         : anotado
-          ? `${CPF_ANOTADO} ${textoDoProximoPasso(atual)}`
-          : CPF_NAO_CONFERE;
+          ? noRoteiro
+            ? textoDoProximoPasso(atual)
+            : `${CPF_ANOTADO} ${textoDoProximoPasso(atual)}`
+          : noRoteiro
+            ? CPF_NAO_CONFERE_NO_ROTEIRO
+            : CPF_NAO_CONFERE;
     const falha = await responder(atual, resposta);
     if (falha) return { acao: 'recebida-sem-resposta', fichaId: ficha.id, motivo: falha };
     if (encaminhada) return { acao: 'encaminhado-para-humano', fichaId: ficha.id, texto: marca };
@@ -757,19 +787,19 @@ export class AtenderMensagemWhatsApp {
         ? `${guardado === 'lido' ? ANOTEI_O_QUE_CONTOU : NAO_LI_O_DE_ANTES} `
         : '';
       if (!(await this.tecnicoAssumiu(atual))) {
-        await responder(
-          atual,
-          'Obrigado! Um técnico da sua região vai confirmar seus dados. ' +
-            aviso +
-            textoDoProximoPasso(atual),
-        );
+        const noRoteiro = emAndamento(atual.atendimentoSemCar);
+        const abertura = noRoteiro
+          ? `${OBRIGADO} ${aviso}`
+          : `Obrigado! Um técnico da sua região vai confirmar seus dados. ${aviso}`;
+        const texto = abertura + textoDoProximoPasso(atual);
+        await (noRoteiro ? this.emPartes(atual, texto, responder) : responder(atual, texto));
       }
       return { acao: 'consentimento-registrado', fichaId };
     }
     if (ficha.consentimentoPedidoEm && RECUSA.test(texto)) {
       this.responderConsentimento(ficha, false);
       await this.repositorio.salvar(ficha);
-      await responder(ficha, orientacao);
+      await this.emPartes(ficha, orientacao, responder);
       return { acao: 'consentimento-recusado', fichaId };
     }
     // Com o técnico conversando, o bot não insiste na pergunta (#124).

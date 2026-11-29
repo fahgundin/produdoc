@@ -95,8 +95,8 @@ export function conduzirSemCar(
 
   const mudar = (mudancas: Partial<AtendimentoSemCar>) =>
     ficha.atualizarAtendimentoSemCar(mudancas, agora);
-  const seguir = (antes = ''): RespostaDoRoteiro => ({
-    texto: `${antes ? `${antes} ` : ''}${T.textoDoProximoPasso(ficha)}`,
+  const seguir = (antes = '', separador = ' '): RespostaDoRoteiro => ({
+    texto: [antes.trim(), T.textoDoProximoPasso(ficha)].filter(Boolean).join(separador),
   });
 
   if (atual.perguntouSePausa) {
@@ -132,7 +132,7 @@ export function conduzirSemCar(
     if (outros.length) return { texto: T.municipioAmbiguo([municipio, ...outros]) };
     ficha.informarMunicipio(municipio, agora);
     mudar({ etapa: 'imovel' });
-    return seguir(`Certo, a propriedade fica em ${municipio}, MT.`);
+    return seguir(T.aPropriedadeFicaEm(municipio));
   }
 
   if (ficha.precisaConfirmarIdentificacao) return undefined;
@@ -168,7 +168,7 @@ export function conduzirSemCar(
     case 'nunca-fez': {
       if (/nunca|n[aã]o fiz/i.test(texto)) {
         mudar({ etapa: 'relacao', semCarRelatado: true });
-        return seguir(T.VOU_AJUDAR_A_ORGANIZAR);
+        return seguir(T.VOU_AJUDAR_A_ORGANIZAR, '\n\n');
       }
       if (!JA_FIZERAM.test(texto)) return seguir();
       mudar({ etapa: 'encerrado', encerramento: 'cadastro-existente' });
@@ -185,7 +185,7 @@ export function conduzirSemCar(
       // Assentamento e uso coletivo não seguem o procedimento geral.
       if (como === 'assentamento') {
         mudar({ etapa: 'confirmar-plano', relacao: como });
-        return seguir(`${T.PRECISA_DE_ORIENTACAO_ESPECIFICA}\n\n`);
+        return seguir(T.PRECISA_DE_ORIENTACAO_ESPECIFICA, '\n\n');
       }
       // Quem já disse o papel que tem não é perguntado de novo.
       const nome = PAPEL.exec(texto)?.[0]?.toLowerCase();
@@ -194,7 +194,7 @@ export function conduzirSemCar(
           ? { etapa: 'mapa', relacao: como, documentoDaTerra: 'tem', nomeDoDocumento: nome }
           : { etapa: 'documento-da-terra', relacao: como },
       );
-      return seguir();
+      return seguir(T.ENTENDI);
     }
     case 'documento-da-terra': {
       const resposta = papel(texto);
@@ -206,14 +206,14 @@ export function conduzirSemCar(
         ...(resposta === 'tem' && nome ? { nomeDoDocumento: nome } : {}),
       });
       return seguir(
-        resposta === 'tem' ? 'Anotei. A equipe precisa conferir.' : T.SEM_PAPEL_DA_TERRA,
+        resposta === 'tem' ? T.anoteiOPapel(ficha.atendimentoSemCar!) : T.SEM_PAPEL_DA_TERRA,
       );
     }
     case 'mapa': {
       const resposta = papel(texto);
       if (!resposta) return seguir();
       mudar({ etapa: 'identificacao', mapa: resposta });
-      return seguir(resposta === 'tem' ? '' : T.SEM_MAPA);
+      return seguir(resposta === 'tem' ? '' : T.SEM_MAPA, '\n\n');
     }
     case 'identificacao': {
       const resposta = papel(texto);

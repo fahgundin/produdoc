@@ -43,12 +43,17 @@ const montar = async ({ aceite = true, confianca = 0.9, ouvido = 'Poconé' } = {
     relogio,
     new RegistrarRelatoDoAgricultor(repositorio, new ExtratorFixo(), relogio),
   );
-  const falar = (texto: string, id?: string) =>
-    caso.executar({ tipo: 'texto', telefone, texto, ...(id ? { id } : {}) });
+  let antes = 0;
+  const falar = (texto: string, id?: string) => {
+    antes = mensageiro.enviadas.length;
+    return caso.executar({ tipo: 'texto', telefone, texto, ...(id ? { id } : {}) });
+  };
   const dizer = async (...falas: string[]) => {
     for (const fala of falas) await falar(fala);
   };
-  const ultima = () => mensageiro.enviadas.at(-1)?.texto ?? '';
+  /** Tudo o que o bot respondeu à última fala escrita. */
+  const respostas = () => mensageiro.enviadas.slice(antes).map((e) => e.texto);
+  const ultima = () => respostas().join('\n\n');
   const ler = async () => (await repositorio.buscarPorId('ficha-1'))!;
   const roteiro = async () => (await ler()).atendimentoSemCar!;
   /** Até a pergunta sobre a relação com a terra. */
@@ -64,7 +69,19 @@ const montar = async ({ aceite = true, confianca = 0.9, ouvido = 'Poconé' } = {
       'nunca fiz',
     );
   const salvar = (f: Parameters<typeof repositorio.salvar>[0]) => repositorio.salvar(f);
-  return { caso, repositorio, mensageiro, falar, dizer, ultima, ler, roteiro, ateARelacao, salvar };
+  return {
+    caso,
+    repositorio,
+    mensageiro,
+    falar,
+    dizer,
+    respostas,
+    ultima,
+    ler,
+    roteiro,
+    ateARelacao,
+    salvar,
+  };
 };
 
 describe('início comum (#96, etapas 1 a 5)', () => {
@@ -75,7 +92,10 @@ describe('início comum (#96, etapas 1 a 5)', () => {
     await m.falar('José Ferreira da Silva');
     expect(m.ultima()).toMatch(/qual município/i);
     await m.falar('Poconé, Mato Grosso');
-    expect(m.ultima()).toMatch(/fica em Poconé, MT.*CPF/s);
+    expect(m.respostas()).toEqual([
+      'Certo, a propriedade fica em Poconé, MT. Qual é o seu CPF? Pode digitar os números ou ' +
+        'falar por áudio.',
+    ]);
     await m.falar('529.982.247-25');
     await m.falar('sim');
     expect(m.ultima()).toMatch(/Como você chama a propriedade/);
@@ -92,9 +112,13 @@ describe('início comum (#96, etapas 1 a 5)', () => {
     ['representação', ['estou ajudando meu pai'], /confirmar essa representação/],
     ['só a localidade', ['José da Silva', 'comunidade Santa Luzia'], /qual município/],
     ['dois municípios', ['José da Silva', 'Poconé ou Cáceres'], /Cáceres ou Poconé/],
-    ['outra UF', ['José da Silva', 'em Goiás'], /preparado para Mato Grosso/],
+    ['outra UF', ['José da Silva', 'em Goiás'], /só atendo propriedades em Mato Grosso/],
     ['recusa do CPF', ['José da Silva', 'Poconé', 'não quero passar o CPF'], /pendente.*chama/s],
-    ['CPF inválido', ['José da Silva', 'Poconé', '111.111.111-11'], /11 números/],
+    [
+      'CPF inválido',
+      ['José da Silva', 'Poconé', '111.111.111-11'],
+      /Não consegui validar esse número de CPF/,
+    ],
   ])('%s', async (_caso, falas, esperado) => {
     const m = await montar();
     await m.dizer('não tenho CAR', ...falas);
@@ -175,15 +199,18 @@ describe('orientação e plano (#96, etapas 6 a 13)', () => {
     await m.falar('tenho uma declaração');
     expect(m.ultima()).toMatch(/mapa, planta ou memorial/);
     await m.falar('não tenho');
-    expect(m.ultima()).toMatch(/três grupos.*documento de identificação/s);
+    expect(m.ultima()).toMatch(/três coisas.*documento de identificação/s);
     await m.falar('preciso mandar tudo aqui?');
     expect(m.ultima()).toMatch(/não faz a inscrição/);
     await m.falar('tenho');
     expect(m.ultima()).toMatch(/3613-7288.*unidade local verificada.*em Poconé.*declaração/s);
     expect(m.ultima()).toMatch(/Está correto/);
     expect((await m.falar('sim')).acao).toBe('encaminhado-para-humano');
-    expect(m.ultima()).toMatch(/Salvei.*ainda não foi feita uma inscrição/s);
-    expect(m.ultima()).toMatch(/Sítio Boa Esperança — Poconé\/MT.*relatou ter declaração/s);
+    expect(m.respostas()).toHaveLength(3);
+    expect(m.respostas()[0]).toMatch(/Salvei.*ainda não foi feita uma inscrição/s);
+    expect(m.respostas()[1]).toMatch(
+      /Sítio Boa Esperança — Poconé\/MT.*declaração relatada, ainda não conferida/s,
+    );
     const ficha = await m.ler();
     expect(ficha.atendimentoSemCar).toMatchObject({
       etapa: 'concluido',
@@ -191,7 +218,7 @@ describe('orientação e plano (#96, etapas 6 a 13)', () => {
       documentoDaTerra: 'tem',
       mapa: 'nao-tem',
       identificacao: 'tem',
-      versaoDaOrientacao: '2026-11-29.1',
+      versaoDaOrientacao: '2026-11-29.2',
     });
     expect(ficha.dados.campo('tipoDePosse')?.confirmacao).toBe('rascunho');
     expect(ficha.aguardandoResposta).toBe(true);

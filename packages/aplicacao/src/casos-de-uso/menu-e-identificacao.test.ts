@@ -128,7 +128,7 @@ describe('menu de CAF e CAR (#101)', () => {
     const m = await montar();
     await m.ateOMenu();
     expect((await m.falar(r)).acao).toBe('proximo-passo-enviado');
-    expect(m.ultima()).toMatch(/vamos ver o CAR.*município/s);
+    expect(m.ultima()).toMatch(/município/);
   });
 
   it('entende o número falado em áudio', async () => {
@@ -152,7 +152,7 @@ describe('menu de CAF e CAR (#101)', () => {
     const m = await montar({ 'meu cadastro ambiental, queria resolver': 'fazer-car' });
     await m.ateOMenu();
     await m.falar('meu cadastro ambiental, queria resolver');
-    expect(m.ultima()).toMatch(/vamos ver o CAR/);
+    expect(m.ultima()).toMatch(/município/);
     await m.falar('tá bom então');
     expect(m.ultima()).not.toContain('*1* - Consultar');
   });
