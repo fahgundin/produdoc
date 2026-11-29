@@ -30,6 +30,22 @@ export {
   type RevisaoDoRequisito,
 } from './checklist/requisito';
 export {
+  OrientacaoDeRegularizacao,
+  selecionarOrientacao,
+  ESTADOS_DA_ORIENTACAO,
+  TIPOS_DE_CANAL,
+  TAMANHOS_MAXIMOS_DA_ORIENTACAO,
+  type EstadoDaOrientacao,
+  type TipoDeCanal,
+  type CanalDeAtendimento,
+  type AtendimentoDaOrientacao,
+  type ConteudoDaOrientacao,
+  type VersaoDaOrientacao,
+  type FotoDaOrientacao,
+  type DadosNovaOrientacao,
+  type SelecaoDeOrientacao,
+} from './checklist/orientacao';
+export {
   ModeloDeChecklist,
   escolherModelo,
   type DadosDoModelo,

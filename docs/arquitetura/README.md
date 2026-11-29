@@ -74,6 +74,12 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
   (só inclui requisito ativo que falta; nunca remove nem reabre). O intermediário acrescenta, dispensa
   (com motivo), reativa e altera itens; tudo vai para o histórico do checklist. Cada item tem situação
   (`pendente`, `enviado`, `conferido`, `irregular`) e observação.
+- **Orientações de regularização** (`dominio/src/checklist/orientacao.ts`, #54): por requisito do
+  catálogo, com finalidade, passos, documentos, serviço e canais, UF/municípios, regras de perfil e
+  **fonte obrigatória**. Versões `rascunho` → `publicado` → `retirado`; publicada nunca muda (revisão abre
+  versão nova) e só ela é usada. `selecionarOrientacao` fica com a mais específica para o perfil e a região;
+  ausência ou conflito devolvem "sem orientação confiável" para encaminhar a uma pessoa. Guardadas pela
+  mesma porta do catálogo (`RepositorioDeRequisitos`).
 - **Seed**: `catalogoInicialDeMT` transforma os 7 documentos antigos no modelo inicial de MT
   (`CarregarCatalogoInicial`, idempotente).
 - **Acompanhamento** (`acompanhamento.ts`): etapa da ficha, atribuição (instituição e intermediário) e

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.14.0",
+    "version": "3.15.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -4100,6 +4100,475 @@
           "estado",
           "origem"
         ]
+      },
+      "ListaDeOrientacoes": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrientacaoDeRegularizacao"
+            }
+          }
+        },
+        "required": [
+          "itens"
+        ]
+      },
+      "OrientacaoDeRegularizacao": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "requisitoId": {
+            "type": "string"
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "atualizadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "versaoPublicada": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "A versão usada no atendimento; nula se nenhuma está publicada"
+          },
+          "versoes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VersaoDaOrientacao"
+            },
+            "description": "Todas, da mais antiga"
+          }
+        },
+        "required": [
+          "id",
+          "requisitoId",
+          "criadoEm",
+          "atualizadaEm",
+          "versaoPublicada",
+          "versoes"
+        ]
+      },
+      "VersaoDaOrientacao": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDaOrientacao"
+          },
+          "conteudo": {
+            "$ref": "#/components/schemas/ConteudoDaOrientacao"
+          },
+          "redigidaPor": {
+            "type": "string"
+          },
+          "redigidaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revisao": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "por": {
+                "type": "string"
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "por",
+              "em"
+            ],
+            "description": "Quem revisou e publicou, e quando. Nula só no rascunho."
+          },
+          "retirada": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "por": {
+                "type": "string"
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "motivo": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "por",
+              "em",
+              "motivo"
+            ]
+          }
+        },
+        "required": [
+          "versao",
+          "estado",
+          "conteudo",
+          "redigidaPor",
+          "redigidaEm",
+          "revisao",
+          "retirada"
+        ]
+      },
+      "EstadoDaOrientacao": {
+        "type": "string",
+        "enum": [
+          "rascunho",
+          "publicado",
+          "retirado"
+        ],
+        "description": "Só a versão publicada é usada no atendimento."
+      },
+      "ConteudoDaOrientacao": {
+        "type": "object",
+        "properties": {
+          "uf": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2
+          },
+          "municipios": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "regras": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegraDeAplicabilidade"
+            }
+          },
+          "finalidade": {
+            "type": "string"
+          },
+          "passos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "documentosNecessarios": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "atendimento": {
+            "type": "object",
+            "properties": {
+              "servico": {
+                "type": "string",
+                "example": "Emissão do CAF"
+              },
+              "canais": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "$ref": "#/components/schemas/TipoDeCanal"
+                    },
+                    "descricao": {
+                      "type": "string",
+                      "example": "Escritório municipal da Empaer"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "descricao"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "servico",
+              "canais"
+            ]
+          },
+          "fonte": {
+            "type": "string",
+            "description": "Link consultável (http/https) da fonte oficial. Obrigatório.",
+            "example": "https://www.gov.br/agricultura/pt-br"
+          }
+        },
+        "required": [
+          "uf",
+          "municipios",
+          "regras",
+          "finalidade",
+          "passos",
+          "documentosNecessarios",
+          "atendimento",
+          "fonte"
+        ]
+      },
+      "TipoDeCanal": {
+        "type": "string",
+        "enum": [
+          "presencial",
+          "telefone",
+          "site",
+          "whatsapp",
+          "email"
+        ]
+      },
+      "CriarOrientacaoEntrada": {
+        "type": "object",
+        "properties": {
+          "requisitoId": {
+            "type": "string"
+          },
+          "conteudo": {
+            "$ref": "#/components/schemas/ConteudoDaOrientacaoEntrada"
+          }
+        },
+        "required": [
+          "requisitoId",
+          "conteudo"
+        ],
+        "description": "Nasce como rascunho na versão 1. Quem redigiu vem da sessão."
+      },
+      "ConteudoDaOrientacaoEntrada": {
+        "type": "object",
+        "properties": {
+          "uf": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2
+          },
+          "municipios": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Sem municípios, vale para toda a UF"
+          },
+          "regras": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegraDeAplicabilidade"
+            },
+            "description": "Regras sobre o perfil da ficha (sem ufs nem municipios: a região vai em uf/municipios)"
+          },
+          "finalidade": {
+            "type": "string"
+          },
+          "passos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "documentosNecessarios": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "atendimento": {
+            "type": "object",
+            "properties": {
+              "servico": {
+                "type": "string",
+                "example": "Emissão do CAF"
+              },
+              "canais": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "$ref": "#/components/schemas/TipoDeCanal"
+                    },
+                    "descricao": {
+                      "type": "string",
+                      "example": "Escritório municipal da Empaer"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "descricao"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "servico",
+              "canais"
+            ]
+          },
+          "fonte": {
+            "type": "string",
+            "description": "Link consultável (http/https) da fonte oficial. Obrigatório.",
+            "example": "https://www.gov.br/agricultura/pt-br"
+          }
+        },
+        "required": [
+          "uf",
+          "finalidade",
+          "passos",
+          "atendimento",
+          "fonte"
+        ]
+      },
+      "RedigirOrientacaoEntrada": {
+        "type": "object",
+        "properties": {
+          "conteudo": {
+            "$ref": "#/components/schemas/ConteudoDaOrientacaoEntrada"
+          }
+        },
+        "required": [
+          "conteudo"
+        ],
+        "description": "Substitui o rascunho aberto ou, se não houver, abre a próxima versão. A publicada não muda."
+      },
+      "PublicarOrientacaoEntrada": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "A versão do rascunho revisado"
+          }
+        },
+        "required": [
+          "versao"
+        ]
+      },
+      "RetirarOrientacaoEntrada": {
+        "type": "object",
+        "properties": {
+          "motivo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "motivo"
+        ]
+      },
+      "VersaoHistoricaDaOrientacao": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/VersaoDaOrientacao"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "orientacaoId": {
+                "type": "string"
+              },
+              "requisitoId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "orientacaoId",
+              "requisitoId"
+            ]
+          }
+        ]
+      },
+      "OrientacaoDaPendencia": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "orientacao"
+                ]
+              },
+              "requisitoId": {
+                "type": "string"
+              },
+              "orientacaoId": {
+                "type": "string"
+              },
+              "versao": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/VersaoDaOrientacao"
+                  },
+                  {
+                    "description": "Versão publicada entregue; guarde orientacaoId + versao.versao"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "tipo",
+              "requisitoId",
+              "orientacaoId",
+              "versao"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "sem-orientacao-confiavel"
+                ]
+              },
+              "requisitoId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Nulo em item avulso"
+              },
+              "motivo": {
+                "type": "string",
+                "enum": [
+                  "ausente",
+                  "conflito"
+                ]
+              },
+              "encaminhamento": {
+                "type": "string",
+                "enum": [
+                  "humano"
+                ]
+              }
+            },
+            "required": [
+              "tipo",
+              "requisitoId",
+              "motivo",
+              "encaminhamento"
+            ]
+          }
+        ],
+        "description": "Orientação publicada que vale para o perfil e a região da ficha. Sem conteúdo publicado aplicável, ou com duas orientações igualmente específicas (conflito), não há orientação confiável: encaminhar a uma pessoa."
       },
       "AvaliacaoAmbiental": {
         "type": "object",
@@ -8475,6 +8944,567 @@
           },
           "404": {
             "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orientacoes": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Orientações de regularização do catálogo, com todas as versões",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "requisitoId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista por id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeOrientacoes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Cria a orientação de um requisito como rascunho na versão 1 (só administrador). Sem fonte é recusada",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarOrientacaoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrientacaoDeRegularizacao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUISITO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "FONTE_OBRIGATORIA, FONTE_INVALIDA, PASSOS_OBRIGATORIOS, SERVICO_OBRIGATORIO, CANAL_OBRIGATORIO, UF_INVALIDA, REGRA_INVALIDA ou outra entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orientacoes/{id}": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Uma orientação, com todas as versões",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Orientação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrientacaoDeRegularizacao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORIENTACAO_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orientacoes/{id}/rascunho": {
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Escreve o rascunho (só administrador): substitui o aberto ou abre a próxima versão; a publicada não muda",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedigirOrientacaoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Orientação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrientacaoDeRegularizacao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORIENTACAO_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "FONTE_OBRIGATORIA, FONTE_INVALIDA, PASSOS_OBRIGATORIOS, SERVICO_OBRIGATORIO, CANAL_OBRIGATORIO, UF_INVALIDA, REGRA_INVALIDA ou outra entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orientacoes/{id}/publicacao": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Publica o rascunho revisado (só administrador); quem publica fica como revisor. A versão publicada antes é retirada",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicarOrientacaoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Orientação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrientacaoDeRegularizacao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORIENTACAO_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VERSAO_DESATUALIZADA: o rascunho aberto é outra versão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "SEM_RASCUNHO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orientacoes/{id}/retirada": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Tira a versão publicada do atendimento (só administrador); ela fica no histórico",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetirarOrientacaoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Orientação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrientacaoDeRegularizacao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORIENTACAO_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "SEM_VERSAO_PUBLICADA ou MOTIVO_OBRIGATORIO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orientacoes/{id}/versoes/{versao}": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Uma versão do histórico: identifica o conteúdo entregue com orientacaoId + versao",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "versao",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersaoHistoricaDaOrientacao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORIENTACAO_NAO_ENCONTRADA ou VERSAO_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/checklist/itens/{itemId}/orientacao": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Como resolver a pendência: orientação publicada que vale para o perfil e a região da ficha, ou encaminhamento humano",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "itemId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Orientação publicada (com a versão) ou sem orientação confiável",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrientacaoDaPendencia"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FICHA_NAO_ENCONTRADA ou ITEM_NAO_ENCONTRADO",
             "content": {
               "application/json": {
                 "schema": {

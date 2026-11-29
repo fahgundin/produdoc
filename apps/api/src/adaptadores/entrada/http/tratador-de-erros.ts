@@ -26,6 +26,8 @@ const STATUS_DA_APLICACAO: Record<ErroDeAplicacao['codigo'], number> = {
   BOAS_VINDAS_JA_ENVIADAS: 409,
   REQUISITO_NAO_ENCONTRADO: 404,
   MODELO_NAO_ENCONTRADO: 404,
+  ORIENTACAO_NAO_ENCONTRADA: 404,
+  VERSAO_NAO_ENCONTRADA: 404,
   INSTITUICAO_NAO_CADASTRADA: 404,
 };
 
@@ -37,7 +39,11 @@ const NAO_ENCONTRADO_NO_DOMINIO = new Set([
   'AVALIACAO_AMBIENTAL_NAO_ENCONTRADA',
 ]);
 /** Erros de domínio em que outra ação chegou antes (409). */
-const CONFLITO_NO_DOMINIO = new Set(['LEAD_INDISPONIVEL', 'LEAD_JA_ATRIBUIDO']);
+const CONFLITO_NO_DOMINIO = new Set([
+  'LEAD_INDISPONIVEL',
+  'LEAD_JA_ATRIBUIDO',
+  'VERSAO_DESATUALIZADA',
+]);
 
 export function tratarErro(
   erro: FastifyError | Error,

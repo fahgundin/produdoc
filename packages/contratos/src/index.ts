@@ -1,5 +1,6 @@
 export * from './fichas';
 export * from './checklist';
+export * from './orientacoes';
 export * from './acoes';
 export * from './impedimentos';
 export * from './avaliacoes-ambientais';

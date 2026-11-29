@@ -46,6 +46,15 @@ import {
   ConfirmarDadoCadastral,
   ConsultarFicha,
   ConsultarModelo,
+  ConsultarOrientacao,
+  ConsultarVersaoDaOrientacao,
+  CriarOrientacao,
+  ListarOrientacoes,
+  OrientadorDePendencias,
+  OrientarPendenciaDaFicha,
+  PublicarOrientacao,
+  RedigirOrientacao,
+  RetirarOrientacao,
   ConsultarRequisito,
   CriarFicha,
   EnviarBoasVindas,
@@ -104,6 +113,7 @@ import { rotasDeImpedimentos } from './adaptadores/entrada/http/rotas-impediment
 import { rotasDeAvaliacoesAmbientais } from './adaptadores/entrada/http/rotas-avaliacoes-ambientais';
 import { rotasDeDebug } from './adaptadores/entrada/http/rotas-debug';
 import { rotasDoCatalogo } from './adaptadores/entrada/http/rotas-catalogo';
+import { rotasDasOrientacoes } from './adaptadores/entrada/http/rotas-orientacoes';
 import { rotasDoChecklist } from './adaptadores/entrada/http/rotas-checklist';
 import { rotasDeFichas } from './adaptadores/entrada/http/rotas-fichas';
 import { rotasDeLeads } from './adaptadores/entrada/http/rotas-leads';
@@ -706,6 +716,19 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       situacaoDoModelo: new AlterarSituacaoDoModelo(d.requisitos, d.relogio),
       listarModelos: new ListarModelos(d.requisitos),
       consultarModelo: new ConsultarModelo(d.requisitos),
+    });
+    rotasDasOrientacoes(painel, {
+      criarOrientacao: new CriarOrientacao(d.requisitos, d.ids, d.relogio),
+      redigirOrientacao: new RedigirOrientacao(d.requisitos, d.relogio),
+      publicarOrientacao: new PublicarOrientacao(d.requisitos, d.relogio),
+      retirarOrientacao: new RetirarOrientacao(d.requisitos, d.relogio),
+      listarOrientacoes: new ListarOrientacoes(d.requisitos),
+      consultarOrientacao: new ConsultarOrientacao(d.requisitos),
+      consultarVersao: new ConsultarVersaoDaOrientacao(d.requisitos),
+      orientarPendencia: new OrientarPendenciaDaFicha(
+        acesso,
+        new OrientadorDePendencias(d.requisitos),
+      ),
     });
   });
 
