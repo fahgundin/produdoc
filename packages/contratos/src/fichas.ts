@@ -67,6 +67,10 @@ export const FichaDetalheSchema = FichaResumoSchema.extend({
   eventos: z
     .array(EventoDaFichaSchema)
     .openapi({ description: 'Linha do tempo, do mais antigo ao mais novo' }),
+  botPausadoAte: z.iso.datetime().nullable().optional().openapi({
+    description:
+      'Até quando o bot não responde porque um técnico está conversando (#124); `null` se devolvido ou se ninguém escreveu. Pode estar no passado. A API sempre envia o campo.',
+  }),
   validacao: RelatorioDeValidacaoSchema.nullable().optional().openapi({
     description:
       'Relatório do validador anexado ao lead (#26); `null` enquanto a ficha não foi validada. A API sempre envia o campo.',

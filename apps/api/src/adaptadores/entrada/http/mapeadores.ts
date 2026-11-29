@@ -110,6 +110,7 @@ export const paraDetalhe = (f: FichaFamilia): FichaDetalheDto => ({
   dadosCadastrais: paraDadosCadastrais(f.dados, f.consentiu),
   camposSemResposta: f.camposSemResposta,
   eventos: f.eventos.map(evento),
+  botPausadoAte: f.fimDaPausaDoBot?.toISOString() ?? null,
   validacao: f.validacao ? relatorio(f.validacao) : null,
   criadaEm: f.criadaEm.toISOString(),
 });

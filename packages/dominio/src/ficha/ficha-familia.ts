@@ -63,6 +63,9 @@ export type CampoDaColeta = (typeof CAMPOS_DA_COLETA)[number];
 /** Resposta que não se entende: a pergunta se repete uma vez e depois é pulada. */
 const TENTATIVAS_POR_PERGUNTA = 2;
 
+/** Sem mensagem do técnico por este tempo, o bot volta a atender (#124). */
+export const HORAS_DE_PAUSA_DO_BOT = 24;
+
 /** Quantas mensagens se guardam, no máximo, antes da resposta ao consentimento. */
 const MAXIMO_DE_RELATOS_RETIDOS = 3;
 
@@ -133,6 +136,7 @@ export interface FotoDaFicha {
   devolutivaPendente?: NomeDoCampo[];
   coleta?: EstadoDaColeta;
   relatosRetidos?: RelatoRetido[];
+  botDevolvidoEm?: Date;
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
   criadaEm: Date;
@@ -147,6 +151,7 @@ export type SituacaoDoChecklist = 'com-a-familia' | 'aguardando-conferencia' | '
 
 export class FichaFamilia {
   private _opcoesDosArquivos: string[] | undefined;
+  private _botDevolvidoEm: Date | undefined;
 
   private constructor(
     readonly id: string,
@@ -282,6 +287,7 @@ export class FichaFamilia {
       foto.coleta ? { ...foto.coleta, puladas: [...foto.coleta.puladas] } : { puladas: [] },
       [...(foto.relatosRetidos ?? [])],
     );
+    ficha._botDevolvidoEm = foto.botDevolvidoEm;
     ficha._opcoesDosArquivos = foto.opcoesDosArquivos ? [...foto.opcoesDosArquivos] : undefined;
     return ficha;
   }
@@ -897,8 +903,35 @@ export class FichaFamilia {
       texto: Cpf.mascararEmTexto(conteudo),
       automatica: false,
     });
+    // Quem assumiu a conversa encerra a pergunta do bot: um "sim" depois não confirma nada.
+    this._devolutivaPendente = [];
+    this._botDevolvidoEm = undefined;
     this._atualizadaEm = agora;
     return conteudo;
+  }
+
+  /**
+   * Até quando o bot fica calado porque um técnico está conversando (#124): 24 horas depois da última
+   * mensagem de uma pessoa. `undefined` se ninguém escreveu ou se a conversa foi devolvida ao bot.
+   */
+  get fimDaPausaDoBot(): Date | undefined {
+    for (let i = this._eventos.length - 1; i >= 0; i--) {
+      const e = this._eventos[i]!;
+      if (e.tipo !== 'mensagem-enviada' || e.automatica) continue;
+      if (this._botDevolvidoEm && this._botDevolvidoEm >= e.em) return undefined;
+      return new Date(e.em.getTime() + HORAS_DE_PAUSA_DO_BOT * 3_600_000);
+    }
+    return undefined;
+  }
+
+  botPausado(agora: Date): boolean {
+    const fim = this.fimDaPausaDoBot;
+    return !!fim && agora < fim;
+  }
+
+  devolverAoBot(agora: Date): void {
+    this._botDevolvidoEm = agora;
+    this._atualizadaEm = agora;
   }
 
   /**
@@ -982,6 +1015,7 @@ export class FichaFamilia {
       ...(this._coleta.puladas.length || this._coleta.falha
         ? { coleta: { ...this._coleta, puladas: [...this._coleta.puladas] } }
         : {}),
+      ...(this._botDevolvidoEm ? { botDevolvidoEm: this._botDevolvidoEm } : {}),
       ...(this._relatosRetidos.length ? { relatosRetidos: [...this._relatosRetidos] } : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,

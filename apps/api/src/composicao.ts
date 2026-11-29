@@ -42,6 +42,7 @@ import {
   type LeituraDeAudio,
   RegistrarRelatoDoAgricultor,
   ResponderAoAgricultor,
+  DevolverAoBot,
   RevisarModelo,
   RevisarRequisito,
   type CifradorDeSenha,
@@ -571,6 +572,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       mudarEtapa: new MudarEtapa(acesso, d.relogio),
       atribuirFicha: new AtribuirFicha(acesso, d.usuarios, d.relogio),
       responderAoAgricultor: new ResponderAoAgricultor(acesso, d.mensageiro, d.relogio),
+      devolverAoBot: new DevolverAoBot(acesso, d.relogio),
       listarAcessos: new ListarAcessosDaFicha(acesso, d.trilha),
       checarEmbargo: new ChecarEmbargoDaFicha(
         acesso,

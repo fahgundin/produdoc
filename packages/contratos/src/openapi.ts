@@ -48,7 +48,7 @@ import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '3.5.0';
+export const VERSAO_DO_CONTRATO = '3.7.0';
 
 const erro = (description: string) => ({
   description,
@@ -580,6 +580,21 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       },
       404: erro('Não encontrada'),
       422: erro('MENSAGEM_VAZIA, MENSAGEM_LONGA_DEMAIS ou entrada inválida'),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/bot/retomar',
+    tags: ['Painel'],
+    summary: 'Intermediário devolve a conversa ao bot, que volta a responder à família',
+    request: { params: IdDaFicha },
+    responses: {
+      200: {
+        description: 'Ficha com o bot retomado',
+        content: { 'application/json': { schema: FichaDetalheSchema } },
+      },
+      404: erro('Não encontrada'),
     },
   });
 

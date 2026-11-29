@@ -20,6 +20,7 @@ interface Props {
   usuarioId: string;
   aoAtualizar: (itemId: string, situacao: SituacaoDeDocumentoDto, observacao?: string) => void;
   aoResponder: (texto: string) => Promise<boolean>;
+  aoDevolverAoBot: () => void;
   aoVoltar: () => void;
 }
 
@@ -33,6 +34,7 @@ export function FichaDaFamilia({
   usuarioId,
   aoAtualizar,
   aoResponder,
+  aoDevolverAoBot,
   aoVoltar,
 }: Props) {
   const [ajuste, setAjuste] = useState<ComponentProps<typeof AjustesDoChecklist>['acao']>();
@@ -56,6 +58,15 @@ export function FichaDaFamilia({
       {ficha.aguardandoResposta && (
         <p role="status" className="aviso-sem-resposta">
           Esta família pediu ajuda e ainda não foi respondida por uma pessoa.
+        </p>
+      )}
+      {ficha.botPausadoAte && new Date(ficha.botPausadoAte) > new Date() && (
+        <p role="status">
+          O bot está pausado nesta conversa até{' '}
+          {new Date(ficha.botPausadoAte).toLocaleString('pt-BR')}.{' '}
+          <button type="button" onClick={aoDevolverAoBot}>
+            Devolver ao bot
+          </button>
         </p>
       )}
       <DadosDaFamilia

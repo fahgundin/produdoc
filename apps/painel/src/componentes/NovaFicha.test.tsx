@@ -57,6 +57,7 @@ const apiFalsa = (): ClienteApi => {
     buscarFicha: vi.fn().mockResolvedValue(detalheDaCriada),
     atualizarDocumento: vi.fn(),
     responderAoAgricultor: vi.fn(),
+    devolverAoBot: vi.fn(),
     criarFicha: vi.fn().mockImplementation(async () => {
       fila.push(resumoDaCriada);
       return detalheDaCriada;
