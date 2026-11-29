@@ -11,6 +11,7 @@ describe('contratos', () => {
         .filter((p) => !p.startsWith('/debug/'))
         .sort(),
     ).toEqual([
+      '/colegas',
       '/fichas',
       '/fichas/{id}',
       '/fichas/{id}/acessos',
@@ -30,6 +31,10 @@ describe('contratos', () => {
       '/fichas/{id}/etapa',
       '/fichas/{id}/mensagens',
 
+      '/leads',
+      '/leads/{id}/assumir',
+      '/leads/{id}/atribuicao',
+      '/leads/{id}/descartar',
       '/modelos-de-checklist',
       '/modelos-de-checklist/{id}',
       '/modelos-de-checklist/{id}/situacao',

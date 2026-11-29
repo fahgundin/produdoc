@@ -7,7 +7,7 @@ interface Props {
   usuarioId: string;
 }
 
-const quando = (iso: string) =>
+export const quando = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', {
     dateStyle: 'short',
     timeStyle: 'short',

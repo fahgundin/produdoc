@@ -79,6 +79,28 @@ export class RepositorioDeFichasPostgres implements RepositorioDeFichas {
     );
   }
 
+  async salvarLead(
+    ficha: FichaFamilia,
+    intermediarioAnterior: string | undefined,
+  ): Promise<boolean> {
+    const foto = ficha.foto();
+    // A condição vai no próprio update: o banco serializa quem disputa a mesma linha.
+    const { rowCount } = await this.pool.query(
+      `update fichas set etapa = $2, instituicao_id = $3, documento = $4, atualizada_em = $5
+       where id = $1 and etapa = 'novo-lead'
+         and documento->>'intermediarioId' is not distinct from $6::text`,
+      [
+        foto.id,
+        foto.etapa,
+        foto.instituicaoId ?? null,
+        JSON.stringify(foto),
+        foto.atualizadaEm,
+        intermediarioAnterior ?? null,
+      ],
+    );
+    return rowCount === 1;
+  }
+
   async buscarPorId(id: string): Promise<FichaFamilia | undefined> {
     const { rows } = await this.pool.query('select documento from fichas where id = $1', [id]);
     return rows[0] ? paraFicha(rows[0].documento) : undefined;
@@ -162,6 +184,14 @@ export class RepositorioDeUsuariosPostgres implements RepositorioDeUsuarios {
       [email],
     );
     return rows[0] ? paraUsuario(rows[0]) : undefined;
+  }
+
+  async listarDaInstituicao(instituicaoId: string): Promise<Usuario[]> {
+    const { rows } = await this.pool.query<LinhaDeUsuario>(
+      'select * from usuarios where instituicao_id = $1 order by nome, id',
+      [instituicaoId],
+    );
+    return rows.map(paraUsuario);
   }
 }
 

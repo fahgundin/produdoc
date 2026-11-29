@@ -60,6 +60,18 @@ export class RepositorioDeFichasEmMemoria implements RepositorioDeFichas {
     this.fotos.set(ficha.id, copiar(ficha.foto()));
   }
 
+  async salvarLead(
+    ficha: FichaFamilia,
+    intermediarioAnterior: string | undefined,
+  ): Promise<boolean> {
+    const atual = this.fotos.get(ficha.id);
+    if (atual?.etapa !== 'novo-lead' || atual.intermediarioId !== intermediarioAnterior) {
+      return false;
+    }
+    this.fotos.set(ficha.id, copiar(ficha.foto()));
+    return true;
+  }
+
   async buscarPorId(id: string): Promise<FichaFamilia | undefined> {
     const foto = this.fotos.get(id);
     return foto ? FichaFamilia.restaurar(copiar(foto)) : undefined;
@@ -224,6 +236,13 @@ export class RepositorioDeUsuariosEmMemoria implements RepositorioDeUsuarios {
   async buscarPorEmail(email: string): Promise<Usuario | undefined> {
     const f = [...this.fotos.values()].find((u) => u.email === email);
     return f ? Usuario.restaurar({ ...f }) : undefined;
+  }
+
+  async listarDaInstituicao(instituicaoId: string): Promise<Usuario[]> {
+    return [...this.fotos.values()]
+      .filter((u) => u.instituicaoId === instituicaoId)
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+      .map((f) => Usuario.restaurar({ ...f }));
   }
 }
 

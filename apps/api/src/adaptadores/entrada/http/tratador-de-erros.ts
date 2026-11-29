@@ -29,6 +29,8 @@ const STATUS_DA_APLICACAO: Record<ErroDeAplicacao['codigo'], number> = {
 
 /** Erros de domínio que são "não encontrado" (o padrão do domínio é 422). */
 const NAO_ENCONTRADO_NO_DOMINIO = new Set(['ITEM_NAO_ENCONTRADO']);
+/** Erros de domínio em que outra ação chegou antes (409). */
+const CONFLITO_NO_DOMINIO = new Set(['LEAD_INDISPONIVEL']);
 
 export function tratarErro(
   erro: FastifyError | Error,
@@ -43,10 +45,12 @@ export function tratarErro(
     });
   }
   if (erro instanceof ErroDeDominio) {
-    return enviar(NAO_ENCONTRADO_NO_DOMINIO.has(erro.codigo) ? 404 : 422, {
-      codigo: erro.codigo,
-      mensagem: erro.message,
-    });
+    const status = NAO_ENCONTRADO_NO_DOMINIO.has(erro.codigo)
+      ? 404
+      : CONFLITO_NO_DOMINIO.has(erro.codigo)
+        ? 409
+        : 422;
+    return enviar(status, { codigo: erro.codigo, mensagem: erro.message });
   }
   if (erro instanceof ZodError) {
     return enviar(422, {

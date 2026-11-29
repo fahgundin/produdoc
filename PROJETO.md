@@ -118,7 +118,7 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
 - [x] Formulário de criação de ficha no painel, com convite opcional ao WhatsApp (só com consentimento confirmado)
 - [x] Lead e acompanhamento do cadastro: etapas, atribuição à instituição e linha do tempo (domínio e API)
 - [x] Dados cadastrais da família com origem e confirmação de cada campo (domínio e API)
-- [ ] Caixa de leads: qualificar, atribuir, descartar (#17)
+- [x] Caixa de leads no painel: assumir, atribuir a colega, descartar com motivo e destaque de quem está sem responsável (#17)
 - [x] Cadastro de regulamentações e modelos de checklist; ajustes e prévia na ficha (#5, #25)
 - [ ] Agente de IA validador do lead (#26) e roteamento do lead (#27)
 - [x] Linha do tempo da ficha (mensagens, etapa, documento e campo) e resposta ao agricultor pelo painel

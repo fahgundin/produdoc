@@ -22,6 +22,8 @@ interface Props {
   aoResponder: (texto: string) => Promise<boolean>;
   aoDevolverAoBot: () => void;
   aoVoltar: () => void;
+  /** De onde a ficha foi aberta (padrão: a fila). */
+  rotuloDeVoltar?: string;
 }
 
 /** Ficha completa: o intermediário vê todos os documentos (o agricultor só vê o próximo passo). */
@@ -36,6 +38,7 @@ export function FichaDaFamilia({
   aoResponder,
   aoDevolverAoBot,
   aoVoltar,
+  rotuloDeVoltar = '← Voltar para a fila',
 }: Props) {
   const [ajuste, setAjuste] = useState<ComponentProps<typeof AjustesDoChecklist>['acao']>();
   const mudar = (itemId: string, situacao: SituacaoDeDocumentoDto) => {
@@ -48,7 +51,7 @@ export function FichaDaFamilia({
   return (
     <section>
       <button type="button" onClick={aoVoltar}>
-        ← Voltar para a fila
+        {rotuloDeVoltar}
       </button>
       <h2>{ficha.nomeResponsavel}</h2>
       <p>

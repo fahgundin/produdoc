@@ -189,6 +189,73 @@ describe('cliente da API', () => {
     });
   });
 
+  describe('caixa de leads', () => {
+    const chamada = (metodo: string, corpo?: unknown) => ({
+      ...(metodo === 'GET' ? {} : { method: metodo }),
+      ...(corpo ? { body: JSON.stringify(corpo) } : {}),
+      headers: { 'content-type': 'application/json' },
+    });
+    const ficha = {
+      id: 'f 1',
+      nomeResponsavel: 'Ana Teste',
+      municipio: 'Poconé',
+      uf: 'MT',
+      origem: 'whatsapp',
+      progresso: 0,
+      proximoPasso: null,
+      etapa: 'em-conferencia',
+      aguardandoResposta: false,
+      instituicaoId: 'coop',
+      intermediarioId: 'u1',
+      atualizadaEm: '2026-11-28T12:00:00.000Z',
+      telefone: '5565999990001',
+      cpfMascarado: null,
+      checklist: { modeloId: null, itens: [], historico: [] },
+      dadosCadastrais: {},
+      eventos: [],
+      criadaEm: '2026-11-28T12:00:00.000Z',
+    };
+
+    it('lista leads e colegas validando as respostas', async () => {
+      const buscar = vi
+        .fn()
+        .mockResolvedValueOnce(resposta(200, { diasParaAlerta: 3, itens: [] }))
+        .mockResolvedValueOnce(resposta(200, { itens: [{ id: 'u1', nome: 'Técnica' }] }));
+      const api = criarClienteHttp({ buscar });
+      expect(await api.listarLeads()).toEqual({ diasParaAlerta: 3, itens: [] });
+      expect(await api.listarColegas()).toEqual([{ id: 'u1', nome: 'Técnica' }]);
+      expect(buscar).toHaveBeenNthCalledWith(1, '/api/leads', chamada('GET'));
+      expect(buscar).toHaveBeenNthCalledWith(2, '/api/colegas', chamada('GET'));
+    });
+
+    it('rejeita lead fora do contrato', async () => {
+      const buscar = vi
+        .fn()
+        .mockResolvedValue(resposta(200, { diasParaAlerta: 3, itens: [{ id: 'f1' }] }));
+      await expect(criarClienteHttp({ buscar }).listarLeads()).rejects.toThrow();
+    });
+
+    it('assumir, descartar e atribuir chamam as rotas do contrato', async () => {
+      const buscar = vi.fn().mockResolvedValue(resposta(200, ficha));
+      const api = criarClienteHttp({ buscar });
+      await api.assumirLead('f 1');
+      await api.descartarLead('f 1', 'Contato repetido');
+      await api.atribuirLead('f 1', 'u2');
+      // Corpo vazio, mas presente: a API recusa POST com content-type JSON e sem corpo.
+      expect(buscar).toHaveBeenNthCalledWith(1, '/api/leads/f%201/assumir', chamada('POST', {}));
+      expect(buscar).toHaveBeenNthCalledWith(
+        2,
+        '/api/leads/f%201/descartar',
+        chamada('POST', { motivo: 'Contato repetido' }),
+      );
+      expect(buscar).toHaveBeenNthCalledWith(
+        3,
+        '/api/leads/f%201/atribuicao',
+        chamada('POST', { intermediarioId: 'u2' }),
+      );
+    });
+  });
+
   describe('linha do tempo tolerante a variantes novas do contrato', () => {
     const fichaCom = (eventos: unknown[]) => ({
       id: 'f1',

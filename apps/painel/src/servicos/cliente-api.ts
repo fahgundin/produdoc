@@ -21,9 +21,13 @@ import {
   EventoDaFichaSchema,
   FichaDetalheSchema,
   ListaDeFichasSchema,
+  ListaDeColegasSchema,
+  ListaDeLeadsSchema,
   SessaoSchema,
   UsuarioSchema,
   type BoasVindasEnviadasDto,
+  type ColegaDto,
+  type ListaDeLeadsDto,
   type CriarFichaEntradaDto,
   type FichaAposAtualizarDocumentoDto,
   type FichaDetalheDto,
@@ -124,6 +128,15 @@ export interface ClienteApi {
   /** Responde ao agricultor pelo mesmo número do WhatsApp; devolve a ficha com a linha do tempo atualizada. */
   responderAoAgricultor(id: string, texto: string): Promise<FichaDetalheDto>;
   devolverAoBot(id: string): Promise<FichaDetalheDto>;
+  /** Caixa de leads visível a quem está logado. */
+  listarLeads(): Promise<ListaDeLeadsDto>;
+  /** Assume o lead: quem está logado passa a responder e a ficha vai para conferência. */
+  assumirLead(id: string): Promise<FichaDetalheDto>;
+  /** Encerra o lead; o motivo é obrigatório. */
+  descartarLead(id: string, motivo: string): Promise<FichaDetalheDto>;
+  /** Define quem vai atender o lead (colega: só o administrador); ele continua na caixa. */
+  atribuirLead(id: string, intermediarioId: string): Promise<FichaDetalheDto>;
+  listarColegas(): Promise<ColegaDto[]>;
 }
 
 type Armazenamento = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -265,6 +278,16 @@ export function criarClienteHttp(
     ouvirAudio: async (id, campo) => (await requisitar(`${dado(id, campo)}/audio`)).blob(),
     devolverAoBot: async (id) =>
       lerFicha(await pedir(`/fichas/${encodeURIComponent(id)}/bot/retomar`, { method: 'POST' })),
+    listarLeads: async () => ListaDeLeadsSchema.parse(await pedir('/leads')),
+    assumirLead: async (id) =>
+      lerFicha(await enviar(caminhoDoItem('/leads', id) + '/assumir', 'POST', {})),
+    descartarLead: async (id, motivo) =>
+      lerFicha(await enviar(caminhoDoItem('/leads', id) + '/descartar', 'POST', { motivo })),
+    atribuirLead: async (id, intermediarioId) =>
+      lerFicha(
+        await enviar(caminhoDoItem('/leads', id) + '/atribuicao', 'POST', { intermediarioId }),
+      ),
+    listarColegas: async () => ListaDeColegasSchema.parse(await pedir('/colegas')).itens,
     responderAoAgricultor: async (id, texto) =>
       lerFicha(
         await pedir(`/fichas/${encodeURIComponent(id)}/mensagens`, {

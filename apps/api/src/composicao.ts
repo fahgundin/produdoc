@@ -8,7 +8,12 @@ import {
   AlterarSituacaoDoModelo,
   AlterarSituacaoDoRequisito,
   AtenderMensagemWhatsApp,
+  AssumirLead,
   AtribuirFicha,
+  AtribuirLead,
+  DescartarLead,
+  ListarColegas,
+  ListarLeads,
   AtualizarDocumento,
   ChecarEmbargoDaFicha,
   EnviarRespostas,
@@ -77,6 +82,7 @@ import { rotasDeDebug } from './adaptadores/entrada/http/rotas-debug';
 import { rotasDoCatalogo } from './adaptadores/entrada/http/rotas-catalogo';
 import { rotasDoChecklist } from './adaptadores/entrada/http/rotas-checklist';
 import { rotasDeFichas } from './adaptadores/entrada/http/rotas-fichas';
+import { rotasDeLeads } from './adaptadores/entrada/http/rotas-leads';
 import { registrarResultado, rotasDoWhatsApp } from './adaptadores/entrada/http/rotas-whatsapp';
 import { exigirSessao, rotasDeSessao } from './adaptadores/entrada/http/sessao';
 import { tratarErro } from './adaptadores/entrada/http/tratador-de-erros';
@@ -275,6 +281,7 @@ export interface Dependencias {
   /** Respostas ao agricultor, gravadas antes do envio (#47). */
   caixaDeSaida: CaixaDeSaida;
   tentativas: ConfigDasTentativas;
+  leads: ConfigDosLeads;
   relogio: Relogio;
   ids: GeradorDeId;
   /** Segredo que a Evolution manda no cabeçalho `x-webhook-secret`; vazio recusa tudo. */
@@ -321,6 +328,26 @@ export function configDasTentativas(env: Record<string, string | undefined>): Co
     varreduraMs: inteiro('ENTRADA_VARREDURA_SEGUNDOS', 30) * 1000,
     simultaneas: inteiro('ENTRADA_SIMULTANEAS', 2),
     avisos,
+  };
+}
+
+export interface ConfigDosLeads {
+  /** `LEADS_DIAS_SEM_RESPONSAVEL`: a caixa de leads destaca quem espera mais que isso (padrão 3). */
+  diasSemResponsavel: number;
+  avisos: string[];
+}
+
+export function configDosLeads(env: Record<string, string | undefined>): ConfigDosLeads {
+  const padrao = 3;
+  const bruto = env.LEADS_DIAS_SEM_RESPONSAVEL;
+  if (bruto === undefined || bruto === '') return { diasSemResponsavel: padrao, avisos: [] };
+  const n = Number(bruto);
+  if (Number.isInteger(n) && n >= 1) return { diasSemResponsavel: n, avisos: [] };
+  return {
+    diasSemResponsavel: padrao,
+    avisos: [
+      `LEADS_DIAS_SEM_RESPONSAVEL="${bruto}" é inválido (inteiro maior ou igual a 1): usando ${padrao}.`,
+    ],
   };
 }
 
@@ -456,6 +483,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     caixaDeEntrada: new CaixaDeEntradaEmMemoria(),
     caixaDeSaida: new CaixaDeSaidaEmMemoria(),
     tentativas: configDasTentativas(process.env),
+    leads: configDosLeads(process.env),
     repositorio: new RepositorioDeFichasEmMemoria(),
     requisitos: new RepositorioDeRequisitosEmMemoria(),
     usuarios: new RepositorioDeUsuariosEmMemoria(),
@@ -506,6 +534,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
   registro.log = app.log;
   for (const aviso of d.embargos.avisos) app.log.warn(aviso);
   for (const aviso of d.tentativas.avisos) app.log.warn(aviso);
+  for (const aviso of d.leads.avisos) app.log.warn(aviso);
   app.setErrorHandler(tratarErro);
   app.get('/saude', async () => ({ ok: true }));
 
@@ -582,6 +611,13 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
         d.relogio,
         d.politicaDeEmbargo,
       ),
+    });
+    rotasDeLeads(painel, {
+      listarLeads: new ListarLeads(d.repositorio, d.relogio, d.leads.diasSemResponsavel),
+      assumirLead: new AssumirLead(acesso, d.relogio),
+      atribuirLead: new AtribuirLead(acesso, d.usuarios, d.relogio),
+      descartarLead: new DescartarLead(acesso, d.relogio),
+      listarColegas: new ListarColegas(d.usuarios),
     });
     rotasDoChecklist(painel, {
       montarChecklist: new MontarChecklistDaFicha(acesso, montador, d.relogio),
