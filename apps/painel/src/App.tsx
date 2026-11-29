@@ -6,12 +6,14 @@ import type {
 } from '@produdoc/contratos';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import logo from '../../../docs/identidade-visual/logo-produdoc.png';
+import { LogOut, Plus } from 'lucide-react';
 import { CaixaDeLeads } from './componentes/CaixaDeLeads';
 import { CatalogoChecklist } from './componentes/CatalogoChecklist';
 import { FichaDaFamilia } from './componentes/FichaDaFamilia';
 import { FilaDeFichas } from './componentes/FilaDeFichas';
 import { FiltroDePendencias } from './componentes/FiltroDePendencias';
 import { mensagemDeConclusao, NovaFicha } from './componentes/NovaFicha';
+import { Navegacao, type Vista } from './componentes/Navegacao';
 import { TelaDeEntrada } from './componentes/TelaDeEntrada';
 import {
   ErroDaApi,
@@ -43,7 +45,23 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
     setFiltro({});
     setFila(null);
   }, []);
-  const [vista, setVista] = useState<'fichas' | 'leads' | 'catalogo'>('fichas');
+  const [vista, setVista] = useState<Vista>('fichas');
+  const [recolhida, setRecolhida] = useState(() => {
+    try {
+      return window.localStorage.getItem('produdoc.menu-recolhido') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const alternarMenu = () =>
+    setRecolhida((atual) => {
+      try {
+        window.localStorage.setItem('produdoc.menu-recolhido', atual ? '0' : '1');
+      } catch {
+        // Sem armazenamento (modo privado): o menu só não lembra a escolha.
+      }
+      return !atual;
+    });
   const [aberta, setAbertaNoEstado] = useState<FichaDetalheDto | null>(null);
   // Id da ficha aberta agora: resposta que chega depois de o usuário voltar ou abrir outra ficha é descartada.
   const abertaId = useRef<string | null>(null);
@@ -173,8 +191,16 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
   };
 
   /** O catálogo preserva a ficha aberta; entrar ou sair da caixa de leads a fecha. */
-  const irPara = (destino: typeof vista) => {
+  const irPara = (destino: Vista) => {
     pedidoDeAbertura.current += 1;
+    if (destino === 'fichas' && vista === 'fichas' && abertaId.current) {
+      // Já nas fichas, com uma ficha aberta: o item do menu leva de volta à fila.
+      setAberta(null);
+      setAviso(null);
+      void recarregar();
+      setErro(null);
+      return;
+    }
     if (destino === 'leads' || (vista === 'leads' && destino === 'fichas')) {
       setAberta(null);
       if (destino === 'fichas') void recarregar();
@@ -183,16 +209,31 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
     setErro(null);
   };
 
+  const iniciais = usuario.nome
+    .split(/\s+/)
+    .filter((p) => /^\p{L}/u.test(p))
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('');
+
   return (
-    <div className="app">
-      <header className="topbar">
-        <img className="logo-do-topo" src={logo} alt="ProduDoc" />
-        <p className="usuario">
-          <span>
-            {usuario.nome} · {usuario.instituicaoId}
+    <div className="min-h-screen md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_1fr]">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-pd-border bg-white px-4 py-2 md:col-start-2 md:px-6">
+        <img className="block h-16 w-auto max-md:h-12" src={logo} alt="ProduDoc" />
+        <div className="flex items-center gap-3 text-sm">
+          <span
+            aria-hidden
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-pd-green-soft text-sm font-semibold text-pd-green-dark"
+          >
+            {iniciais}
           </span>
+          <p className="m-0 flex min-w-0 flex-col break-words leading-tight">
+            <span className="font-medium text-pd-text">{usuario.nome}</span>
+            <span className="text-xs text-pd-text-muted">{usuario.instituicaoId}</span>
+          </p>
           <button
             type="button"
+            className="inline-flex items-center gap-2"
             onClick={() => {
               api.sair();
               setUsuario(null);
@@ -204,28 +245,20 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
               setConvite(null);
             }}
           >
+            <LogOut className="size-4" aria-hidden />
             Sair
           </button>
-        </p>
+        </div>
       </header>
-      <nav className="lateral" aria-label="Navegação principal">
-        <button
-          type="button"
-          className={vista === 'leads' ? 'ativo' : undefined}
-          onClick={() => irPara(vista === 'leads' ? 'fichas' : 'leads')}
-        >
-          {vista === 'leads' ? 'Voltar às fichas' : 'Caixa de leads'}
-        </button>
-        <button
-          type="button"
-          className={vista === 'catalogo' ? 'ativo' : undefined}
-          onClick={() => irPara(vista === 'catalogo' ? 'fichas' : 'catalogo')}
-        >
-          {vista === 'catalogo' ? 'Voltar às fichas' : 'Regulamentações e modelos'}
-        </button>
-      </nav>
+      <aside
+        className={`bg-pd-green-dark transition-[width] duration-200 motion-reduce:transition-none md:col-start-1 md:row-span-2 md:row-start-1 md:sticky md:top-0 md:h-screen ${
+          recolhida ? 'md:w-[4.5rem]' : 'md:w-64'
+        }`}
+      >
+        <Navegacao vista={vista} aoIr={irPara} recolhida={recolhida} aoAlternar={alternarMenu} />
+      </aside>
       <main>
-        <h1>Fichas das famílias</h1>
+        {vista !== 'catalogo' && (vista === 'fichas' || aberta) && <h1>Fichas das famílias</h1>}
         {erro && <p role="alert">{erro}</p>}
         {textoDoAviso && <p role="status">{textoDoAviso}</p>}
         {pendente && (
@@ -357,12 +390,13 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
               <p>
                 <button
                   type="button"
-                  className="primario"
+                  className="primario inline-flex items-center gap-2"
                   onClick={() => {
                     setAviso(null);
                     setCriando(true);
                   }}
                 >
+                  <Plus className="size-4" aria-hidden />
                   Nova família
                 </button>
               </p>

@@ -8,6 +8,7 @@ import {
   type ValorCadastralDto,
   type MembroEntradaDto,
 } from '@produdoc/contratos';
+import { Home } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ROTULO_CAMPO } from './rotulos';
 
@@ -321,97 +322,105 @@ export function DadosDaFamilia({
     }
   };
   return (
-    <section aria-labelledby="dados-cadastrais">
-      <h3 id="dados-cadastrais">Dados da família e da propriedade</h3>
-      {(Object.entries(ROTULO_CAMPO) as [NomeDoCampoDto, string][]).map(([nome, titulo]) => {
-        const campo = dados[nome];
-        const evidencia = campo?.evidenciaDeAudio;
-        return (
-          <article key={nome} className="campo-cadastral">
-            <h4>{titulo}</h4>
-            {campo ? (
-              <>
-                <div>{valorExibido(nome, campo.valor)}</div>
+    <section
+      aria-labelledby="dados-cadastrais"
+      className="rounded-xl border border-pd-border bg-white p-5 shadow-pd"
+    >
+      <h3 id="dados-cadastrais" className="mt-0 flex items-center gap-2">
+        <Home className="size-5" aria-hidden />
+        Dados da família e da propriedade
+      </h3>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {(Object.entries(ROTULO_CAMPO) as [NomeDoCampoDto, string][]).map(([nome, titulo]) => {
+          const campo = dados[nome];
+          const evidencia = campo?.evidenciaDeAudio;
+          return (
+            <article key={nome} className="campo-cadastral">
+              <h4>{titulo}</h4>
+              {campo ? (
+                <>
+                  <div>{valorExibido(nome, campo.valor)}</div>
+                  <p>
+                    <span className="selo-cadastral">{ORIGEM[campo.origem]}</span>{' '}
+                    <span className="selo-cadastral">{CONFIRMACAO[campo.confirmacao]}</span>
+                  </p>
+                  {campo.perguntarNovamente && (
+                    <p>
+                      <span className="selo selo-pendente">Marcado para perguntar novamente</span>
+                    </p>
+                  )}
+                  {campo.precisaRevisao && (
+                    <p>
+                      <span className="selo selo-pendente">Requer conferência</span>
+                    </p>
+                  )}
+                  {evidencia && <blockquote>{evidencia.transcricao}</blockquote>}
+                  {evidencia?.audioDisponivel && (
+                    <Player key={campo.registradoEm} ouvir={() => ouvir(nome)} />
+                  )}
+                  {campo.historico.length > 0 && (
+                    <details>
+                      <summary>Histórico de correções</summary>
+                      <ul>
+                        {campo.historico.map((h, i) => (
+                          <li key={i}>
+                            {ORIGEM[h.origem]} · {CONFIRMACAO[h.confirmacao]}
+                            {valorExibido(nome, h.valor)}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </>
+              ) : (
                 <p>
-                  <span className="selo-cadastral">{ORIGEM[campo.origem]}</span>{' '}
-                  <span className="selo-cadastral">{CONFIRMACAO[campo.confirmacao]}</span>
+                  {semResposta.includes(nome)
+                    ? 'Não informado: perguntado pelo WhatsApp, sem resposta'
+                    : 'Não informado'}
                 </p>
-                {campo.perguntarNovamente && (
-                  <p>
-                    <span className="selo selo-pendente">Marcado para perguntar novamente</span>
-                  </p>
-                )}
-                {campo.precisaRevisao && (
-                  <p>
-                    <span className="selo selo-pendente">Requer conferência</span>
-                  </p>
-                )}
-                {evidencia && <blockquote>{evidencia.transcricao}</blockquote>}
-                {evidencia?.audioDisponivel && (
-                  <Player key={campo.registradoEm} ouvir={() => ouvir(nome)} />
-                )}
-                {campo.historico.length > 0 && (
-                  <details>
-                    <summary>Histórico de correções</summary>
-                    <ul>
-                      {campo.historico.map((h, i) => (
-                        <li key={i}>
-                          {ORIGEM[h.origem]} · {CONFIRMACAO[h.confirmacao]}
-                          {valorExibido(nome, h.valor)}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </>
-            ) : (
-              <p>
-                {semResposta.includes(nome)
-                  ? 'Não informado: perguntado pelo WhatsApp, sem resposta'
-                  : 'Não informado'}
-              </p>
-            )}
-            {editando === nome ? (
-              <Editor
-                nome={nome}
-                campo={campo}
-                salvar={salvar}
-                cancelar={() => setEditando(undefined)}
-              />
-            ) : (
-              <>
-                <button
-                  type="button"
-                  disabled={aguardando || !!editando}
-                  onClick={() => setEditando(nome)}
-                >
-                  {campo ? 'Corrigir' : 'Informar'}
-                </button>{' '}
-                {campo &&
-                  (campo.confirmacao !== 'confirmado-pelo-intermediario' ||
-                    campo.perguntarNovamente) && (
-                    <button
-                      type="button"
-                      disabled={aguardando || !!editando}
-                      onClick={() => void executar(() => confirmar(nome))}
-                    >
-                      Confirmar
-                    </button>
-                  )}{' '}
-                {campo && !campo.perguntarNovamente && (
+              )}
+              {editando === nome ? (
+                <Editor
+                  nome={nome}
+                  campo={campo}
+                  salvar={salvar}
+                  cancelar={() => setEditando(undefined)}
+                />
+              ) : (
+                <>
                   <button
                     type="button"
                     disabled={aguardando || !!editando}
-                    onClick={() => void executar(() => marcar(nome))}
+                    onClick={() => setEditando(nome)}
                   >
-                    Perguntar novamente
-                  </button>
-                )}
-              </>
-            )}
-          </article>
-        );
-      })}
+                    {campo ? 'Corrigir' : 'Informar'}
+                  </button>{' '}
+                  {campo &&
+                    (campo.confirmacao !== 'confirmado-pelo-intermediario' ||
+                      campo.perguntarNovamente) && (
+                      <button
+                        type="button"
+                        disabled={aguardando || !!editando}
+                        onClick={() => void executar(() => confirmar(nome))}
+                      >
+                        Confirmar
+                      </button>
+                    )}{' '}
+                  {campo && !campo.perguntarNovamente && (
+                    <button
+                      type="button"
+                      disabled={aguardando || !!editando}
+                      onClick={() => void executar(() => marcar(nome))}
+                    >
+                      Perguntar novamente
+                    </button>
+                  )}
+                </>
+              )}
+            </article>
+          );
+        })}
+      </div>
     </section>
   );
 }

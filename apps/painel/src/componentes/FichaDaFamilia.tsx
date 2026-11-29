@@ -4,6 +4,7 @@ import type {
   SituacaoDeDocumentoDto,
   UsuarioDto,
 } from '@produdoc/contratos';
+import { ClipboardCheck, History, IdCard, MapPin, UserRound } from 'lucide-react';
 import { ChecklistPorCamada } from './ChecklistPorCamada';
 import { Prontidao } from './Prontidao';
 import { DadosDaFamilia } from './DadosDaFamilia';
@@ -72,15 +73,46 @@ export function FichaDaFamilia({
     aoAtualizar(itemId, situacao, observacao);
   };
   return (
-    <section>
-      <button type="button" onClick={aoVoltar}>
-        {rotuloDeVoltar}
-      </button>
-      <h2>{ficha.nomeResponsavel}</h2>
-      <p>
-        {ficha.municipio || '—'}/{ficha.uf} · CPF {ficha.cpfMascarado ?? 'não informado'} ·{' '}
-        {ficha.progresso}% conferido
-      </p>
+    <section className="grid gap-6">
+      <div>
+        <button type="button" onClick={aoVoltar}>
+          {rotuloDeVoltar}
+        </button>
+      </div>
+      <header className="flex flex-wrap items-center gap-4 rounded-xl border border-pd-border bg-white p-5 shadow-pd">
+        <span
+          aria-hidden
+          className="grid size-14 shrink-0 place-items-center rounded-full bg-pd-green-soft text-pd-green-dark"
+        >
+          <UserRound className="size-7" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="m-0 text-2xl">{ficha.nomeResponsavel}</h2>
+          <p className="m-0 mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-pd-text-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="size-4" aria-hidden />
+              {ficha.municipio || '—'}/{ficha.uf}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <IdCard className="size-4" aria-hidden />
+              CPF {ficha.cpfMascarado ?? 'não informado'}
+            </span>
+          </p>
+        </div>
+        <div className="w-full sm:w-56">
+          <p className="m-0 mb-1 text-sm font-medium">{ficha.progresso}% conferido</p>
+          <div
+            role="progressbar"
+            aria-label="Documentos conferidos"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={ficha.progresso}
+            className="h-2 overflow-hidden rounded-full bg-pd-border"
+          >
+            <div className="h-full bg-pd-green-medium" style={{ width: `${ficha.progresso}%` }} />
+          </div>
+        </div>
+      </header>
       {ficha.aguardandoResposta && (
         <p role="status" className="aviso-sem-resposta">
           Esta família pediu ajuda e ainda não foi respondida por uma pessoa.
@@ -95,70 +127,86 @@ export function FichaDaFamilia({
           </button>
         </p>
       )}
-      <ExportarFicha exportar={aoExportar} aoFalhar={aoFalhar} />
+      <div className="rounded-xl border border-pd-border bg-white p-5 shadow-pd [&>*:first-child]:mt-0">
+        <ExportarFicha exportar={aoExportar} aoFalhar={aoFalhar} />
+      </div>
       <DadosDaFamilia
         key={ficha.id}
         dados={ficha.dadosCadastrais}
         semResposta={ficha.camposSemResposta}
         {...revisao}
       />
-      <h3>Checklist de documentos</h3>
-      {ficha.checklist.prontidao && <Prontidao prontidao={ficha.checklist.prontidao} />}
-      <p>
-        <button type="button" disabled={Boolean(ajuste)} onClick={() => setAjuste('acrescentar')}>
-          Acrescentar requisito
-        </button>{' '}
-        <button type="button" disabled={Boolean(ajuste)} onClick={() => setAjuste('reaplicar')}>
-          Reaplicar modelo
-        </button>
-      </p>
-      {ajuste && (
-        <AjustesDoChecklist
-          ficha={ficha}
-          api={catalogo}
-          acao={ajuste}
-          aoFalhar={aoFalhar}
-          aoAlterar={(atualizada) => {
-            aoAjustar(atualizada);
-            setAjuste(undefined);
-          }}
-          aoCancelar={() => setAjuste(undefined)}
+      <div className="rounded-xl border border-pd-border bg-white p-5 shadow-pd">
+        <h3 className="mt-0 flex items-center gap-2">
+          <ClipboardCheck className="size-5" aria-hidden />
+          Checklist de documentos
+        </h3>
+        {ficha.checklist.prontidao && <Prontidao prontidao={ficha.checklist.prontidao} />}
+        <p className="my-4">
+          <button type="button" disabled={Boolean(ajuste)} onClick={() => setAjuste('acrescentar')}>
+            Acrescentar requisito
+          </button>{' '}
+          <button type="button" disabled={Boolean(ajuste)} onClick={() => setAjuste('reaplicar')}>
+            Reaplicar modelo
+          </button>
+        </p>
+        {ajuste && (
+          <AjustesDoChecklist
+            ficha={ficha}
+            api={catalogo}
+            acao={ajuste}
+            aoFalhar={aoFalhar}
+            aoAlterar={(atualizada) => {
+              aoAjustar(atualizada);
+              setAjuste(undefined);
+            }}
+            aoCancelar={() => setAjuste(undefined)}
+          />
+        )}
+        <ChecklistPorCamada
+          checklist={ficha.checklist}
+          bloqueado={Boolean(ajuste)}
+          aoMudar={mudar}
+          aoDispensar={(itemId) => setAjuste({ dispensar: itemId })}
         />
-      )}
-      <ChecklistPorCamada
-        checklist={ficha.checklist}
-        bloqueado={Boolean(ajuste)}
-        aoMudar={mudar}
-        aoDispensar={(itemId) => setAjuste({ dispensar: itemId })}
-      />
-      <AcoesDeRegularizacao
-        ficha={ficha}
-        api={acoes.api}
-        usuario={acoes.usuario}
-        colegas={colegas}
-        colegasIndisponiveis={indisponiveis}
-        aoPrecisarDeColegas={aoPrecisarDeColegas}
-        aoAlterar={aoAjustar}
-        aoFalhar={aoFalhar}
-      />
-      <ImpedimentosDaFicha
-        ficha={ficha}
-        api={impedimentos}
-        usuario={acoes.usuario}
-        colegas={colegas}
-        colegasIndisponiveis={indisponiveis}
-        aoPrecisarDeColegas={aoPrecisarDeColegas}
-        aoAlterar={aoAjustar}
-        aoFalhar={aoFalhar}
-      />
-      <h3>Linha do tempo</h3>
-      <LinhaDoTempo
-        eventos={ficha.eventos}
-        usuarioId={usuarioId}
-        itens={ficha.checklist.itens}
-        acoes={ficha.acoes}
-        nomeDaPessoa={(id) => nomeDaPessoa(id, acoes.usuario, colegas)}
-      />
+      </div>
+      <div className="rounded-xl border border-pd-border bg-white p-5 shadow-pd [&>*:first-child]:mt-0">
+        <AcoesDeRegularizacao
+          ficha={ficha}
+          api={acoes.api}
+          usuario={acoes.usuario}
+          colegas={colegas}
+          colegasIndisponiveis={indisponiveis}
+          aoPrecisarDeColegas={aoPrecisarDeColegas}
+          aoAlterar={aoAjustar}
+          aoFalhar={aoFalhar}
+        />
+      </div>
+      <div className="rounded-xl border border-pd-border bg-white p-5 shadow-pd [&>*:first-child]:mt-0">
+        <ImpedimentosDaFicha
+          ficha={ficha}
+          api={impedimentos}
+          usuario={acoes.usuario}
+          colegas={colegas}
+          colegasIndisponiveis={indisponiveis}
+          aoPrecisarDeColegas={aoPrecisarDeColegas}
+          aoAlterar={aoAjustar}
+          aoFalhar={aoFalhar}
+        />
+      </div>
+      <div className="rounded-xl border border-pd-border bg-white p-5 shadow-pd">
+        <h3 className="mt-0 flex items-center gap-2">
+          <History className="size-5" aria-hidden />
+          Linha do tempo
+        </h3>
+        <LinhaDoTempo
+          eventos={ficha.eventos}
+          usuarioId={usuarioId}
+          itens={ficha.checklist.itens}
+          acoes={ficha.acoes}
+          nomeDaPessoa={(id) => nomeDaPessoa(id, acoes.usuario, colegas)}
+        />
+      </div>
       <RespostaAoAgricultor aoEnviar={aoResponder} />
     </section>
   );

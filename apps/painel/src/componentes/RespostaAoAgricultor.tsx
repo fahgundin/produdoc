@@ -1,3 +1,4 @@
+import { Send } from 'lucide-react';
 import { useState } from 'react';
 
 interface Props {
@@ -12,7 +13,7 @@ export function RespostaAoAgricultor({ aoEnviar }: Props) {
 
   return (
     <form
-      className="resposta"
+      className="resposta rounded-xl border border-pd-border bg-white p-5 shadow-pd"
       onSubmit={(e) => {
         e.preventDefault();
         setEnviando(true);
@@ -30,7 +31,12 @@ export function RespostaAoAgricultor({ aoEnviar }: Props) {
           onChange={(e) => setTexto(e.target.value)}
         />
       </label>
-      <button type="submit" disabled={enviando || !texto.trim()}>
+      <button
+        type="submit"
+        className="inline-flex items-center gap-2 justify-self-start"
+        disabled={enviando || !texto.trim()}
+      >
+        <Send className="size-4" aria-hidden />
         Enviar
       </button>
     </form>

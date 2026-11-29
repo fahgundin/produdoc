@@ -4,6 +4,34 @@
  * Os tokens --pd-* abaixo espelham o manual (seções 17 e 17.1); componentes usam só os tokens.
  */
 @import '@fontsource-variable/inter';
+/* Sem o preflight do Tailwind: o CSS legado do painel depende dos padrões do navegador (margens, marcadores). */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* Tokens do manual expostos ao Tailwind (bg-pd-*, text-pd-*, border-pd-*). */
+@theme inline {
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --color-pd-warning: var(--pd-warning);
+  --color-pd-green-dark: var(--pd-green-dark);
+  --color-pd-green-dark-hover: var(--pd-green-dark-hover);
+  --color-pd-green-medium: var(--pd-green-medium);
+  --color-pd-green-light: var(--pd-green-light);
+  --color-pd-green-soft: var(--pd-green-soft);
+  --color-pd-bg: var(--pd-bg);
+  --color-pd-border: var(--pd-border);
+  --color-pd-text: var(--pd-text);
+  --color-pd-text-muted: var(--pd-text-muted);
+  --color-pd-warning-bg: var(--pd-badge-pendente-bg);
+  --color-pd-warning-text: var(--pd-badge-pendente-text);
+  --color-pd-error-bg: var(--pd-badge-erro-bg);
+  --color-pd-error-text: var(--pd-badge-erro-text);
+  --color-pd-info-bg: var(--pd-badge-analise-bg);
+  --color-pd-info-text: var(--pd-badge-analise-text);
+  --color-pd-ok-bg: var(--pd-badge-ativo-bg);
+  --color-pd-ok-text: var(--pd-badge-ativo-text);
+  --shadow-pd: var(--pd-shadow);
+}
 
 :root {
   /* Tokens oficiais (manual, seção 17). */
@@ -93,686 +121,600 @@ body {
   color: var(--pd-text);
 }
 
-/* ---------- Tipografia ---------- */
-h1 {
-  margin: 0 0 1rem;
-  font-size: 1.75rem; /* 28px */
-  font-weight: 700;
-  line-height: 1.25;
-  color: var(--pd-green-dark);
-}
-h2 {
-  margin: 1.5rem 0 0.75rem;
-  font-size: 1.25rem; /* 20px */
-  font-weight: 600;
-  color: var(--pd-text);
-}
-h3 {
-  margin: 1.5rem 0 0.5rem;
-  font-size: 1.125rem; /* 18px */
-  font-weight: 600;
-  color: var(--pd-green-dark);
-}
-h4 {
-  margin: 0 0 0.25rem;
-  font-size: 1rem;
-  font-weight: 600;
-}
-small,
-.camada h4 + p {
-  font-size: 0.8125rem; /* 13px */
-  color: var(--pd-text-muted);
-}
-a {
-  color: var(--pd-green-dark);
-  text-underline-offset: 0.15em;
-}
-a:hover {
-  color: var(--pd-green-dark-hover);
-}
-blockquote {
-  margin: 0.5rem 0;
-  padding: 0.25rem 0.75rem;
-  border-left: 3px solid var(--pd-green-light);
-  color: var(--pd-text-muted);
-}
-
-/* ---------- Foco visível e teclado ---------- */
-:focus-visible {
-  outline: 2px solid var(--pd-green-dark);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 4px var(--pd-focus-ring);
-}
-
-/* ---------- Estrutura: topbar branca, sidebar verde-escuro, conteúdo ---------- */
-.app {
-  display: grid;
-  grid-template-columns: var(--pd-sidebar-width) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  grid-template-areas:
-    'topo topo'
-    'lateral conteudo';
-  min-height: 100vh;
-}
-.topbar {
-  grid-area: topo;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  padding: 0.5rem 1.5rem;
-  background: var(--pd-surface);
-  border-bottom: 1px solid var(--pd-border);
-}
-/* Logo oficial, sem alterar proporção; a altura define a área de respiro. */
-.logo-do-topo {
-  display: block;
-  height: 4rem;
-  width: auto;
-}
-.usuario {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--pd-text-muted);
-}
-.lateral {
-  grid-area: lateral;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 1rem 0.75rem;
-  background: var(--pd-green-dark);
-}
-.lateral button {
-  inline-size: 100%;
-  text-align: left;
-  color: #fff;
-  background: transparent;
-  border: 0;
-  border-left: 3px solid transparent;
-  border-radius: var(--pd-radius-sm);
-  padding: 0.625rem 0.75rem;
-  font-weight: 500;
-}
-.lateral button:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.1);
-}
-.lateral button.ativo {
-  background: rgb(255 255 255 / 0.1);
-  border-left-color: var(--pd-green-light);
-}
-.lateral button:focus-visible {
-  outline-color: #fff;
-  box-shadow: none;
-}
-main {
-  grid-area: conteudo;
-  min-width: 0;
-  max-width: 80rem;
-  width: 100%;
-  margin: 0 auto;
-  padding: 1.5rem;
-}
-
-/* ---------- Entrada ---------- */
-.pagina-de-entrada {
-  display: grid;
-  place-items: center;
-  grid-area: auto;
-  min-height: 100vh;
-  max-width: none;
-}
-.cartao-de-entrada {
-  inline-size: min(100%, 26rem);
-  padding: 2rem 1.5rem 1.5rem;
-  background: var(--pd-surface);
-  border: 1px solid var(--pd-border);
-  border-radius: var(--pd-radius);
-  box-shadow: var(--pd-shadow);
-  position: relative;
-  overflow: hidden;
-}
-.cartao-de-entrada::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  block-size: 4px;
-  background: var(--pd-gradient-brand);
-}
-.cartao-de-entrada h1 {
-  font-size: 1.25rem;
-  text-align: center;
-}
-.logo-da-entrada {
-  display: block;
-  inline-size: min(100%, 18rem);
-  height: auto;
-  margin: 0 auto 0.5rem;
-}
-.cartao-de-entrada form.entrada {
-  max-width: none;
-}
-
-/* ---------- Formulários ---------- */
-label {
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-/* Campo obrigatório marcado também por texto, não só pelo atributo. */
-label:has(> :is(input, select, textarea):is([required], [aria-required='true']))::after {
-  content: ' (obrigatório)' / '';
-  font-weight: 400;
-  color: var(--pd-text-muted);
-}
-label:has(> :is(input, select, textarea):is([required], [aria-required='true'])) {
-  display: grid;
-}
-input:not([type='checkbox'], [type='radio'], [type='file']),
-select,
-textarea {
-  font: inherit;
-  font-weight: 400;
-  color: var(--pd-text);
-  background: var(--pd-surface);
-  border: 1px solid var(--pd-control-border);
-  border-radius: var(--pd-radius-sm);
-  padding: 0.5rem 0.65rem;
-  min-width: 0;
-  max-width: 100%;
-}
-textarea {
-  inline-size: 100%;
-  resize: vertical;
-}
-input::placeholder,
-textarea::placeholder {
-  color: var(--pd-input-placeholder);
-}
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  border-color: var(--pd-green-light);
-}
-input:disabled,
-select:disabled,
-textarea:disabled {
-  background: var(--pd-input-disabled-bg);
-  color: var(--pd-text-muted); /* mais escuro que o #96a096 do manual, para ler o valor */
-  border-color: var(--pd-input-border);
-  cursor: not-allowed;
-}
-input[aria-invalid='true'],
-select[aria-invalid='true'],
-textarea[aria-invalid='true'] {
-  border-color: var(--pd-error);
-}
-input[type='checkbox'],
-input[type='radio'] {
-  accent-color: var(--pd-green-dark);
-  inline-size: 1.1rem;
-  block-size: 1.1rem;
-}
-fieldset {
-  margin: 0;
-  padding: 0.75rem 1rem 1rem;
-  border: 1px solid var(--pd-border);
-  border-radius: var(--pd-radius);
-  background: var(--pd-surface);
-  min-inline-size: 0;
-}
-legend {
-  padding-inline: 0.35rem;
-  font-weight: 600;
-  color: var(--pd-green-dark);
-}
-
-/* ---------- Botões ---------- */
-button {
-  font: inherit;
-  font-weight: 500;
-  color: var(--pd-green-dark);
-  background: var(--pd-surface);
-  border: 1px solid var(--pd-green-dark);
-  border-radius: var(--pd-radius-sm);
-  padding: 0.5rem 0.9rem;
-  cursor: pointer;
-}
-button:hover:not(:disabled) {
-  background: var(--pd-green-soft);
-}
-button:active:not(:disabled) {
-  background: var(--pd-green-soft);
-  border-color: var(--pd-green-active);
-}
-button:disabled {
-  color: var(--pd-input-disabled-text);
-  background: var(--pd-input-disabled-bg);
-  border-color: var(--pd-input-border);
-  cursor: not-allowed;
-}
-/* Ação primária: envio de formulário e botões marcados. */
-button[type='submit'],
-button.primario {
-  color: #fff;
-  background: var(--pd-green-dark);
-  border-color: var(--pd-green-dark);
-}
-button[type='submit']:hover:not(:disabled),
-button.primario:hover:not(:disabled) {
-  background: var(--pd-green-dark-hover);
-  border-color: var(--pd-green-dark-hover);
-}
-button[type='submit']:active:not(:disabled),
-button.primario:active:not(:disabled) {
-  background: var(--pd-green-active);
-}
-button[type='submit']:disabled,
-button.primario:disabled {
-  color: var(--pd-input-disabled-text);
-  background: var(--pd-input-disabled-bg);
-  border-color: var(--pd-input-border);
-}
-/* Ação dentro de tabela e de lista: aparece como link, mas com foco visível e alvo clicável. */
-td button,
-form.entrada aside button,
-.leads h3 button {
-  color: var(--pd-green-dark);
-  background: none;
-  border: 0;
-  border-radius: var(--pd-radius-sm);
-  padding: 0.125rem 0.25rem;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-}
-td button:hover:not(:disabled),
-form.entrada aside button:hover:not(:disabled),
-.leads h3 button:hover:not(:disabled) {
-  background: var(--pd-green-soft);
-}
-td button:disabled {
-  background: none;
-  border: 0;
-  color: var(--pd-input-disabled-text);
-}
-
-/* ---------- Feedback: alertas e avisos (texto sempre presente, ícone é reforço) ---------- */
-[role='alert'],
-[role='status'] {
-  margin-block: 0.75rem;
-}
-p[role='alert'],
-p[role='status'] {
-  padding: 0.625rem 0.875rem;
-  border: 1px solid var(--pd-border);
-  border-left-width: 4px;
-  border-radius: var(--pd-radius-sm);
-  background: var(--pd-info-soft);
-  border-left-color: var(--pd-info);
-  color: var(--pd-text);
-}
-p[role='alert'] {
-  background: var(--pd-error-soft);
-  border-left-color: var(--pd-error);
-  color: var(--pd-badge-erro-text);
-}
-p[role='alert']::before {
-  content: 'Erro: ' / '';
-  font-weight: 600;
-}
-p[role='status'][aria-busy='true'] {
-  background: var(--pd-surface);
-  border-left-color: var(--pd-text-light);
-  color: var(--pd-text-muted);
-}
-/* Erro junto ao campo. */
-span[role='alert'] {
-  display: block;
-  margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--pd-badge-erro-text);
-}
-span[role='alert']::before {
-  content: 'Erro: ' / '';
-}
-.vazio {
-  padding: 1.5rem;
-  text-align: center;
-  color: var(--pd-text-muted);
-  background: var(--pd-surface);
-  border: 1px dashed var(--pd-control-border);
-  border-radius: var(--pd-radius);
-}
-.aviso-sem-resposta {
-  background: var(--pd-badge-erro-bg);
-}
-
-/* ---------- Tabelas: cabeçalho, linhas, hover, overflow sem rolar a página ---------- */
-.rolagem,
-.camada .rolagem {
-  overflow-x: auto;
-  background: var(--pd-surface);
-  border: 1px solid var(--pd-border);
-  border-radius: var(--pd-radius);
-  box-shadow: var(--pd-shadow);
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--pd-surface);
-}
-th,
-td {
-  text-align: left;
-  padding: 0.625rem 0.75rem;
-  border-bottom: 1px solid var(--pd-table-row-border);
-  vertical-align: top;
-}
-th {
-  background: var(--pd-table-header-bg);
-  color: var(--pd-green-dark);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  border-bottom: 1px solid var(--pd-table-header-border);
-  white-space: nowrap;
-}
-tbody tr:hover td {
-  background: var(--pd-table-row-hover);
-}
-table.fila tbody tr {
-  cursor: pointer;
-}
-tr.alerta td {
-  background: var(--pd-badge-pendente-bg);
-}
-tr.sem-resposta td {
-  background: var(--pd-error-soft);
-}
-tr.alerta:hover td,
-tr.sem-resposta:hover td {
-  filter: brightness(0.98);
-}
-td p {
-  margin: 0;
-}
-
-/* Situação documental: texto do select continua a comunicar o estado; a borda reforça. */
-select[data-situacao] {
-  border-left-width: 4px;
-}
-select[data-situacao='conferido'] {
-  border-left-color: var(--pd-success);
-}
-select[data-situacao='enviado'] {
-  border-left-color: var(--pd-info);
-}
-select[data-situacao='pendente'] {
-  border-left-color: var(--pd-warning);
-}
-select[data-situacao='irregular'] {
-  border-left-color: var(--pd-error);
-}
-
-/* ---------- Selos (sempre com texto) ---------- */
-.selo,
-.selo-cadastral {
-  display: inline-block;
-  outline: 1px solid currentColor;
-  outline-offset: -1px;
-  margin-inline-start: 0.5rem;
-  padding: 0.0625rem 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.5;
-  border-radius: 999px;
-  background: var(--pd-badge-inativo-bg);
-  color: var(--pd-badge-inativo-text);
-}
-.selo-cadastral {
-  margin-inline: 0 0.5rem;
-  background: var(--pd-badge-ativo-bg);
-  color: var(--pd-badge-ativo-text);
-}
-.selo-analise {
-  background: var(--pd-badge-analise-bg);
-  color: var(--pd-badge-analise-text);
-}
-.selo-pendente {
-  background: var(--pd-badge-pendente-bg);
-  color: var(--pd-badge-pendente-text);
-}
-.selo-erro {
-  background: var(--pd-badge-erro-bg);
-  color: var(--pd-badge-erro-text);
-}
-.selo-pendente,
-.selo-erro {
-  margin-inline-start: 0;
-}
-td .selo {
-  margin-inline-start: 0.5rem;
-}
-
-/* ---------- Cartões e listas ---------- */
-section > button:first-child {
-  margin-block-end: 0.75rem;
-}
-.campo-cadastral {
-  background: var(--pd-surface);
-  border: 1px solid var(--pd-border);
-  border-radius: var(--pd-radius);
-  padding: 0.75rem 1rem;
-  margin-block-end: 0.75rem;
-}
-.campo-cadastral h4 {
-  margin-block: 0 0.4rem;
-  color: var(--pd-green-dark);
-}
-.campo-cadastral p {
-  margin-block: 0.25rem;
-}
-.campo-cadastral fieldset label {
-  display: block;
-}
-.leads,
-.acoes-de-regularizacao ul,
-.impedimentos-da-ficha ul {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: 0.75rem;
-}
-.leads > li,
-.acoes-de-regularizacao li,
-.impedimentos-da-ficha li {
-  background: var(--pd-surface);
-  border: 1px solid var(--pd-border);
-  border-radius: var(--pd-radius);
-  box-shadow: var(--pd-shadow);
-  padding: 0.75rem 1rem;
-  overflow-wrap: anywhere;
-}
-.leads > li.alerta {
-  border-left: 4px solid var(--pd-warning);
-}
-.leads h3,
-.acoes-de-regularizacao h4,
-.impedimentos-da-ficha h4 {
-  margin: 0;
-}
-.leads p,
-.acoes-de-regularizacao li p,
-.impedimentos-da-ficha li p {
-  margin: 0.25rem 0;
-}
-.leads .acoes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.75rem;
-}
-.prontidao {
-  padding: 0.625rem 0.875rem;
-  background: var(--pd-badge-pendente-bg);
-  border: 1px solid var(--pd-border);
-  border-left: 4px solid var(--pd-warning);
-  border-radius: var(--pd-radius-sm);
-  color: var(--pd-text);
-}
-.prontidao.pronta {
-  background: var(--pd-badge-ativo-bg);
-  border-left-color: var(--pd-success);
-}
-.camada {
-  margin-block: 1rem;
-}
-.camada h4 {
-  margin-block-end: 0.25rem;
-  color: var(--pd-green-dark);
-}
-.camada h4 + p {
-  margin-block: 0 0.5rem;
-}
-.exportacao p {
-  margin-block: 0.25rem;
-}
-.exportacao button {
-  margin-inline-end: 0.5rem;
-}
-
-/* ---------- Linha do tempo ---------- */
-.linha-do-tempo {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: 0.5rem;
-}
-.linha-do-tempo li {
-  background: var(--pd-surface);
-  border: 1px solid var(--pd-border);
-  border-left: 3px solid var(--pd-control-border);
-  border-radius: var(--pd-radius-sm);
-  padding: 0.375rem 0.75rem;
-}
-.linha-do-tempo li.mensagem {
-  border-left-color: var(--pd-info);
-}
-.linha-do-tempo li.sem-resposta {
-  border-left-color: var(--pd-error);
-  background: var(--pd-error-soft);
-}
-.linha-do-tempo p {
-  margin: 0;
-}
-
-/* ---------- Formulários da aplicação ---------- */
-form.entrada,
-form.resposta,
-.leads form,
-.gestao-checklist .entrada,
-.ajuste-checklist,
-.formulario-do-impedimento,
-.formulario-da-acao {
-  display: grid;
-  gap: 0.75rem;
-}
-form.entrada {
-  max-width: 24rem;
-}
-form.resposta {
-  max-width: 40rem;
-  margin-top: 1rem;
-}
-.leads form {
-  max-width: 32rem;
-}
-.gestao-checklist .entrada,
-.ajuste-checklist {
-  max-width: 42rem;
-  margin-block: 1rem;
-}
-.formulario-do-impedimento,
-.formulario-da-acao {
-  max-width: 32rem;
-  margin-block: 0.75rem;
-}
-form.entrada label,
-form.resposta label,
-.leads form label,
-.filtro-da-fila label,
-form.entrada .campo,
-.formulario-do-impedimento .campo,
-.formulario-da-acao .campo {
-  display: grid;
-  gap: 0.25rem;
-}
-form.entrada fieldset,
-.formulario-do-impedimento fieldset,
-.formulario-da-acao fieldset {
-  display: grid;
-  gap: 0.5rem;
-}
-form.entrada label.opcao {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-form.entrada aside {
-  font-size: 0.875rem;
-  color: var(--pd-text-muted);
-}
-.gestao-checklist h2 + label input {
-  inline-size: 5rem;
-}
-.gestao-checklist table p {
-  margin-block: 0.25rem 0;
-}
-.filtro-da-fila {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.75rem;
-  margin-block: 1rem;
-}
-
-/* ---------- Responsivo ---------- */
-@media (max-width: 48rem) {
-  .app {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'topo'
-      'lateral'
-      'conteudo';
-  }
-  .topbar {
-    padding-inline: 1rem;
-  }
-  .lateral {
-    flex-direction: row;
-    flex-wrap: wrap;
-    padding: 0.5rem 0.75rem;
-  }
-  .lateral button {
-    inline-size: auto;
-    border-left: 0;
-    border-bottom: 3px solid transparent;
-  }
-  .lateral button.ativo {
-    border-bottom-color: var(--pd-green-light);
-  }
-  main {
-    padding: 1rem;
-  }
+@layer components {
+  /* ---------- Tipografia ---------- */
   h1 {
-    font-size: 1.5rem;
+    margin: 0 0 1rem;
+    font-size: 1.75rem; /* 28px */
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--pd-green-dark);
   }
-  .logo-do-topo {
-    height: 3rem;
+  h2 {
+    margin: 1.5rem 0 0.75rem;
+    font-size: 1.25rem; /* 20px */
+    font-weight: 600;
+    color: var(--pd-text);
+  }
+  h3 {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 1.125rem; /* 18px */
+    font-weight: 600;
+    color: var(--pd-green-dark);
+  }
+  h4 {
+    margin: 0 0 0.25rem;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  small,
+  .camada h4 + p {
+    font-size: 0.8125rem; /* 13px */
+    color: var(--pd-text-muted);
+  }
+  a {
+    color: var(--pd-green-dark);
+    text-underline-offset: 0.15em;
+  }
+  a:hover {
+    color: var(--pd-green-dark-hover);
+  }
+  blockquote {
+    margin: 0.5rem 0;
+    padding: 0.25rem 0.75rem;
+    border-left: 3px solid var(--pd-green-light);
+    color: var(--pd-text-muted);
+  }
+
+  /* ---------- Foco visível e teclado ---------- */
+  :focus-visible {
+    outline: 2px solid var(--pd-green-dark);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--pd-focus-ring);
+  }
+
+  /* ---------- Estrutura (a casca usa utilitários Tailwind em App.tsx) ---------- */
+  main {
+    min-width: 0;
+    max-width: 80rem;
+    width: 100%;
+    margin: 0 auto;
+    padding: 1.5rem;
+  }
+
+  /* ---------- Entrada ---------- */
+  .pagina-de-entrada {
+    display: grid;
+    place-items: center;
+    grid-area: auto;
+    min-height: 100vh;
+    max-width: none;
+  }
+  .cartao-de-entrada {
+    inline-size: min(100%, 26rem);
+    padding: 2rem 1.5rem 1.5rem;
+    background: var(--pd-surface);
+    border: 1px solid var(--pd-border);
+    border-radius: var(--pd-radius);
+    box-shadow: var(--pd-shadow);
+    position: relative;
+    overflow: hidden;
+  }
+  .cartao-de-entrada::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    block-size: 4px;
+    background: var(--pd-gradient-brand);
+  }
+  .cartao-de-entrada h1 {
+    font-size: 1.25rem;
+    text-align: center;
+  }
+  .logo-da-entrada {
+    display: block;
+    inline-size: min(100%, 18rem);
+    height: auto;
+    margin: 0 auto 0.5rem;
+  }
+  .cartao-de-entrada form.entrada {
+    max-width: none;
+  }
+
+  /* ---------- Formulários ---------- */
+  label {
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  /* Campo obrigatório marcado também por texto, não só pelo atributo. */
+  label:has(> :is(input, select, textarea):is([required], [aria-required='true']))::after {
+    content: ' (obrigatório)' / '';
+    font-weight: 400;
+    color: var(--pd-text-muted);
+  }
+  label:has(> :is(input, select, textarea):is([required], [aria-required='true'])) {
+    display: grid;
+  }
+  input:not([type='checkbox'], [type='radio'], [type='file']),
+  select,
+  textarea {
+    font: inherit;
+    font-weight: 400;
+    color: var(--pd-text);
+    background: var(--pd-surface);
+    border: 1px solid var(--pd-control-border);
+    border-radius: var(--pd-radius-sm);
+    padding: 0.5rem 0.65rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+  textarea {
+    inline-size: 100%;
+    resize: vertical;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--pd-input-placeholder);
+  }
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    border-color: var(--pd-green-light);
+  }
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    background: var(--pd-input-disabled-bg);
+    color: var(--pd-text-muted); /* mais escuro que o #96a096 do manual, para ler o valor */
+    border-color: var(--pd-input-border);
+    cursor: not-allowed;
+  }
+  input[aria-invalid='true'],
+  select[aria-invalid='true'],
+  textarea[aria-invalid='true'] {
+    border-color: var(--pd-error);
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--pd-green-dark);
+    inline-size: 1.1rem;
+    block-size: 1.1rem;
+  }
+  fieldset {
+    margin: 0;
+    padding: 0.75rem 1rem 1rem;
+    border: 1px solid var(--pd-border);
+    border-radius: var(--pd-radius);
+    background: var(--pd-surface);
+    min-inline-size: 0;
+  }
+  legend {
+    padding-inline: 0.35rem;
+    font-weight: 600;
+    color: var(--pd-green-dark);
+  }
+
+  /* ---------- Botões ---------- */
+  button {
+    font: inherit;
+    font-weight: 500;
+    color: var(--pd-green-dark);
+    background: var(--pd-surface);
+    border: 1px solid var(--pd-green-dark);
+    border-radius: var(--pd-radius-sm);
+    padding: 0.5rem 0.9rem;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) {
+    background: var(--pd-green-soft);
+  }
+  button:active:not(:disabled) {
+    background: var(--pd-green-soft);
+    border-color: var(--pd-green-active);
+  }
+  button:disabled {
+    color: var(--pd-input-disabled-text);
+    background: var(--pd-input-disabled-bg);
+    border-color: var(--pd-input-border);
+    cursor: not-allowed;
+  }
+  /* Ação primária: envio de formulário e botões marcados. */
+  button[type='submit'],
+  button.primario {
+    color: #fff;
+    background: var(--pd-green-dark);
+    border-color: var(--pd-green-dark);
+  }
+  button[type='submit']:hover:not(:disabled),
+  button.primario:hover:not(:disabled) {
+    background: var(--pd-green-dark-hover);
+    border-color: var(--pd-green-dark-hover);
+  }
+  button[type='submit']:active:not(:disabled),
+  button.primario:active:not(:disabled) {
+    background: var(--pd-green-active);
+  }
+  button[type='submit']:disabled,
+  button.primario:disabled {
+    color: var(--pd-input-disabled-text);
+    background: var(--pd-input-disabled-bg);
+    border-color: var(--pd-input-border);
+  }
+  /* Ação dentro de tabela e de lista: aparece como link, mas com foco visível e alvo clicável. */
+  td button,
+  form.entrada aside button,
+  .leads h3 button {
+    color: var(--pd-green-dark);
+    background: none;
+    border: 0;
+    border-radius: var(--pd-radius-sm);
+    padding: 0.125rem 0.25rem;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+  td button:hover:not(:disabled),
+  form.entrada aside button:hover:not(:disabled),
+  .leads h3 button:hover:not(:disabled) {
+    background: var(--pd-green-soft);
+  }
+  td button:disabled {
+    background: none;
+    border: 0;
+    color: var(--pd-input-disabled-text);
+  }
+
+  /* ---------- Feedback: alertas e avisos (texto sempre presente, ícone é reforço) ---------- */
+  [role='alert'],
+  [role='status'] {
+    margin-block: 0.75rem;
+  }
+  p[role='alert'],
+  p[role='status'] {
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--pd-border);
+    border-left-width: 4px;
+    border-radius: var(--pd-radius-sm);
+    background: var(--pd-info-soft);
+    border-left-color: var(--pd-info);
+    color: var(--pd-text);
+  }
+  p[role='alert'] {
+    background: var(--pd-error-soft);
+    border-left-color: var(--pd-error);
+    color: var(--pd-badge-erro-text);
+  }
+  p[role='alert']::before {
+    content: 'Erro: ' / '';
+    font-weight: 600;
+  }
+  p[role='status'][aria-busy='true'] {
+    background: var(--pd-surface);
+    border-left-color: var(--pd-text-light);
+    color: var(--pd-text-muted);
+  }
+  /* Erro junto ao campo. */
+  span[role='alert'] {
+    display: block;
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--pd-badge-erro-text);
+  }
+  span[role='alert']::before {
+    content: 'Erro: ' / '';
+  }
+  .vazio {
+    padding: 1.5rem;
+    text-align: center;
+    color: var(--pd-text-muted);
+    background: var(--pd-surface);
+    border: 1px dashed var(--pd-control-border);
+    border-radius: var(--pd-radius);
+  }
+  .aviso-sem-resposta {
+    background: var(--pd-badge-erro-bg);
+  }
+
+  /* ---------- Tabelas: cabeçalho, linhas, hover, overflow sem rolar a página ---------- */
+  .rolagem,
+  .camada .rolagem {
+    overflow-x: auto;
+    background: var(--pd-surface);
+    border: 1px solid var(--pd-border);
+    border-radius: var(--pd-radius);
+    box-shadow: var(--pd-shadow);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--pd-surface);
+  }
+  th,
+  td {
+    text-align: left;
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--pd-table-row-border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--pd-table-header-bg);
+    color: var(--pd-green-dark);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    border-bottom: 1px solid var(--pd-table-header-border);
+    white-space: nowrap;
+  }
+  tbody tr:hover td {
+    background: var(--pd-table-row-hover);
+  }
+  table.fila tbody tr {
+    cursor: pointer;
+  }
+  tr.alerta td {
+    background: var(--pd-badge-pendente-bg);
+  }
+  tr.sem-resposta td {
+    background: var(--pd-error-soft);
+  }
+  tr.alerta:hover td,
+  tr.sem-resposta:hover td {
+    filter: brightness(0.98);
+  }
+  td p {
+    margin: 0;
+  }
+
+  /* Situação documental: texto do select continua a comunicar o estado; a borda reforça. */
+  select[data-situacao] {
+    border-left-width: 4px;
+  }
+  select[data-situacao='conferido'] {
+    border-left-color: var(--pd-success);
+  }
+  select[data-situacao='enviado'] {
+    border-left-color: var(--pd-info);
+  }
+  select[data-situacao='pendente'] {
+    border-left-color: var(--pd-warning);
+  }
+  select[data-situacao='irregular'] {
+    border-left-color: var(--pd-error);
+  }
+
+  /* ---------- Selos (sempre com texto) ---------- */
+  .selo,
+  .selo-cadastral {
+    display: inline-block;
+    outline: 1px solid currentColor;
+    outline-offset: -1px;
+    margin-inline-start: 0.5rem;
+    padding: 0.0625rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    border-radius: 999px;
+    background: var(--pd-badge-inativo-bg);
+    color: var(--pd-badge-inativo-text);
+  }
+  .selo-cadastral {
+    margin-inline: 0 0.5rem;
+    background: var(--pd-badge-ativo-bg);
+    color: var(--pd-badge-ativo-text);
+  }
+  .selo-ok {
+    background: var(--pd-badge-ativo-bg);
+    color: var(--pd-badge-ativo-text);
+  }
+  .selo-analise {
+    background: var(--pd-badge-analise-bg);
+    color: var(--pd-badge-analise-text);
+  }
+  .selo-pendente {
+    background: var(--pd-badge-pendente-bg);
+    color: var(--pd-badge-pendente-text);
+  }
+  .selo-erro {
+    background: var(--pd-badge-erro-bg);
+    color: var(--pd-badge-erro-text);
+  }
+  .selo-pendente,
+  .selo-erro {
+    margin-inline-start: 0;
+  }
+  td .selo {
+    margin-inline-start: 0.5rem;
+  }
+
+  /* ---------- Cartões e listas ---------- */
+  section > button:first-child {
+    margin-block-end: 0.75rem;
+  }
+  .campo-cadastral {
+    background: var(--pd-surface);
+    border: 1px solid var(--pd-border);
+    border-radius: var(--pd-radius);
+    padding: 0.75rem 1rem;
+    margin-block-end: 0.75rem;
+  }
+  .campo-cadastral h4 {
+    margin-block: 0 0.4rem;
+    color: var(--pd-green-dark);
+  }
+  .campo-cadastral > button {
+    margin-block-start: 0.5rem;
+    margin-inline-end: 0.5rem;
+  }
+  .campo-cadastral p {
+    margin-block: 0.25rem;
+  }
+  .campo-cadastral fieldset label {
+    display: block;
+  }
+  .leads,
+  .acoes-de-regularizacao ul,
+  .impedimentos-da-ficha ul {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
+  }
+  .acoes-de-regularizacao li,
+  .impedimentos-da-ficha li {
+    background: var(--pd-surface);
+    border: 1px solid var(--pd-border);
+    border-radius: var(--pd-radius);
+    box-shadow: var(--pd-shadow);
+    padding: 0.75rem 1rem;
+    overflow-wrap: anywhere;
+  }
+  .leads h3,
+  .acoes-de-regularizacao h4,
+  .impedimentos-da-ficha h4 {
+    margin: 0;
+  }
+  .leads p,
+  .acoes-de-regularizacao li p,
+  .impedimentos-da-ficha li p {
+    margin: 0.25rem 0;
+  }
+  .leads .acoes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.75rem;
+  }
+  .prontidao {
+    padding: 0.625rem 0.875rem;
+    background: var(--pd-badge-pendente-bg);
+    border: 1px solid var(--pd-border);
+    border-left: 4px solid var(--pd-warning);
+    border-radius: var(--pd-radius-sm);
+    color: var(--pd-text);
+  }
+  .prontidao.pronta {
+    background: var(--pd-badge-ativo-bg);
+    border-left-color: var(--pd-success);
+  }
+  .camada {
+    margin-block: 1rem;
+  }
+  .camada h4 {
+    margin-block-end: 0.25rem;
+    color: var(--pd-green-dark);
+  }
+  .camada h4 + p {
+    margin-block: 0 0.5rem;
+  }
+  .exportacao p {
+    margin-block: 0.25rem;
+  }
+  .exportacao button {
+    margin-inline-end: 0.5rem;
+  }
+
+  /* ---------- Linha do tempo ---------- */
+  .linha-do-tempo {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .linha-do-tempo li {
+    background: var(--pd-surface);
+    border: 1px solid var(--pd-border);
+    border-left: 3px solid var(--pd-control-border);
+    border-radius: var(--pd-radius-sm);
+    padding: 0.375rem 0.75rem;
+  }
+  .linha-do-tempo li.mensagem {
+    border-left-color: var(--pd-info);
+  }
+  .linha-do-tempo li.sem-resposta {
+    border-left-color: var(--pd-error);
+    background: var(--pd-error-soft);
+  }
+  .linha-do-tempo p {
+    margin: 0;
+  }
+
+  /* ---------- Formulários da aplicação ---------- */
+  form.entrada,
+  form.resposta,
+  .leads form,
+  .gestao-checklist .entrada,
+  .ajuste-checklist,
+  .formulario-do-impedimento,
+  .formulario-da-acao {
+    display: grid;
+    gap: 0.75rem;
+  }
+  form.entrada {
+    max-width: 24rem;
+  }
+  form.resposta {
+    max-width: 40rem;
+    margin-top: 1rem;
+  }
+  .leads form {
+    max-width: 32rem;
+  }
+  .gestao-checklist .entrada,
+  .ajuste-checklist {
+    max-width: 42rem;
+    margin-block: 1rem;
+  }
+  .formulario-do-impedimento,
+  .formulario-da-acao {
+    max-width: 32rem;
+    margin-block: 0.75rem;
+  }
+  form.entrada label,
+  form.resposta label,
+  .leads form label,
+  .filtro-da-fila label,
+  form.entrada .campo,
+  .formulario-do-impedimento .campo,
+  .formulario-da-acao .campo {
+    display: grid;
+    gap: 0.25rem;
+  }
+  form.entrada fieldset,
+  .formulario-do-impedimento fieldset,
+  .formulario-da-acao fieldset {
+    display: grid;
+    gap: 0.5rem;
+  }
+  form.entrada label.opcao {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  form.entrada aside {
+    font-size: 0.875rem;
+    color: var(--pd-text-muted);
+  }
+  .gestao-checklist h2 + label input {
+    inline-size: 5rem;
+  }
+  .gestao-checklist table p {
+    margin-block: 0.25rem 0;
+  }
+  .filtro-da-fila {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.75rem;
+    margin-block: 1rem;
+  }
+
+  /* ---------- Responsivo ---------- */
+  @media (max-width: 48rem) {
+    main {
+      padding: 1rem;
+    }
+    h1 {
+      font-size: 1.5rem;
+    }
   }
 }

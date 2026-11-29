@@ -5,6 +5,19 @@ import type {
   ListaDeLeadsDto,
   UsuarioDto,
 } from '@produdoc/contratos';
+import {
+  CalendarClock,
+  FileText,
+  Inbox,
+  ListChecks,
+  MapPin,
+  ShieldAlert,
+  Shield,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+  UserPlus,
+} from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sessaoExpirou, type ClienteApi } from '../servicos/cliente-api';
 import { quando } from './LinhaDoTempo';
@@ -86,7 +99,10 @@ export function CaixaDeLeads({ api, usuario, aoAbrir, aoAgir, aoFalhar }: Props)
 
   return (
     <section>
-      <h2>Caixa de leads</h2>
+      <h1 className="mt-0 flex items-center gap-2">
+        <Inbox className="size-6 text-pd-green-dark" aria-hidden />
+        Caixa de leads
+      </h1>
       {aviso && <p role="status">{aviso}</p>}
       {falhou && (
         <p>
@@ -102,9 +118,9 @@ export function CaixaDeLeads({ api, usuario, aoAbrir, aoAgir, aoFalhar }: Props)
           {plural(atrasados, 'lead', 'leads')} sem responsável há mais de {prazo}.
         </p>
       )}
-      {caixa && caixa.itens.length === 0 && <p>Nenhum lead novo.</p>}
+      {caixa && caixa.itens.length === 0 && <p className="vazio">Nenhum lead novo.</p>}
       {caixa && (
-        <ul className="leads">
+        <ul className="leads grid gap-4 xl:grid-cols-2">
           {caixa.itens.map((lead) => (
             <Lead
               key={lead.id}
@@ -163,59 +179,134 @@ function Lead(props: PropsDoLead) {
     dono === usuario.id ? 'Você' : (colegas.find((c) => c.id === dono)?.nome ?? dono);
   const { coletado } = lead;
 
+  const iniciais = lead.nomeResponsavel
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('');
+  const linha = 'flex items-start gap-3 py-3 text-sm';
+  const icone = 'mt-0.5 size-4 shrink-0 text-pd-text-muted';
+
   return (
     <li
       aria-label={lead.nomeResponsavel}
-      className={lead.semResponsavelAlemDoPrazo ? 'alerta' : ''}
+      className={`overflow-hidden rounded-xl border border-pd-border bg-white shadow-pd ${
+        lead.semResponsavelAlemDoPrazo ? 'border-l-4 border-l-pd-warning' : ''
+      }`}
     >
-      <h3>
-        <button type="button" disabled={ocupado} onClick={props.aoVer}>
-          {lead.nomeResponsavel}
-        </button>
-      </h3>
-      <p>
-        {lead.municipio || '—'}/{lead.uf} · Primeiro contato:{' '}
-        <time dateTime={lead.primeiroContatoEm}>{quando(lead.primeiroContatoEm)}</time>
-      </p>
-      <p>
-        <strong>
-          {dono
-            ? `Responsável: ${nomeDoDono}`
-            : lead.semResponsavelAlemDoPrazo
-              ? `Sem responsável há mais de ${prazo}`
-              : 'Sem responsável'}
-        </strong>
-      </p>
-      <p>
-        {coletado.cpfInformado ? 'CPF informado' : 'CPF não informado'} ·{' '}
-        {coletado.documentosRecebidos} de {coletado.documentosExigidos} documentos recebidos
-      </p>
-      <p>Dados: {coletado.campos.map((c) => ROTULO_CAMPO[c]).join(', ') || 'nenhum ainda'}</p>
-      <p>
-        Validação:{' '}
-        <span className="selo-cadastral">
-          {lead.indicadorDeValidacao
-            ? ROTULO_INDICADOR[lead.indicadorDeValidacao]
-            : 'Sem relatório de validação'}
+      <div className="flex flex-wrap items-start gap-3 p-4">
+        <span
+          aria-hidden
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-pd-green-soft font-semibold text-pd-green-dark"
+        >
+          {iniciais}
         </span>
-      </p>
-      {lead.pontosDeAtencao.length > 0 && (
-        <details>
-          <summary>
-            {plural(lead.pontosDeAtencao.length, 'ponto de atenção', 'pontos de atenção')}
-          </summary>
-          <ul>
-            {lead.pontosDeAtencao.map((p, i) => (
-              <li key={i}>
-                {ROTULO_ASSUNTO[p.assunto]}: {ROTULO_SITUACAO_DO_ITEM[p.situacao]}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+        <div className="min-w-0 flex-1">
+          <h3 className="m-0 text-base">
+            <button type="button" disabled={ocupado} onClick={props.aoVer}>
+              {lead.nomeResponsavel}
+            </button>
+          </h3>
+          <p className="m-0 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-pd-text-muted">
+            <span className="inline-flex items-start gap-1">
+              <MapPin className="size-4 shrink-0" aria-hidden />
+              <span>
+                {lead.municipio || '—'}/{lead.uf}
+              </span>
+            </span>
+            <span className="inline-flex items-start gap-1">
+              <CalendarClock className="size-4 shrink-0" aria-hidden />
+              <span>
+                Primeiro contato:{' '}
+                <time dateTime={lead.primeiroContatoEm}>{quando(lead.primeiroContatoEm)}</time>
+              </span>
+            </span>
+          </p>
+        </div>
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
+            dono
+              ? 'bg-pd-ok-bg text-pd-ok-text'
+              : lead.semResponsavelAlemDoPrazo
+                ? 'bg-pd-error-bg text-pd-error-text'
+                : 'bg-pd-warning-bg text-pd-warning-text'
+          }`}
+        >
+          {dono ? (
+            <UserCheck className="size-3.5" aria-hidden />
+          ) : (
+            <UserPlus className="size-3.5" aria-hidden />
+          )}
+          <span>
+            {dono
+              ? `Responsável: ${nomeDoDono}`
+              : lead.semResponsavelAlemDoPrazo
+                ? `Sem responsável há mais de ${prazo}`
+                : 'Sem responsável'}
+          </span>
+        </span>
+      </div>
+      <div className="divide-y divide-pd-border border-t border-pd-border px-4">
+        <p className={`${linha} m-0`}>
+          <FileText className={icone} aria-hidden />
+          <span>
+            {coletado.cpfInformado ? 'CPF informado' : 'CPF não informado'} ·{' '}
+            {coletado.documentosRecebidos} de {coletado.documentosExigidos} documentos recebidos
+          </span>
+        </p>
+        <p className={`${linha} m-0`}>
+          <ListChecks className={icone} aria-hidden />
+          <span>
+            Dados: {coletado.campos.map((c) => ROTULO_CAMPO[c]).join(', ') || 'nenhum ainda'}
+          </span>
+        </p>
+        <p className={`${linha} m-0 items-center`}>
+          {lead.indicadorDeValidacao === 'precisa-de-atencao' ? (
+            <ShieldAlert className={icone} aria-hidden />
+          ) : lead.indicadorDeValidacao === 'pronto' ? (
+            <ShieldCheck className={icone} aria-hidden />
+          ) : (
+            <Shield className={icone} aria-hidden />
+          )}
+          <span>Validação:</span>
+          <span
+            className={`selo m-0 ms-0 ${
+              lead.indicadorDeValidacao === 'pronto'
+                ? 'selo-ok'
+                : lead.indicadorDeValidacao
+                  ? 'selo-pendente'
+                  : ''
+            }`}
+          >
+            {lead.indicadorDeValidacao
+              ? ROTULO_INDICADOR[lead.indicadorDeValidacao]
+              : 'Sem relatório de validação'}
+          </span>
+        </p>
+        {lead.pontosDeAtencao.length > 0 && (
+          <details className="py-3 text-sm">
+            <summary className="cursor-pointer font-medium">
+              {plural(lead.pontosDeAtencao.length, 'ponto de atenção', 'pontos de atenção')}
+            </summary>
+            <ul className="m-0 mt-2 grid list-disc gap-1 pl-5 text-pd-text-muted">
+              {lead.pontosDeAtencao.map((p, i) => (
+                <li key={i}>
+                  {ROTULO_ASSUNTO[p.assunto]}: {ROTULO_SITUACAO_DO_ITEM[p.situacao]}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
       {podeAgir && !descartando && (
-        <div className="acoes">
-          <button type="button" disabled={ocupado} onClick={props.aoAssumir}>
+        <div className="acoes flex flex-wrap items-end gap-3 border-t border-pd-border bg-pd-bg px-4 py-3">
+          <button
+            type="button"
+            className="primario inline-flex items-center gap-2"
+            disabled={ocupado}
+            onClick={props.aoAssumir}
+          >
+            <UserCheck className="size-4" aria-hidden />
             Assumir
           </button>
           {administra && (
@@ -240,13 +331,20 @@ function Lead(props: PropsDoLead) {
               </button>
             </>
           )}
-          <button type="button" disabled={ocupado} onClick={() => setDescartando(true)}>
+          <button
+            type="button"
+            className="ml-auto inline-flex items-center gap-2"
+            disabled={ocupado}
+            onClick={() => setDescartando(true)}
+          >
+            <Trash2 className="size-4" aria-hidden />
             Descartar
           </button>
         </div>
       )}
       {podeAgir && descartando && (
         <form
+          className="grid gap-3 border-t border-pd-border bg-pd-bg p-4"
           onSubmit={(e) => {
             e.preventDefault();
             props.aoDescartar(motivo.trim());
