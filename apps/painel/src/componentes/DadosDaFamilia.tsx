@@ -336,8 +336,16 @@ export function DadosDaFamilia({
                   <span className="selo-cadastral">{ORIGEM[campo.origem]}</span>{' '}
                   <span className="selo-cadastral">{CONFIRMACAO[campo.confirmacao]}</span>
                 </p>
-                {campo.perguntarNovamente && <p>Marcado para perguntar novamente</p>}
-                {campo.precisaRevisao && <p>Requer conferência</p>}
+                {campo.perguntarNovamente && (
+                  <p>
+                    <span className="selo selo-pendente">Marcado para perguntar novamente</span>
+                  </p>
+                )}
+                {campo.precisaRevisao && (
+                  <p>
+                    <span className="selo selo-pendente">Requer conferência</span>
+                  </p>
+                )}
                 {evidencia && <blockquote>{evidencia.transcricao}</blockquote>}
                 {evidencia?.audioDisponivel && (
                   <Player key={campo.registradoEm} ouvir={() => ouvir(nome)} />

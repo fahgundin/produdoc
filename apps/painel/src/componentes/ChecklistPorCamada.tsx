@@ -82,6 +82,7 @@ export function ChecklistPorCamada({ checklist, bloqueado, aoMudar, aoDispensar 
                         <td>
                           <select
                             aria-label={`Situação de ${d.nome}`}
+                            data-situacao={d.situacao}
                             disabled={d.dispensa !== null || bloqueado}
                             value={d.situacao}
                             onChange={(e) =>

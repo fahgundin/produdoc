@@ -5,6 +5,7 @@ import type {
   UsuarioDto,
 } from '@produdoc/contratos';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import logo from '../../../docs/identidade-visual/logo-produdoc.png';
 import { CaixaDeLeads } from './componentes/CaixaDeLeads';
 import { CatalogoChecklist } from './componentes/CatalogoChecklist';
 import { FichaDaFamilia } from './componentes/FichaDaFamilia';
@@ -132,20 +133,29 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
         }
       });
 
-  if (usuario === undefined) return <main aria-busy="true" />;
+  if (usuario === undefined) {
+    return (
+      <main className="pagina-de-entrada" aria-busy="true">
+        <p role="status">Carregando…</p>
+      </main>
+    );
+  }
 
   if (usuario === null) {
     return (
-      <main>
-        <h1>Produdoc — fichas das famílias</h1>
-        {erro && <p role="status">{erro}</p>}
-        <TelaDeEntrada
-          loginsDeDemonstracao={loginsDeDemonstracao ?? []}
-          aoEntrar={async (email, senha) => {
-            setUsuario(await api.entrar(email, senha));
-            setErro(null);
-          }}
-        />
+      <main className="pagina-de-entrada">
+        <div className="cartao-de-entrada">
+          <img className="logo-da-entrada" src={logo} alt="ProduDoc" />
+          <h1>Produdoc — fichas das famílias</h1>
+          {erro && <p role="status">{erro}</p>}
+          <TelaDeEntrada
+            loginsDeDemonstracao={loginsDeDemonstracao ?? []}
+            aoEntrar={async (email, senha) => {
+              setUsuario(await api.entrar(email, senha));
+              setErro(null);
+            }}
+          />
+        </div>
       </main>
     );
   }
@@ -174,11 +184,13 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
   };
 
   return (
-    <main>
-      <header>
-        <h1>Fichas das famílias</h1>
-        <p>
-          {usuario.nome} · {usuario.instituicaoId}{' '}
+    <div className="app">
+      <header className="topbar">
+        <img className="logo-do-topo" src={logo} alt="ProduDoc" />
+        <p className="usuario">
+          <span>
+            {usuario.nome} · {usuario.instituicaoId}
+          </span>
           <button
             type="button"
             onClick={() => {
@@ -195,201 +207,212 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
             Sair
           </button>
         </p>
-        <nav>
-          <button type="button" onClick={() => irPara(vista === 'leads' ? 'fichas' : 'leads')}>
-            {vista === 'leads' ? 'Voltar às fichas' : 'Caixa de leads'}
-          </button>{' '}
-          <button
-            type="button"
-            onClick={() => irPara(vista === 'catalogo' ? 'fichas' : 'catalogo')}
-          >
-            {vista === 'catalogo' ? 'Voltar às fichas' : 'Regulamentações e modelos'}
-          </button>
-        </nav>
       </header>
-      {erro && <p role="alert">{erro}</p>}
-      {textoDoAviso && <p role="status">{textoDoAviso}</p>}
-      {pendente && (
-        <p>
-          <button type="button" onClick={() => reenviar(pendente)}>
-            Tentar enviar as boas-vindas de novo
-          </button>
-        </p>
-      )}
-      {vista === 'catalogo' ? (
-        <CatalogoChecklist
-          api={api.catalogo}
-          podeEditar={usuario.papel === 'administrador-da-instituicao'}
-          aoFalhar={tratar}
-        />
-      ) : aberta ? (
-        <FichaDaFamilia
-          key={aberta.id}
-          catalogo={api.catalogo}
-          acoes={{ api: api.acoes, usuario, listarColegas: api.listarColegas }}
-          impedimentos={api.impedimentos}
-          aoFalhar={tratar}
-          aoAjustar={(ficha) => {
-            if (abertaId.current === ficha.id) setAberta(ficha);
-            setErro(null);
-          }}
-          revisao={{
-            salvar: (campo, valor, versao) =>
-              aplicarRevisao(api.registrarDado(aberta.id, campo, valor, versao)),
-            confirmar: (campo) => aplicarRevisao(api.confirmarDado(aberta.id, campo)),
-            marcar: (campo) => aplicarRevisao(api.marcarParaPerguntar(aberta.id, campo)),
-            ouvir: (campo) =>
-              api.ouvirAudio(aberta.id, campo).catch((e: unknown) => {
-                if (!(e instanceof ErroDaApi && e.codigo === 'AUDIO_INDISPONIVEL')) tratar(e);
-                return undefined;
-              }),
-          }}
-          ficha={aberta}
-          usuarioId={usuario.id}
-          {...(vista === 'leads' ? { rotuloDeVoltar: '← Voltar para os leads' } : {})}
-          aoVoltar={() => {
-            setAberta(null);
-            setAviso(null);
-            void recarregar();
-          }}
-          aoExportar={(formato) => api.exportarFicha(aberta.id, formato)}
-          aoDevolverAoBot={() => {
-            void api
-              .devolverAoBot(aberta.id)
-              .then((ficha) => {
-                if (abertaId.current === ficha.id) setAberta(ficha);
-                setErro(null);
-              })
-              .catch(tratar);
-          }}
-          aoResponder={(texto) =>
-            api.responderAoAgricultor(aberta.id, texto).then(
-              (ficha) => {
-                // A mensagem saiu de qualquer jeito; só atualiza a tela se ainda for a mesma ficha.
-                if (abertaId.current === ficha.id) setAberta(ficha);
-                setErro(null);
-                return true;
-              },
-              (e: unknown) => {
-                tratar(e);
-                return false;
-              },
-            )
-          }
-          aoAtualizar={(tipo, situacao, obs) => {
-            setAviso(null);
-            return api
-              .atualizarDocumento(aberta.id, tipo, situacao, obs)
-              .then((ficha) => {
-                if (abertaId.current !== ficha.id) return;
-                setAberta(ficha);
-                setErro(null);
-                if (ficha.avisoNaoEnviado) {
-                  setAviso(
-                    'A mudança foi salva, mas o aviso ao agricultor não foi enviado. ' +
-                      'Avise a família pela resposta no fim da ficha ou por outro contato.',
-                  );
-                }
-              })
-              .catch(tratar);
-          }}
-        />
-      ) : vista === 'leads' ? (
-        <CaixaDeLeads
-          api={api}
-          usuario={usuario}
-          aoAbrir={setAberta}
-          aoAgir={() => setErro(null)}
-          aoFalhar={tratar}
-        />
-      ) : (
-        <>
-          {criando ? (
-            <NovaFicha
-              api={api}
-              aoCancelar={() => setCriando(false)}
-              aoFalhar={tratar}
-              aoConcluir={(criada) => {
-                setCriando(false);
-                const { ficha, boasVindas } = criada;
-                if (typeof boasVindas !== 'object') {
-                  setConvite(null);
-                } else {
-                  setConvite({
-                    fichaId: ficha.id,
-                    nome: ficha.nomeResponsavel,
-                    usuarioId: usuario.id,
-                  });
-                  if (sessaoExpirou(boasVindas.causa)) {
-                    tratar(
-                      boasVindas.causa,
-                      `A ficha de ${ficha.nomeResponsavel} foi criada, mas o convite ao WhatsApp não foi enviado.`,
-                    );
-                    return;
-                  }
-                }
-                setAviso(mensagemDeConclusao(criada));
-                // Com filtro, a família nova poderia ficar escondida: limpar já recarrega a fila.
-                if (filtro.pendencia || filtro.situacaoDaPendencia) setFiltro({});
-                else void recarregar();
-              }}
-            />
-          ) : (
-            <p>
-              <button
-                type="button"
-                onClick={() => {
-                  setAviso(null);
-                  setCriando(true);
-                }}
-              >
-                Nova família
-              </button>
-            </p>
-          )}
-          <FiltroDePendencias
+      <nav className="lateral" aria-label="Navegação principal">
+        <button
+          type="button"
+          className={vista === 'leads' ? 'ativo' : undefined}
+          onClick={() => irPara(vista === 'leads' ? 'fichas' : 'leads')}
+        >
+          {vista === 'leads' ? 'Voltar às fichas' : 'Caixa de leads'}
+        </button>
+        <button
+          type="button"
+          className={vista === 'catalogo' ? 'ativo' : undefined}
+          onClick={() => irPara(vista === 'catalogo' ? 'fichas' : 'catalogo')}
+        >
+          {vista === 'catalogo' ? 'Voltar às fichas' : 'Regulamentações e modelos'}
+        </button>
+      </nav>
+      <main>
+        <h1>Fichas das famílias</h1>
+        {erro && <p role="alert">{erro}</p>}
+        {textoDoAviso && <p role="status">{textoDoAviso}</p>}
+        {pendente && (
+          <p>
+            <button type="button" onClick={() => reenviar(pendente)}>
+              Tentar enviar as boas-vindas de novo
+            </button>
+          </p>
+        )}
+        {vista === 'catalogo' ? (
+          <CatalogoChecklist
             api={api.catalogo}
-            filtro={filtro}
-            requisitos={requisitosDoFiltro}
-            aoCarregar={setRequisitosDoFiltro}
-            aoMudar={(novo) => {
-              setErro(null);
-              setFiltro(novo);
-            }}
+            podeEditar={usuario.papel === 'administrador-da-instituicao'}
             aoFalhar={tratar}
           />
-          {fila?.filtro !== filtro ? (
-            <p aria-busy="true">Carregando a fila…</p>
-          ) : fila.fichas === null ? (
-            <p>
-              Não foi possível carregar a fila.{' '}
-              <button
-                type="button"
-                onClick={() => {
+        ) : aberta ? (
+          <FichaDaFamilia
+            key={aberta.id}
+            catalogo={api.catalogo}
+            acoes={{ api: api.acoes, usuario, listarColegas: api.listarColegas }}
+            impedimentos={api.impedimentos}
+            aoFalhar={tratar}
+            aoAjustar={(ficha) => {
+              if (abertaId.current === ficha.id) setAberta(ficha);
+              setErro(null);
+            }}
+            revisao={{
+              salvar: (campo, valor, versao) =>
+                aplicarRevisao(api.registrarDado(aberta.id, campo, valor, versao)),
+              confirmar: (campo) => aplicarRevisao(api.confirmarDado(aberta.id, campo)),
+              marcar: (campo) => aplicarRevisao(api.marcarParaPerguntar(aberta.id, campo)),
+              ouvir: (campo) =>
+                api.ouvirAudio(aberta.id, campo).catch((e: unknown) => {
+                  if (!(e instanceof ErroDaApi && e.codigo === 'AUDIO_INDISPONIVEL')) tratar(e);
+                  return undefined;
+                }),
+            }}
+            ficha={aberta}
+            usuarioId={usuario.id}
+            {...(vista === 'leads' ? { rotuloDeVoltar: '← Voltar para os leads' } : {})}
+            aoVoltar={() => {
+              setAberta(null);
+              setAviso(null);
+              void recarregar();
+            }}
+            aoExportar={(formato) => api.exportarFicha(aberta.id, formato)}
+            aoDevolverAoBot={() => {
+              void api
+                .devolverAoBot(aberta.id)
+                .then((ficha) => {
+                  if (abertaId.current === ficha.id) setAberta(ficha);
                   setErro(null);
-                  void recarregar();
+                })
+                .catch(tratar);
+            }}
+            aoResponder={(texto) =>
+              api.responderAoAgricultor(aberta.id, texto).then(
+                (ficha) => {
+                  // A mensagem saiu de qualquer jeito; só atualiza a tela se ainda for a mesma ficha.
+                  if (abertaId.current === ficha.id) setAberta(ficha);
+                  setErro(null);
+                  return true;
+                },
+                (e: unknown) => {
+                  tratar(e);
+                  return false;
+                },
+              )
+            }
+            aoAtualizar={(tipo, situacao, obs) => {
+              setAviso(null);
+              return api
+                .atualizarDocumento(aberta.id, tipo, situacao, obs)
+                .then((ficha) => {
+                  if (abertaId.current !== ficha.id) return;
+                  setAberta(ficha);
+                  setErro(null);
+                  if (ficha.avisoNaoEnviado) {
+                    setAviso(
+                      'A mudança foi salva, mas o aviso ao agricultor não foi enviado. ' +
+                        'Avise a família pela resposta no fim da ficha ou por outro contato.',
+                    );
+                  }
+                })
+                .catch(tratar);
+            }}
+          />
+        ) : vista === 'leads' ? (
+          <CaixaDeLeads
+            api={api}
+            usuario={usuario}
+            aoAbrir={setAberta}
+            aoAgir={() => setErro(null)}
+            aoFalhar={tratar}
+          />
+        ) : (
+          <>
+            {criando ? (
+              <NovaFicha
+                api={api}
+                aoCancelar={() => setCriando(false)}
+                aoFalhar={tratar}
+                aoConcluir={(criada) => {
+                  setCriando(false);
+                  const { ficha, boasVindas } = criada;
+                  if (typeof boasVindas !== 'object') {
+                    setConvite(null);
+                  } else {
+                    setConvite({
+                      fichaId: ficha.id,
+                      nome: ficha.nomeResponsavel,
+                      usuarioId: usuario.id,
+                    });
+                    if (sessaoExpirou(boasVindas.causa)) {
+                      tratar(
+                        boasVindas.causa,
+                        `A ficha de ${ficha.nomeResponsavel} foi criada, mas o convite ao WhatsApp não foi enviado.`,
+                      );
+                      return;
+                    }
+                  }
+                  setAviso(mensagemDeConclusao(criada));
+                  // Com filtro, a família nova poderia ficar escondida: limpar já recarrega a fila.
+                  if (filtro.pendencia || filtro.situacaoDaPendencia) setFiltro({});
+                  else void recarregar();
                 }}
-              >
-                Tentar de novo
-              </button>
-            </p>
-          ) : (
-            <FilaDeFichas
-              fichas={fila.fichas}
-              {...(filtro.pendencia || filtro.situacaoDaPendencia
-                ? { mensagemVazia: 'Nenhuma família com essa pendência.' }
-                : {})}
-              aoSelecionar={(id) => {
-                const pedido = ++pedidoDeAbertura.current;
-                api
-                  .buscarFicha(id)
-                  .then((ficha) => pedido === pedidoDeAbertura.current && setAberta(ficha))
-                  .catch(tratar);
+              />
+            ) : (
+              <p>
+                <button
+                  type="button"
+                  className="primario"
+                  onClick={() => {
+                    setAviso(null);
+                    setCriando(true);
+                  }}
+                >
+                  Nova família
+                </button>
+              </p>
+            )}
+            <FiltroDePendencias
+              api={api.catalogo}
+              filtro={filtro}
+              requisitos={requisitosDoFiltro}
+              aoCarregar={setRequisitosDoFiltro}
+              aoMudar={(novo) => {
+                setErro(null);
+                setFiltro(novo);
               }}
+              aoFalhar={tratar}
             />
-          )}
-        </>
-      )}
-    </main>
+            {fila?.filtro !== filtro ? (
+              <p aria-busy="true" role="status" className="vazio">
+                Carregando a fila…
+              </p>
+            ) : fila.fichas === null ? (
+              <p className="vazio">
+                Não foi possível carregar a fila.{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErro(null);
+                    void recarregar();
+                  }}
+                >
+                  Tentar de novo
+                </button>
+              </p>
+            ) : (
+              <FilaDeFichas
+                fichas={fila.fichas}
+                {...(filtro.pendencia || filtro.situacaoDaPendencia
+                  ? { mensagemVazia: 'Nenhuma família com essa pendência.' }
+                  : {})}
+                aoSelecionar={(id) => {
+                  const pedido = ++pedidoDeAbertura.current;
+                  api
+                    .buscarFicha(id)
+                    .then((ficha) => pedido === pedidoDeAbertura.current && setAberta(ficha))
+                    .catch(tratar);
+                }}
+              />
+            )}
+          </>
+        )}
+      </main>
+    </div>
   );
 }
