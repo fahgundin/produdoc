@@ -42,6 +42,21 @@ Parte dos erros contados é de grafia ("68" no lugar de "sessenta e oito").
 Para a bateria: áudios **fictícios**, de pessoas diferentes, com os termos CAF, CAR, Pronaf, módulo fiscal
 e hectare. Os áudios não entram no repositório.
 
+### Vocabulário do campo (2026-11-29, #146)
+
+A transcrição recebe uma lista curta de termos esperados (`hotwords`, em `transcrever.py`). Medido com 8
+frases fictícias gravadas pelo WhatsApp (68 palavras), modelo `medium`, CPU de 6 núcleos. Números e
+"está/tá" contaram como acerto.
+
+| `medium`        | Erros | Acerto por palavra | Tempo por áudio |
+| --------------- | ----- | ------------------ | --------------- |
+| Sem vocabulário | 4     | 94,1%              | 3,3 s           |
+| Com vocabulário | 2     | 97,1%              | 3,6 s           |
+
+Com a lista, "CAF", "Pronaf" e "Empaer" passaram a sair certos, e a frase com "carro" e "café" não virou
+CAR nem CAF. Surgiu um erro ("milho" lido como "milha"). Amostra pequena: não é taxa de acerto. O
+`large-v3-turbo` não foi comparado.
+
 ## Pendências
 
 - O webhook só responde depois de transcrever. Antes de ligar um provedor real, que reenvia quando a
