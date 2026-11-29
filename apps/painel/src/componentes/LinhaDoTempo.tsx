@@ -199,7 +199,9 @@ export function LinhaDoTempo({ eventos, usuarioId, ...contexto }: Props) {
           </p>
           <small>
             {nomeDoAutor(e.autor, usuarioId)} · <time dateTime={e.em}>{quando(e.em)}</time>
-            {pendentes.has(i) && <strong> · Aguardando resposta de uma pessoa</strong>}
+            {pendentes.has(i) && (
+              <span className="selo selo-erro">Aguardando resposta de uma pessoa</span>
+            )}
           </small>
         </li>
       ))}

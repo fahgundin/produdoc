@@ -98,7 +98,7 @@ describe('Criar ficha manualmente', () => {
   it('envia só os campos mínimos do contrato (CPF opcional fica de fora) e a ficha aparece na fila com origem Painel', async () => {
     const api = apiFalsa();
     await abrirFormulario(api);
-    expect(screen.getByText('Nenhuma família na fila.')).toBeTruthy();
+    expect(await screen.findByText('Nenhuma família na fila.')).toBeTruthy();
     preencherMinimo();
     criar();
 

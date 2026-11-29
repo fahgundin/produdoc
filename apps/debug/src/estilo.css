@@ -1,34 +1,60 @@
+@import '@fontsource-variable/inter';
+
 /* Visual do app de debug (#36): branco, limpo, só tema claro, com detalhes sutis em verde. */
 :root {
+  /* Tokens do manual de identidade visual (docs/identidade-visual), os mesmos do painel (#108). */
+  --pd-green-dark: #005a1e;
+  --pd-green-dark-hover: #033612;
+  --pd-green-active: #022a0f;
+  --pd-green-medium: #2d8e2d;
+  --pd-green-light: #79c81a;
+  --pd-green-soft: #eef8e3;
+  --pd-bg: #f7f9f7;
+  --pd-surface: #ffffff;
+  --pd-border: #e6eae6;
+  --pd-text: #263126;
+  --pd-text-muted: #5f6b61;
+  --pd-text-light: #8a968d;
+  --pd-error: #c93c3c;
+  --pd-focus-ring: rgba(121, 200, 26, 0.2);
+  --pd-badge-inativo-bg: #ecefec;
+  --pd-badge-analise-bg: #dcebff;
+  --pd-badge-analise-text: #2d5eaa;
+  --pd-badge-erro-bg: #fadddd;
+  --pd-badge-erro-text: #a92d2d;
+
   font-family:
+    'Inter Variable',
+    Inter,
     system-ui,
     -apple-system,
     'Segoe UI',
     Roboto,
     'Helvetica Neue',
     Arial,
-    'Noto Sans',
     sans-serif;
   font-size: 15px;
   line-height: 1.5;
   color-scheme: light;
-  --fundo: #ffffff;
-  --superficie: #f7f9f8;
-  --borda: #e3ebe6;
+
+  /* Nomes locais da ferramenta, mapeados para os tokens do manual. */
+  --fundo: var(--pd-surface);
+  --superficie: var(--pd-bg);
+  --borda: var(--pd-border);
   /* Contorno de controles (botão, campo): >= 3:1 contra o branco (WCAG 1.4.11). */
-  --borda-controle: #7f9488;
-  --texto: #1c2b24;
-  --texto-suave: #5b6b63;
-  --verde: #1f8a4c;
-  --verde-escuro: #166b3a;
-  --verde-hover: #0f5530;
-  --verde-claro: #e8f5ee;
-  --erro: #b3372a;
-  --erro-claro: #fbeceb;
-  --simulado: #e9eef4;
-  --simulado-texto: #3d5266;
+  --borda-controle: var(--pd-text-light);
+  --texto: var(--pd-text);
+  --texto-suave: var(--pd-text-muted);
+  --verde: var(--pd-green-dark);
+  --verde-escuro: var(--pd-green-dark);
+  --verde-hover: var(--pd-green-dark-hover);
+  --verde-claro: var(--pd-green-soft);
+  --erro: var(--pd-badge-erro-text);
+  --erro-claro: var(--pd-badge-erro-bg);
+  --simulado: var(--pd-badge-analise-bg);
+  --simulado-texto: var(--pd-badge-analise-text);
   --raio: 8px;
-  --sombra: 0 1px 2px rgb(28 43 36 / 0.04);
+  --sombra: 0 1px 2px rgb(38 49 38 / 0.06), 0 1px 3px rgb(38 49 38 / 0.04);
   background: var(--fundo);
   color: var(--texto);
 }
@@ -43,6 +69,7 @@ body {
 :focus-visible {
   outline: 2px solid var(--verde);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--pd-focus-ring);
 }
 a {
   color: var(--verde-escuro);
@@ -149,7 +176,7 @@ select {
   min-width: 0;
 }
 input[type='checkbox'] {
-  accent-color: var(--verde);
+  accent-color: var(--pd-green-dark);
 }
 
 .adaptadores ul,
@@ -201,7 +228,7 @@ input[type='checkbox'] {
   color: var(--simulado-texto);
 }
 .estado-nao-configurado {
-  background: #eef0ef;
+  background: var(--pd-badge-inativo-bg);
   color: var(--texto-suave);
 }
 .estado-erro {
@@ -252,7 +279,7 @@ input[type='checkbox'] {
 .mensagens .enviada {
   align-self: flex-end;
   background: var(--verde-claro);
-  border-color: #cfe8d9;
+  border-color: var(--pd-green-light);
   border-bottom-right-radius: 4px;
 }
 .mensagens .vazio {
@@ -313,7 +340,7 @@ code {
   margin: 0;
   padding: 0.6rem 0.85rem;
   background: var(--erro-claro);
-  border: 1px solid #f0cfcb;
+  border: 1px solid var(--pd-error);
   border-radius: var(--raio);
 }
 

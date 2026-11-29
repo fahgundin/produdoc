@@ -257,7 +257,7 @@ describe('Caixa de leads', () => {
     );
     await abrirCaixa(api);
     fireEvent.click((await itemDe('Ana Teste')).getByRole('button', { name: 'Assumir' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Voltar às fichas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fichas das famílias' }));
     concluir(ficha);
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByRole('heading', { name: 'Ana Teste', level: 2 })).toBeNull();

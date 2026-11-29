@@ -407,7 +407,7 @@ export function CatalogoChecklist({ api, podeEditar, aoFalhar }: Props) {
     });
   return (
     <section className="gestao-checklist">
-      <h2>Catálogo de requisitos</h2>
+      <h1>Catálogo de requisitos</h1>
       <label>
         Meses para alertar sobre revisão{' '}
         <input

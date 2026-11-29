@@ -510,3 +510,51 @@ describe('Linha do tempo da ficha', () => {
     expect(screen.getByRole('row', { name: /Ana Teste/ })).toBeTruthy();
   });
 });
+
+describe('Navegação lateral (#108)', () => {
+  it('marca o destino atual e leva a cada tela existente', async () => {
+    const api = apiFalsa();
+    api.listarLeads = vi.fn().mockResolvedValue({ itens: [], diasParaAlerta: 3 });
+    api.listarColegas = vi.fn().mockResolvedValue([]);
+    render(<App api={api} />);
+    const fichas = await screen.findByRole('button', { name: 'Fichas das famílias' });
+    expect(fichas.getAttribute('aria-current')).toBe('page');
+    fireEvent.click(screen.getByRole('button', { name: 'Caixa de leads' }));
+    expect(
+      (await screen.findByRole('button', { name: 'Caixa de leads' })).getAttribute('aria-current'),
+    ).toBe('page');
+    expect(fichas.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('o item Fichas das famílias, com uma ficha aberta, volta à fila', async () => {
+    const api = apiFalsa();
+    render(<App api={api} />);
+    fireEvent.click(await screen.findByText('Ana Teste'));
+    await screen.findByLabelText('Situação de CPF');
+    fireEvent.click(screen.getByRole('button', { name: 'Fichas das famílias' }));
+    expect(await screen.findByText('Ana Teste')).toBeTruthy();
+    expect(screen.queryByLabelText('Situação de CPF')).toBeNull();
+  });
+
+  it('recolhe o menu e lembra a escolha; sem armazenamento, só não lembra', async () => {
+    window.localStorage.clear();
+    const { unmount } = render(<App api={apiFalsa()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Recolher menu' }));
+    // Recolhido, os destinos continuam com nome acessível.
+    expect(screen.getByRole('button', { name: 'Caixa de leads' })).toBeTruthy();
+    expect(window.localStorage.getItem('produdoc.menu-recolhido')).toBe('1');
+    unmount();
+    render(<App api={apiFalsa()} />);
+    expect(await screen.findByRole('button', { name: 'Expandir menu' })).toBeTruthy();
+    cleanup();
+    window.localStorage.clear();
+
+    const falha = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('bloqueado');
+    });
+    render(<App api={apiFalsa()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Recolher menu' }));
+    expect(screen.getByRole('button', { name: 'Expandir menu' })).toBeTruthy();
+    falha.mockRestore();
+  });
+});
