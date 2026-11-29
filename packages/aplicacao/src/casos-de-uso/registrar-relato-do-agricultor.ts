@@ -2,6 +2,7 @@ import {
   Cpf,
   ErroDeDominio,
   NOMES_DOS_CAMPOS,
+  municipioCitado,
   type FichaFamilia,
   type NomeDoCampo,
 } from '@produdoc/dominio';
@@ -83,6 +84,12 @@ export class RegistrarRelatoDoAgricultor {
     if (semNada) return vazio();
     const ficha = await this.repositorio.buscarPorId(entrada.fichaId);
     if (!ficha) return vazio();
+
+    // Onde a família mora (#27): regra determinística, só preenche a ficha do WhatsApp sem município.
+    const municipio = ficha.municipio ? undefined : municipioCitado(entrada.texto);
+    if (municipio && ficha.informarMunicipio(municipio, entrada.origem, this.relogio.agora())) {
+      await this.repositorio.salvar(ficha);
+    }
 
     // A linha de crédito é definida com o intermediário: não se extrai da fala.
     const vazios = NOMES_DOS_CAMPOS.filter(
