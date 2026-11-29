@@ -16,6 +16,8 @@ type Campo = NonNullable<DadosCadastraisDto[NomeDoCampoDto]>;
 
 interface Props {
   dados: DadosCadastraisDto;
+  /** Perguntados pelo WhatsApp e não respondidos (#12). */
+  semResposta?: readonly NomeDoCampoDto[] | undefined;
   salvar: (campo: NomeDoCampoDto, valor: ValorCadastralDto, versao?: string) => Promise<boolean>;
   confirmar: (campo: NomeDoCampoDto) => Promise<boolean>;
   marcar: (campo: NomeDoCampoDto) => Promise<boolean>;
@@ -300,7 +302,14 @@ function Editor({
   );
 }
 
-export function DadosDaFamilia({ dados, salvar, confirmar, marcar, ouvir }: Props) {
+export function DadosDaFamilia({
+  dados,
+  semResposta = [],
+  salvar,
+  confirmar,
+  marcar,
+  ouvir,
+}: Props) {
   const [editando, setEditando] = useState<NomeDoCampoDto>();
   const [aguardando, setAguardando] = useState(false);
   const executar = async (acao: () => Promise<boolean>) => {
@@ -348,7 +357,11 @@ export function DadosDaFamilia({ dados, salvar, confirmar, marcar, ouvir }: Prop
                 )}
               </>
             ) : (
-              <p>Não informado</p>
+              <p>
+                {semResposta.includes(nome)
+                  ? 'Não informado: perguntado pelo WhatsApp, sem resposta'
+                  : 'Não informado'}
+              </p>
             )}
             {editando === nome ? (
               <Editor

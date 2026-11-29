@@ -51,6 +51,23 @@ export interface PedidoDeServico {
 
 /** Os dados iniciais; resolvidos, o bot pergunta o que a família quer fazer. */
 const ITENS_INICIAIS = ['cpf', 'identidade', 'comprovante-residencia'];
+/** O que se pergunta à família pelo WhatsApp, nesta ordem (#12). */
+export const CAMPOS_DA_COLETA = [
+  'areaHectares',
+  'tipoDePosse',
+  'atividades',
+  'comunidade',
+  'objetivo',
+] as const satisfies readonly NomeDoCampo[];
+export type CampoDaColeta = (typeof CAMPOS_DA_COLETA)[number];
+/** Resposta que não se entende: a pergunta se repete uma vez e depois é pulada. */
+const TENTATIVAS_POR_PERGUNTA = 2;
+
+export interface EstadoDaColeta {
+  puladas: CampoDaColeta[];
+  /** Respostas não entendidas à pergunta atual. */
+  falha?: { campo: CampoDaColeta; vezes: number };
+}
 
 /** Resposta do agricultor ao pedido de consentimento (LGPD, #9). */
 export interface Consentimento {
@@ -100,6 +117,7 @@ export interface FotoDaFicha {
   opcoesDosArquivos?: string[];
   /** Campos devolvidos ao agricultor que esperam o SIM ou NÃO dele (#13). */
   devolutivaPendente?: NomeDoCampo[];
+  coleta?: EstadoDaColeta;
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
   criadaEm: Date;
@@ -139,6 +157,7 @@ export class FichaFamilia {
     private _identificacaoConfirmada = false,
     private _devolutivaPendente: NomeDoCampo[] = [],
     private _pedidoDeServico: PedidoDeServico | undefined = undefined,
+    private _coleta: EstadoDaColeta = { puladas: [] },
   ) {}
 
   static criar(dados: DadosNovaFicha): FichaFamilia {
@@ -244,6 +263,7 @@ export class FichaFamilia {
       foto.identificacaoConfirmada ?? false,
       [...(foto.devolutivaPendente ?? [])],
       foto.pedidoDeServico ? { ...foto.pedidoDeServico } : undefined,
+      foto.coleta ? { ...foto.coleta, puladas: [...foto.coleta.puladas] } : { puladas: [] },
     );
     ficha._opcoesDosArquivos = foto.opcoesDosArquivos ? [...foto.opcoesDosArquivos] : undefined;
     return ficha;
@@ -385,10 +405,49 @@ export class FichaFamilia {
     const passo = this.proximoPasso()?.id;
     return (
       this._identificacaoConfirmada &&
+      !this.campoAPerguntar &&
       !this._pedidoDeServico &&
       !!passo &&
       !ITENS_INICIAIS.includes(passo)
     );
+  }
+
+  /**
+   * Próxima pergunta sobre a família (#12): o primeiro campo que ela ainda não contou nem pulou.
+   * Só depois do nome e CPF confirmados; um documento com problema passa na frente.
+   */
+  get campoAPerguntar(): CampoDaColeta | undefined {
+    if (this.origem !== 'whatsapp' || !this._identificacaoConfirmada) return undefined;
+    if (this.proximoPasso()?.situacao === 'irregular') return undefined;
+    return CAMPOS_DA_COLETA.find(
+      (c) => this.dados.emAberto(c) && !this._coleta.puladas.includes(c),
+    );
+  }
+
+  /** Perguntados que a família não soube ou não conseguiu responder: ficam para o intermediário. */
+  get camposSemResposta(): CampoDaColeta[] {
+    return this._coleta.puladas.filter((c) => this.dados.emAberto(c));
+  }
+
+  /** Dados da coleta que a família contou e ainda não confirmou. */
+  get respostasAConfirmar(): CampoDaColeta[] {
+    return CAMPOS_DA_COLETA.filter(
+      (c) => this.dados.campo(c)?.confirmacao === 'rascunho' && !this.dados.emAberto(c),
+    );
+  }
+
+  /** "Não sei". */
+  pularPergunta(campo: CampoDaColeta, agora: Date): void {
+    const puladas = this._coleta.puladas.filter((c) => c !== campo);
+    this._coleta = { puladas: [...puladas, campo] };
+    this._atualizadaEm = agora;
+  }
+
+  contarRespostaNaoEntendida(campo: CampoDaColeta, agora: Date): void {
+    const vezes = this._coleta.falha?.campo === campo ? this._coleta.falha.vezes + 1 : 1;
+    if (vezes >= TENTATIVAS_POR_PERGUNTA) return this.pularPergunta(campo, agora);
+    this._coleta = { puladas: this._coleta.puladas, falha: { campo, vezes } };
+    this._atualizadaEm = agora;
   }
 
   /** Relatório do validador anexado à ficha, se já foi validada. */
@@ -874,6 +933,9 @@ export class FichaFamilia {
       ...(this._nomeInformado ? { nomeInformado: true } : {}),
       ...(this._identificacaoConfirmada ? { identificacaoConfirmada: true } : {}),
       ...(this._pedidoDeServico ? { pedidoDeServico: { ...this._pedidoDeServico } } : {}),
+      ...(this._coleta.puladas.length || this._coleta.falha
+        ? { coleta: { ...this._coleta, puladas: [...this._coleta.puladas] } }
+        : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,
     };

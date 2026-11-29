@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.4.0",
+    "version": "3.5.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -309,6 +309,13 @@
               },
               "dadosCadastrais": {
                 "$ref": "#/components/schemas/DadosCadastrais"
+              },
+              "camposSemResposta": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NomeDoCampo"
+                },
+                "description": "Perguntados pelo WhatsApp que a família não soube ou não conseguiu responder (#12). A API sempre envia o campo."
               },
               "eventos": {
                 "type": "array",
@@ -1507,6 +1514,19 @@
           "outro"
         ]
       },
+      "NomeDoCampo": {
+        "type": "string",
+        "enum": [
+          "comunidade",
+          "areaHectares",
+          "tipoDePosse",
+          "atividades",
+          "rendaAnualEstimada",
+          "linhaDeCredito",
+          "objetivo",
+          "membros"
+        ]
+      },
       "EventoDaFicha": {
         "oneOf": [
           {
@@ -1820,19 +1840,6 @@
           "comprovante-terra",
           "car",
           "consulta-embargo"
-        ]
-      },
-      "NomeDoCampo": {
-        "type": "string",
-        "enum": [
-          "comunidade",
-          "areaHectares",
-          "tipoDePosse",
-          "atividades",
-          "rendaAnualEstimada",
-          "linhaDeCredito",
-          "objetivo",
-          "membros"
         ]
       },
       "IndicadorDeValidacao": {

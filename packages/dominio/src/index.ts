@@ -62,6 +62,9 @@ export {
   type OrigemDaFicha,
   TAMANHO_MAXIMO_DA_MENSAGEM,
   type SituacaoDoChecklist,
+  CAMPOS_DA_COLETA,
+  type CampoDaColeta,
+  type EstadoDaColeta,
 } from './ficha/ficha-familia';
 export {
   DadosCadastrais,

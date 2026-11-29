@@ -2,6 +2,7 @@ import {
   Cpf,
   NOMES_DOS_CAMPOS,
   type AtividadeProdutiva,
+  type CampoDaColeta,
   type FichaFamilia,
   type NomeDoCampo,
   type TipoDeDocumento,
@@ -116,6 +117,21 @@ export const PEDIDO_PARA_REPETIR =
   'Não consegui entender o seu áudio. Pode mandar outro, falando com clareza, ' +
   'num lugar com menos barulho? Se preferir, mande uma mensagem de texto.';
 
+/*
+ * Coleta guiada (#12): uma pergunta curta por vez, sem jargão e sem orientar. Fonte: PROJETO.md,
+ * princípios 1 e 2, e o teste do assistente que fez seis perguntas de uma vez —
+ * https://github.com/fahgundin/desafio3-hackathon-impacthub/blob/main/pesquisa/analises/teste-raimundo-documentacao.md
+ */
+const COMO_RESPONDER = 'Pode escrever ou falar num áudio. Se não souber, diga: não sei.';
+export const PERGUNTAS: Record<CampoDaColeta, string> = {
+  areaHectares: `Quantos hectares tem a terra que a sua família usa? ${COMO_RESPONDER}`,
+  tipoDePosse: `A terra é sua, arrendada, emprestada ou de assentamento? ${COMO_RESPONDER}`,
+  atividades: `O que a sua família planta ou cria? ${COMO_RESPONDER}`,
+  comunidade: `Qual é o nome da comunidade ou do lugar onde a família mora? ${COMO_RESPONDER}`,
+  objetivo: `O que você quer fazer com o crédito? Conte do seu jeito. ${COMO_RESPONDER}`,
+};
+export const ANOTEI_O_QUE_CONTOU = 'Anotei o que você contou.';
+
 export function textoDoProximoPasso(ficha: FichaFamilia): string {
   const passo = ficha.proximoPasso();
   const primeiroNome = ficha.nomeResponsavel.split(' ')[0];
@@ -126,6 +142,8 @@ export function textoDoProximoPasso(ficha: FichaFamilia): string {
       'Está certo? Responda SIM ou NÃO.'
     );
   }
+  const campo = ficha.campoAPerguntar;
+  if (campo) return PERGUNTAS[campo];
   // Sem itens no checklist (UF sem modelo ou tudo dispensado) não se pode dizer que está em dia.
   if (ficha.aguardandoEscolhaDoServico) return textoDoMenu(ficha.nomeResponsavel);
   if (ficha.checklist.ativos.length === 0) {

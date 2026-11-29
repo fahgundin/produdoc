@@ -785,11 +785,11 @@ describe('AtenderMensagemWhatsApp: confirmação de nome e CPF (#89)', () => {
     expect(ultima()).not.toMatch(/529/);
   });
 
-  it('SIM segue para o RG ou a CNH', async () => {
+  it('SIM segue para a primeira pergunta sobre a família (#12)', async () => {
     const { caso, ficha, ultima } = await preparar();
     await caso.executar(texto('Sim.'));
     expect((await ficha()).precisaConfirmarIdentificacao).toBe(false);
-    expect(ultima()).toMatch(/RG ou a CNH/);
+    expect(ultima()).toMatch(/Quantos hectares/);
   });
 
   it('NÃO apaga o que a família informou e pergunta o nome de novo', async () => {

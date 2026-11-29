@@ -1,4 +1,11 @@
-import { Cpf, ErroDeDominio, FichaFamilia, Telefone, nomeCompletoNoTexto } from '@produdoc/dominio';
+import {
+  Cpf,
+  ErroDeDominio,
+  FichaFamilia,
+  Telefone,
+  nomeCompletoNoTexto,
+  type NomeDoCampo,
+} from '@produdoc/dominio';
 import type { MontadorDeChecklist } from '../montador-de-checklist';
 import { SEM_LEITOR, type LeitorDeDocumento } from '../portas/leitor-de-documento';
 import { SEM_DOWNLOAD, type ArmazemDeMidia } from '../portas/armazem-de-midia';
@@ -19,6 +26,7 @@ import type {
   ResultadoDoRelato,
 } from './registrar-relato-do-agricultor';
 import {
+  ANOTEI_O_QUE_CONTOU,
   ARQUIVO_GRANDE_DEMAIS,
   ARQUIVO_NAO_RECEBIDO,
   CONVITE_AO_OUTRO_LADO,
@@ -97,6 +105,11 @@ const PEDIDO_DE_EXCLUSAO = /(apag|exclu)\S*.*\bdados\b/i;
 const CHAMAR_PESSOA = 'Certo. Vou chamar uma pessoa para falar com você por aqui.';
 const PEDIU_AJUDA_SEM_ACEITE = '[pediu ajuda antes do consentimento]';
 const NOME_PROVISORIO = 'Agricultor(a)';
+/** Um pedido de ajuda desse tamanho traz mais que o pedido: vale ler. */
+const PALAVRAS_DE_UMA_HISTORIA = 12;
+/** Resposta curta a uma pergunta da coleta: pula e deixa para o intermediário. */
+const NAO_SABE_RESPONDER =
+  /^\s*(n[aã]o sei|sei n[aã]o|n[aã]o lembro|n[aã]o tenho certeza|pular|pula)(?![\p{L}])[^?]{0,30}$/iu;
 /** Menos que isso ("sim", "oi", "2") não vale uma ida ao modelo. */
 const PALAVRAS_MINIMAS_PARA_CLASSIFICAR = 3;
 /** Com um pedido esperando a identificação, depois disso o técnico é chamado assim mesmo. */
@@ -144,6 +157,8 @@ const AUDIO_NAO_ENTENDIDO = '[áudio não entendido]';
  * - Intenção sobre CAF ou CAR, ou pedido de ajuda dito de outro jeito (classificador local, #101):
  *   responde com texto curado e chama uma pessoa. Sem classificador, ou se ele falhar, nada muda.
  * - "Minha ficha": devolve o resumo da ficha e o próximo passo.
+ * - Coleta guiada (#12): o que for contado antes da identificação fica anotado e volta depois dela;
+ *   depois, uma pergunta por vez só sobre o que falta, com as respostas confirmadas no fim.
  * - Demais casos: o que o agricultor contou vira rascunho nos dados cadastrais (RegistrarRelato...).
  *   Se algo foi anotado, a resposta é a devolutiva (SIM confirma, NÃO reabre); senão, o próximo
  *   passo, um por vez.
@@ -284,17 +299,22 @@ export class AtenderMensagemWhatsApp {
           agora(),
         );
         existente.responderIdentificacao(correta, agora());
+        // O que a família contou antes de se identificar volta agora, numa mensagem só.
+        const contado = correta && !chamar ? existente.respostasAConfirmar : [];
+        if (contado.length) existente.pedirConfirmacaoDosDados(contado, agora());
         if (chamar) existente.pedirServico(pedido.servico, false, agora());
         await this.repositorio.salvar(existente);
         await this.guardar(existente.id, mensagem, transcricao);
         const proximo = textoDoProximoPasso(existente);
         const falha = await responder(
           existente,
-          !correta
-            ? `${PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO} ${proximo}`
-            : chamar
-              ? `${CHAMANDO_O_TECNICO} ${proximo}`
-              : proximo,
+          contado.length
+            ? textoDaDevolutiva(existente, contado)
+            : !correta
+              ? `${PEDIDO_DE_CORRECAO_DA_IDENTIFICACAO} ${proximo}`
+              : chamar
+                ? `${CHAMANDO_O_TECNICO} ${proximo}`
+                : proximo,
         );
         if (falha) return { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha };
         return chamar
@@ -344,6 +364,9 @@ export class AtenderMensagemWhatsApp {
     await this.guardar(existente.id, mensagem, transcricao);
     // Pedido de ajuda vai para uma pessoa; nos demais casos o relato vira rascunho antes da resposta.
     const referencia = mensagem.tipo === 'audio' ? mensagem.referenciaDoAudio : undefined;
+    // Quem pede ajuda no meio de uma história não precisa contá-la de novo.
+    if (pediuAjuda && texto.trim().split(/\s+/).length >= PALAVRAS_DE_UMA_HISTORIA)
+      await this.registrarRelato(existente.id, texto, mensagem.tipo, referencia);
     const resposta = pediuAjuda
       ? CHAMAR_PESSOA
       : assunto
@@ -404,6 +427,12 @@ export class AtenderMensagemWhatsApp {
 
     let relato = texto;
     let contestou = false;
+    // Só é resposta à pergunta quando não havia um "Está certo?" no ar.
+    const perguntado = ficha.devolutivaPendente.length ? undefined : ficha.campoAPerguntar;
+    if (perguntado && NAO_SABE_RESPONDER.test(texto)) {
+      ficha.pularPergunta(perguntado, this.relogio.agora());
+      return this.seguirColeta(ficha);
+    }
     if (ficha.devolutivaPendente.length) {
       const confirmacao = simOuNao(texto);
       if (confirmacao === 'sim') {
@@ -423,15 +452,42 @@ export class AtenderMensagemWhatsApp {
       await this.repositorio.salvar(ficha);
     }
 
-    const registrados = (await this.registrarRelato(fichaId, relato, tipo, referenciaDoAudio))
-      .registrados;
+    const { registrados } = await this.registrarRelato(
+      fichaId,
+      relato,
+      tipo,
+      referenciaDoAudio,
+      perguntado,
+    );
     const atual = await ler();
-    if (registrados.length && !atual.precisaConfirmarIdentificacao) {
-      atual.pedirConfirmacaoDosDados(registrados, this.relogio.agora());
-      await this.repositorio.salvar(atual);
-      return textoDaDevolutiva(atual, registrados);
+    // Antes de saber quem é, só anota: a devolutiva vem depois do nome e do CPF.
+    if (atual.precisaInformarNome || atual.precisaConfirmarIdentificacao) {
+      return registrados.length
+        ? `${ANOTEI_O_QUE_CONTOU} ${textoDoProximoPasso(atual)}`
+        : textoDoProximoPasso(atual);
     }
+    if (perguntado) {
+      // Contou mais do que se perguntou: mostra logo o que foi entendido.
+      if (registrados.some((c) => c !== perguntado)) return this.devolver(atual, registrados);
+      if (!registrados.length) atual.contarRespostaNaoEntendida(perguntado, this.relogio.agora());
+      return this.seguirColeta(atual);
+    }
+    if (registrados.length) return this.devolver(atual, registrados);
     return contestou ? PEDIDO_DE_CORRECAO : textoDoProximoPasso(atual);
+  }
+
+  private async devolver(ficha: FichaFamilia, campos: readonly NomeDoCampo[]): Promise<string> {
+    ficha.pedirConfirmacaoDosDados(campos, this.relogio.agora());
+    await this.repositorio.salvar(ficha);
+    return textoDaDevolutiva(ficha, campos);
+  }
+
+  /** Próxima pergunta; acabadas as perguntas, confirma de uma vez o que foi respondido. */
+  private async seguirColeta(ficha: FichaFamilia): Promise<string> {
+    const respostas = ficha.campoAPerguntar ? [] : ficha.respostasAConfirmar;
+    if (respostas.length) return this.devolver(ficha, respostas);
+    await this.repositorio.salvar(ficha);
+    return textoDoProximoPasso(ficha);
   }
 
   /** Na linha do tempo fica só o CPF mascarado; a fala e a transcrição não são guardadas. */
@@ -700,9 +756,11 @@ export class AtenderMensagemWhatsApp {
     texto: string,
     tipo: 'audio' | 'texto',
     referenciaDoAudio?: string,
+    perguntado?: NomeDoCampo,
   ): Promise<ResultadoDoRelato> {
     const resultado = await this.relato.executar({
       fichaId,
+      ...(perguntado ? { perguntado } : {}),
       texto,
       origem: tipo,
       ...(referenciaDoAudio ? { referenciaDoAudio } : {}),

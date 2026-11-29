@@ -15,12 +15,13 @@ export class ExtratorComReserva implements ExtratorDeDados {
   async extrair(
     transcricao: string,
     camposVazios: readonly NomeDoCampo[],
+    perguntado?: NomeDoCampo,
   ): Promise<ResultadoDaExtracao> {
     try {
-      return await this.principal.extrair(transcricao, camposVazios);
+      return await this.principal.extrair(transcricao, camposVazios, perguntado);
     } catch (erro) {
       this.aoFalhar(erro);
-      return this.reserva.extrair(transcricao, camposVazios);
+      return this.reserva.extrair(transcricao, camposVazios, perguntado);
     }
   }
 }

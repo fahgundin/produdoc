@@ -148,7 +148,7 @@ describe('devolutiva dos dados extraídos (#13)', () => {
     expect(resposta()).toContain('Confira: nome');
   });
 
-  it('"minha ficha" devolve o resumo com CPF mascarado e o próximo passo', async () => {
+  it('"minha ficha" devolve o resumo com CPF mascarado e o que se pergunta em seguida', async () => {
     const { dizer, resposta, lida, repositorio, pedidos } = await montar();
     const ficha = await lida();
     ficha.informarCpf(Cpf.criar('529.982.247-25'), INSTANTE);
@@ -161,7 +161,7 @@ describe('devolutiva dos dados extraídos (#13)', () => {
     expect(resposta()).not.toMatch(/529\.?982\.?247-?25/);
     expect(resposta()).toContain('tamanho da terra: 20 hectares (falta conferir)');
     expect(resposta()).toContain('terra: própria');
-    expect(resposta()).toContain('próximo passo');
+    expect(resposta()).toContain('O que a sua família planta ou cria?');
     expect(pedidos).toEqual([]);
   });
 });
