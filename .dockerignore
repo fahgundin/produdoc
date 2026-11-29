@@ -1,0 +1,11 @@
+# Nada de segredo, dado local ou artefato dentro das imagens.
+.git
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/coverage
+**/*.log
+**/*.tsbuildinfo
+**/.vite
+apps/api/dados/embargos-ibama.json

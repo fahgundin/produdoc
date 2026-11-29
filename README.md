@@ -10,6 +10,11 @@ o agricultor é atendido pelo **WhatsApp** (texto e áudio, um passo por vez) e 
 - **Regras de colaboração (humanos e agentes de IA): [AGENTS.md](AGENTS.md)**
 - Arquitetura: [docs/arquitetura](docs/arquitetura/README.md) · Contratos: [docs/contratos](docs/contratos/README.md) · Persistência: [docs/persistencia.md](docs/persistencia.md) · Decisões: [docs/adr](docs/adr/) e [DECISOES.md](DECISOES.md)
 
+## Demonstração
+
+Com Docker, `docker compose up --build` sobe API, painel e PostgreSQL com dados fictícios de MT, sem
+enviar WhatsApp. Roteiro em [docs/demo.md](docs/demo.md).
+
 ## Começando
 
 Requisitos: Node 24+ e pnpm 11 (`corepack enable`).

@@ -1,0 +1,51 @@
+# Demonstração do MVP (#24, roteiro em docs/demo.md). SÓ DADOS FICTÍCIOS; não é ambiente de produção.
+# As variáveis são fixas de propósito: o .env de desenvolvimento não entra, para a demo nunca enviar
+# WhatsApp de verdade nem chamar serviço externo. Só as portas podem ser trocadas.
+name: produdoc-demo
+
+services:
+  banco:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: produdoc
+      POSTGRES_PASSWORD: produdoc
+      POSTGRES_DB: produdoc
+    volumes:
+      - dados:/var/lib/postgresql/data
+    healthcheck:
+      # Pela rede (-h): na primeira subida o servidor provisório responde só pelo socket.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'produdoc', '-d', 'produdoc']
+      interval: 2s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      DATABASE_URL: postgres://produdoc:produdoc@banco:5432/produdoc
+      DADOS_FICTICIOS: sim
+      WHATSAPP_MODO: console
+      EVOLUTION_WEBHOOK_SECRET: segredo-da-demo
+    ports:
+      - '127.0.0.1:${DEMO_PORTA_API:-3333}:3333'
+    depends_on:
+      banco:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3333/saude']
+      interval: 2s
+      retries: 30
+
+  painel:
+    build:
+      context: .
+      target: painel
+    ports:
+      - '127.0.0.1:${DEMO_PORTA_PAINEL:-5173}:80'
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  dados:
