@@ -24,12 +24,13 @@ const persistencia: Partial<Dependencias> = postgres
       repositorio: postgres.repositorio,
       requisitos: postgres.requisitos,
       instituicoes: postgres.instituicoes,
+      unidades: postgres.unidades,
       usuarios: postgres.usuarios,
       trilha: postgres.trilha,
       caixaDeEntrada: postgres.caixaDeEntrada,
       caixaDeSaida: postgres.caixaDeSaida,
       diagnosticoDaPersistencia: {
-        porta: 'persistência (fichas, catálogo, instituições, usuários, trilha)',
+        porta: 'persistência (fichas, catálogo, instituições, unidades, usuários, trilha)',
         adaptador: 'PostgreSQL',
         tipo: 'real',
         verificar: async () => {

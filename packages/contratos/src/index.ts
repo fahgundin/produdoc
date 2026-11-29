@@ -15,3 +15,4 @@ export * from './validacao';
 export * from './leads';
 export * from './exportacao';
 export * from './instituicoes';
+export * from './unidades-de-atendimento';

@@ -5,6 +5,7 @@ import {
   RepositorioDeFichasPostgres,
   RepositorioDeInstituicoesPostgres,
   RepositorioDeRequisitosPostgres,
+  RepositorioDeUnidadesPostgres,
   RepositorioDeUsuariosPostgres,
   TrilhaDeAuditoriaPostgres,
 } from './repositorios';
@@ -16,6 +17,7 @@ export {
   RepositorioDeFichasPostgres,
   RepositorioDeInstituicoesPostgres,
   RepositorioDeRequisitosPostgres,
+  RepositorioDeUnidadesPostgres,
   RepositorioDeUsuariosPostgres,
   TrilhaDeAuditoriaPostgres,
 };
@@ -30,6 +32,7 @@ export async function conectarPostgres(url: string) {
     repositorio: new RepositorioDeFichasPostgres(pool),
     requisitos: new RepositorioDeRequisitosPostgres(pool),
     instituicoes: new RepositorioDeInstituicoesPostgres(pool),
+    unidades: new RepositorioDeUnidadesPostgres(pool),
     usuarios: new RepositorioDeUsuariosPostgres(pool),
     trilha: new TrilhaDeAuditoriaPostgres(pool),
     caixaDeEntrada: new CaixaDeEntradaPostgres(pool),

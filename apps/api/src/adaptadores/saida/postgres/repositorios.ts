@@ -3,10 +3,12 @@ import type {
   FiltroDeModelos,
   FiltroDeOrientacoes,
   FiltroDeRequisitos,
+  FiltroDeUnidades,
   RegistroDeAcesso,
   RepositorioDeFichas,
   RepositorioDeInstituicoes,
   RepositorioDeRequisitos,
+  RepositorioDeUnidades,
   RepositorioDeUsuarios,
   TrilhaDeAuditoria,
 } from '@produdoc/aplicacao';
@@ -17,8 +19,10 @@ import {
   OrientacaoDeRegularizacao,
   Requisito,
   Telefone,
+  UnidadeDeAtendimento,
   Usuario,
   type FotoDaFicha,
+  type FotoDaUnidade,
   type FotoDaInstituicao,
   type FotoDoModelo,
   type FotoDaOrientacao,
@@ -43,6 +47,7 @@ const CAMPOS_DE_DATA = new Set([
   'criadoEm',
   'revisadoEm',
   'redigidaEm',
+  'consultadaEm',
 ]);
 
 const reviverDatas = (valor: unknown): unknown => {
@@ -393,5 +398,44 @@ export class RepositorioDeInstituicoesPostgres implements RepositorioDeInstituic
       'select documento from instituicoes order by id collate "C"',
     );
     return rows.map((r) => paraInstituicao(r.documento));
+  }
+}
+
+const paraUnidade = (documento: unknown) =>
+  UnidadeDeAtendimento.restaurar(reviverDatas(documento) as FotoDaUnidade);
+
+/** Unidades de atendimento (#55): objeto inteiro em JSONB, colunas só para filtrar. */
+export class RepositorioDeUnidadesPostgres implements RepositorioDeUnidades {
+  constructor(private readonly pool: Pool) {}
+
+  async salvar(unidade: UnidadeDeAtendimento): Promise<void> {
+    const foto = unidade.foto();
+    await this.pool.query(
+      `insert into unidades_de_atendimento (id, situacao, documento, criada_em, atualizada_em)
+       values ($1, $2, $3, $4, $5)
+       on conflict (id) do update set
+         situacao = excluded.situacao, documento = excluded.documento,
+         atualizada_em = excluded.atualizada_em`,
+      [foto.id, foto.situacao, JSON.stringify(foto), foto.criadaEm, foto.atualizadaEm],
+    );
+  }
+
+  async buscarPorId(id: string): Promise<UnidadeDeAtendimento | undefined> {
+    const { rows } = await this.pool.query(
+      'select documento from unidades_de_atendimento where id = $1',
+      [id],
+    );
+    return rows[0] ? paraUnidade(rows[0].documento) : undefined;
+  }
+
+  async listar(filtro: FiltroDeUnidades = {}): Promise<UnidadeDeAtendimento[]> {
+    const { rows } = await this.pool.query(
+      `select documento from unidades_de_atendimento
+       where ($1::text is null or situacao = $1)
+         and ($2::text is null or documento -> 'servicos' @> jsonb_build_array(jsonb_build_object('requisitoId', $2::text)))
+       order by id collate "C"`,
+      [filtro.situacao ?? null, filtro.requisitoId ?? null],
+    );
+    return rows.map((r) => paraUnidade(r.documento));
   }
 }

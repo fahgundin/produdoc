@@ -5,8 +5,11 @@ import {
   OrientacaoDeRegularizacao,
   Requisito,
   Telefone,
+  UnidadeDeAtendimento,
   Usuario,
   type FichaParaExportacao,
+  type FotoDaUnidade,
+  type PontoDeReferencia,
   type FotoDaFicha,
   type FotoDaInstituicao,
   type FotoDoModelo,
@@ -57,6 +60,13 @@ import type { Relogio } from '../portas/relogio';
 import type { GeradorDeId } from '../portas/gerador-de-id';
 import type { RepositorioDeInstituicoes } from '../portas/repositorio-de-instituicoes';
 import type { LocalizadorDeMunicipio } from '../portas/localizador-de-municipio';
+import type { FiltroDeUnidades, RepositorioDeUnidades } from '../portas/repositorio-de-unidades';
+import type { ReferenciaDeMunicipios } from '../portas/referencia-de-municipios';
+import type {
+  BuscaDeUnidades,
+  PedidoDeBuscaDeUnidades,
+  UnidadeEncontrada,
+} from '../portas/busca-de-unidades';
 
 /**
  * Dublês das portas, para testes de casos de uso e adaptadores.
@@ -267,6 +277,56 @@ export class RepositorioDeInstituicoesEmMemoria implements RepositorioDeInstitui
 
   async listar(): Promise<Instituicao[]> {
     return [...this.fotos.values()].sort(porId).map((f) => Instituicao.restaurar(copiar(f)));
+  }
+}
+
+/** Catálogo de unidades de atendimento em memória (#55). Também serve de implementação de dev. */
+export class RepositorioDeUnidadesEmMemoria implements RepositorioDeUnidades {
+  private readonly fotos = new Map<string, FotoDaUnidade>();
+
+  async salvar(unidade: UnidadeDeAtendimento): Promise<void> {
+    this.fotos.set(unidade.id, copiar(unidade.foto()));
+  }
+
+  async buscarPorId(id: string): Promise<UnidadeDeAtendimento | undefined> {
+    const foto = this.fotos.get(id);
+    return foto ? UnidadeDeAtendimento.restaurar(copiar(foto)) : undefined;
+  }
+
+  async listar(filtro: FiltroDeUnidades = {}): Promise<UnidadeDeAtendimento[]> {
+    return [...this.fotos.values()]
+      .filter((f) => !filtro.situacao || f.situacao === filtro.situacao)
+      .filter(
+        (f) => !filtro.requisitoId || f.servicos.some((s) => s.requisitoId === filtro.requisitoId),
+      )
+      .sort(porId)
+      .map((f) => UnidadeDeAtendimento.restaurar(copiar(f)));
+  }
+}
+
+/** Pontos de referência combinados por município (nome oficial). */
+export class ReferenciaDeMunicipiosFixa implements ReferenciaDeMunicipios {
+  constructor(private readonly pontos: Record<string, PontoDeReferencia> = {}) {}
+  async pontoDe(_uf: string, municipio: string): Promise<PontoDeReferencia | undefined> {
+    return this.pontos[municipio];
+  }
+}
+
+/** Busca externa combinada: devolve as unidades dadas, ou falha, e anota os pedidos. */
+export class BuscaDeUnidadesFalsa implements BuscaDeUnidades {
+  readonly pedidos: PedidoDeBuscaDeUnidades[] = [];
+  readonly provedor: string | undefined;
+  /** `provedor` nulo: nenhum provedor adotado. */
+  constructor(
+    public resultado: UnidadeEncontrada[] | Error = [],
+    provedor: string | null = 'provedor de teste',
+  ) {
+    this.provedor = provedor ?? undefined;
+  }
+  async buscar(pedido: PedidoDeBuscaDeUnidades): Promise<UnidadeEncontrada[]> {
+    this.pedidos.push(pedido);
+    if (this.resultado instanceof Error) throw this.resultado;
+    return this.resultado;
   }
 }
 

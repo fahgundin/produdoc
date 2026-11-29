@@ -92,6 +92,15 @@ identificada`, `sem pendência identificada` naquela verificação), motivo, lim
   não cria regra ambiental nem integra com órgãos nesta entrega. Documento conferido não muda a avaliação
   e a avaliação não confere documento nem autoriza atividade. O resumo sai por contrato para o painel e
   para uso futuro pelo bot, que **ainda não conversa** sobre isso; a tela do painel fica para outra issue.
+- **Locais de atendimento** (#55, ampliação pedida pelo responsável): catálogo de **unidades de
+  atendimento** (órgão/instituição, serviços ligados aos requisitos, municípios atendidos, endereço,
+  contato, atendimento remoto, agendamento quando conhecido e fonte), verificadas e publicadas por uma
+  pessoa. Para uma pendência, o produto indica **poucas** unidades que prestam o serviço e atendem o
+  município **confirmado** da ficha e, sem opção local, alternativas, com a distância **em linha reta** até
+  a sede municipal quando há coordenadas (nunca distância por estrada nem tempo de viagem; sem dado, diz
+  que não calculou). Busca em fonte externa só por porta, sem provedor adotado no MVP, e o que vier fica a
+  verificar. **Não é** roteamento de lead (#27) nem mapa de imóvel, e não amplia o recorte de MT. O bot
+  **ainda não conversa** sobre isso; telas do cadastro ficam para o painel.
 - **Plataforma do intermediário:** caixa de leads (qualificar, atribuir, descartar) e ficha familiar
   completa com os dados extraídos para revisar, o checklist e a linha do tempo.
 - **Exportação da ficha** (#22): o intermediário baixa a ficha em PDF ou CSV para usar no cadastro da
@@ -163,6 +172,7 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
 - [x] Avaliação ambiental por imóvel com evidências, separada da conferência documental: modelo, casos de uso, persistência e contrato (#85; tela do painel em outra issue)
 - [x] Agente de IA validador do lead (#26)
 - [x] Roteamento do lead (#27, ADR 0018): convite por QR, instituição ou pessoa citada (com pergunta na menção ambígua), município falado ou pela localização do WhatsApp, fila geral; motivo na linha do tempo, aviso à família e reencaminhamento pelo intermediário (domínio, casos de uso e API; telas do cadastro e do reencaminhar ficam para o painel)
+- [x] Locais de atendimento das pendências: cadastro verificado de unidades, indicação pelo município confirmado com proximidade em linha reta e busca externa por porta (#55; domínio, casos de uso e API; telas e conversa do bot em outra issue)
 - [x] Linha do tempo da ficha (mensagens, etapa, documento e campo) e resposta ao agricultor pelo painel
 - [x] Exportar a ficha em PDF e CSV, só com os dados conferidos e com o checklist (#22)
 - [x] Autenticação do intermediário e visibilidade por instituição (logins de demonstração no README)

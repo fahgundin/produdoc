@@ -30,6 +30,7 @@ describe('contratos', () => {
       '/fichas/{id}/checklist/itens/{itemId}',
       '/fichas/{id}/checklist/itens/{itemId}/dispensa',
       '/fichas/{id}/checklist/itens/{itemId}/orientacao',
+      '/fichas/{id}/checklist/itens/{itemId}/unidades-de-atendimento',
       '/fichas/{id}/checklist/montagem',
       '/fichas/{id}/dados/{campo}',
       '/fichas/{id}/dados/{campo}/audio',
@@ -66,6 +67,11 @@ describe('contratos', () => {
       '/requisitos/{id}/situacao',
       '/sessoes',
       '/sessoes/atual',
+      '/unidades-de-atendimento',
+      '/unidades-de-atendimento/busca-externa',
+      '/unidades-de-atendimento/{id}',
+      '/unidades-de-atendimento/{id}/publicacao',
+      '/unidades-de-atendimento/{id}/retirada',
       '/webhooks/whatsapp',
     ]);
   });

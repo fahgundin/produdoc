@@ -21,6 +21,7 @@ export {
   RepositorioDeFichasEmMemoria,
   RepositorioDeInstituicoesEmMemoria,
   RepositorioDeRequisitosEmMemoria,
+  RepositorioDeUnidadesEmMemoria,
   RepositorioDeUsuariosEmMemoria,
   TrilhaDeAuditoriaEmMemoria,
 } from '@produdoc/aplicacao/testes';

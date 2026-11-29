@@ -22,6 +22,7 @@ export type CodigoDeErroDeAplicacao =
   | 'MODELO_NAO_ENCONTRADO'
   | 'ORIENTACAO_NAO_ENCONTRADA'
   | 'VERSAO_NAO_ENCONTRADA'
+  | 'UNIDADE_NAO_ENCONTRADA'
   | 'INSTITUICAO_NAO_CADASTRADA';
 
 /** Erro de aplicação: o caso de uso não pôde ser executado (recurso inexistente, conflito, acesso...). */
