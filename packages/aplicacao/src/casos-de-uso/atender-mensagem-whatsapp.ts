@@ -45,6 +45,7 @@ import {
   textoDoProximoPasso,
 } from './textos';
 import { CITA_CAF, CITA_CAR, escolhaDoMenu } from './escolha-do-menu';
+import { simOuNao } from './sim-ou-nao';
 import type { EnviarRespostas } from './enviar-respostas';
 import type { ValidarCadastro } from './validar-cadastro';
 
@@ -273,8 +274,9 @@ export class AtenderMensagemWhatsApp {
     }
 
     if (!naoEntendido && existente.precisaConfirmarIdentificacao) {
-      const correta = ACEITE.test(texto);
-      if (correta || RECUSA.test(texto)) {
+      const resposta = simOuNao(texto);
+      const correta = resposta === 'sim';
+      if (resposta) {
         const pedido = existente.pedidoDeServico;
         const chamar = correta && !!pedido?.aguardandoIdentificacao;
         existente.registrarMensagemRecebida(
@@ -403,16 +405,18 @@ export class AtenderMensagemWhatsApp {
     let relato = texto;
     let contestou = false;
     if (ficha.devolutivaPendente.length) {
-      if (ACEITE.test(texto)) {
+      const confirmacao = simOuNao(texto);
+      if (confirmacao === 'sim') {
         ficha.responderDevolutiva(true, this.relogio.agora());
         await this.repositorio.salvar(ficha);
         await this.validarSemDerrubar(fichaId);
         return `${DADOS_CONFIRMADOS} ${textoDoProximoPasso(await ler())}`;
       }
-      contestou = NEGACAO.test(texto);
+      contestou = confirmacao === 'nao' || NEGACAO.test(texto);
       if (contestou) {
         ficha.responderDevolutiva(false, this.relogio.agora());
-        relato = texto.replace(NEGACAO, '');
+        // Um "não" puro não traz correção para extrair.
+        relato = confirmacao === 'nao' ? '' : texto.replace(NEGACAO, '');
       } else {
         ficha.encerrarDevolutiva(this.relogio.agora());
       }
