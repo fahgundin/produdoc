@@ -26,6 +26,9 @@ pnpm verificar    # tudo o que o CI roda
 Sem `DATABASE_URL`, os dados ficam em memória; para guardar no PostgreSQL, veja
 [docs/persistencia.md](docs/persistencia.md).
 
+Para reiniciar tudo já com os dados salvos (precisa de Docker): `./scripts/reiniciar.sh`
+(`--help` mostra as opções).
+
 A API sobe com três famílias **fictícias** de MT e com os logins de demonstração abaixo. As mensagens que
 iriam para o WhatsApp aparecem no log.
 
