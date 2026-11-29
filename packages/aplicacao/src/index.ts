@@ -137,6 +137,7 @@ export {
 } from './casos-de-uso/acompanhamento';
 export { EnviarBoasVindas, type EntradaEnviarBoasVindas } from './casos-de-uso/enviar-boas-vindas';
 export { EnviarRespostas, type ResultadoDoEnvio } from './casos-de-uso/enviar-respostas';
+export { FilaPorChave } from './fila-por-chave';
 export { ProcessarEntrada, type ResultadoDaEntrada } from './casos-de-uso/processar-entrada';
 export {
   POLITICA_PADRAO_DE_TENTATIVAS,

@@ -123,6 +123,10 @@ padrão, com aviso no log):
 | `ENTRADA_INTERVALO_SEGUNDOS` | 30     | espera depois da 1ª falha; dobra a cada falha (teto 30 min) |
 | `ENTRADA_TRAVA_SEGUNDOS`     | 300    | tempo em processamento até ser tida como interrompida       |
 | `ENTRADA_VARREDURA_SEGUNDOS` | 30     | de quanto em quanto tempo o worker olha as caixas           |
+| `ENTRADA_SIMULTANEAS`        | 2      | famílias atendidas ao mesmo tempo                           |
+
+Mensagens do mesmo telefone são atendidas em ordem, uma por vez; telefones diferentes, em paralelo
+(ADR 0016). A transcrição continua uma por vez.
 
 **Operação.** Mensagens e respostas que esgotaram as tentativas ficam guardadas. Para ver e reabrir
 (com acesso autorizado ao banco; o conteúdo é dado pessoal):

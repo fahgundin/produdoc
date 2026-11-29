@@ -39,3 +39,4 @@ Append-only. Formato: `- AAAA-MM-DD — decisão — quem decidiu`. Decisões de
 - 2026-11-28 — Técnico só é chamado depois de nome e CPF confirmados; exceções: pedido de ajuda (na hora) e duas tentativas de identificação sem sucesso. Depois de CPF, RG e residência, menu de CAF/CAR por número ou frase (#110) — Cuasare
 - 2026-11-28 — Confirmações de dados aceitam as formas comuns de sim e não ('pode ser', 'tá errado'), por regra; consentimento e exclusão seguem estritos. Modelo de intenção continua o Apertus: o Tucano 2 1,5B errou mais e confirmou perguntas como 'sim' — Cuasare
 - 2026-11-28 — Ficha cuja família pediu uma pessoa aparece na fila geral mesmo antes de virar lead, para todas as instituições, e continua visível; muda a regra da #26 (#114) — Cuasare
+- 2026-11-28 — Atendimento do WhatsApp em paralelo, com uma fila por telefone (padrão 2 famílias, uma transcrição por vez), recorte da #116 pós-MVP trazido para agora (#117, ADR 0016) — Cuasare

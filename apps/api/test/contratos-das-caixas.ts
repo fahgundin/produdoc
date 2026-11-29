@@ -50,6 +50,15 @@ export function contratoDasCaixas(nome: string, criar: () => Promise<Caixas>) {
         expect(await c.entrada.pendentes(t0, 10)).toEqual([]);
       });
 
+      it('remetente devolve o telefone enquanto a mensagem está guardada', async () => {
+        await c.entrada.registrar('i:1', msg, t0);
+        expect(await c.entrada.remetente('i:1')).toBe(msg.telefone);
+        expect(await c.entrada.remetente('i:outra')).toBeUndefined();
+        await c.entrada.reivindicar('i:1', t0);
+        await c.entrada.concluir('i:1', t0);
+        expect(await c.entrada.remetente('i:1')).toBeUndefined();
+      });
+
       it('concluir apaga a mensagem e tira da fila', async () => {
         await c.entrada.registrar('i:1', msg, t0);
         await c.entrada.reivindicar('i:1', t0);

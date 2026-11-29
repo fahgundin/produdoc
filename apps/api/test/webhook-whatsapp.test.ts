@@ -249,6 +249,71 @@ describe('relato do agricultor pelo webhook (#11)', () => {
   });
 });
 
+describe('webhook: uma fila por telefone (#117)', () => {
+  const de = (numero: string, id: string) => upsert({ id, remoteJid: `${numero}@s.whatsapp.net` });
+
+  /** O envio para `lento` só termina quando o teste solta. */
+  const comEnvioPreso = (lento: string) => {
+    const iniciados: string[] = [];
+    let soltar = () => {};
+    const preso = new Promise<void>((resolver) => (soltar = resolver));
+    const mensageiro = {
+      enviarTexto: async (telefone: string) => {
+        iniciados.push(telefone);
+        if (telefone === lento) await preso;
+      },
+    };
+    const montado = montar({ mensageiro });
+    const enviar = (payload: object) =>
+      montado.app.inject({
+        method: 'POST',
+        url: '/webhooks/whatsapp',
+        headers: { 'x-webhook-secret': SEGREDO },
+        payload,
+      });
+    const assentar = () => new Promise((resolver) => setTimeout(resolver, 20));
+    return { ...montado, iniciados, soltar: () => soltar(), enviar, assentar };
+  };
+
+  it('uma família demorada não segura a outra', async () => {
+    const m = comEnvioPreso('556599990077');
+    await m.enviar(de('556599990077', 'P1'));
+    await m.enviar(de('556599990088', 'P2'));
+    await m.assentar();
+    expect(m.iniciados).toEqual(['556599990077', '556599990088']);
+    m.soltar();
+    await m.webhookOcioso();
+  });
+
+  it('a mesma família, com ou sem o nono dígito, é atendida uma mensagem por vez', async () => {
+    const m = comEnvioPreso('556599990077');
+    await m.enviar(de('556599990077', 'N1'));
+    await m.enviar(de('5565999990077', 'N2'));
+    await m.assentar();
+    expect(m.iniciados).toHaveLength(1);
+    m.soltar();
+    await m.webhookOcioso();
+    expect(m.iniciados).toHaveLength(2);
+  });
+
+  it('a varredura respeita a fila do telefone', async () => {
+    const m = comEnvioPreso('556599990077');
+    await m.enviar(de('556599990077', 'V1'));
+    await m.assentar();
+    await m.dependencias.caixaDeEntrada.registrar(
+      'produdoc:V2',
+      { tipo: 'texto', id: 'V2', telefone: '556599990077', texto: 'oi' },
+      m.dependencias.relogio.agora(),
+    );
+    const varredura = m.varrerCaixas();
+    await m.assentar();
+    expect(m.iniciados).toHaveLength(1);
+    m.soltar();
+    await varredura;
+    await m.webhookOcioso();
+  });
+});
+
 describe('webhook: caixas de entrada e de saída (#47)', () => {
   const nova = (id: string) => upsert({ id });
 

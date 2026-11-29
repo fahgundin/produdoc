@@ -22,3 +22,4 @@ contrato incompatível ou tecnologia central.
 | [0013](0013-caixas-de-entrada-e-saida-do-whatsapp.md)        | Caixas de entrada e de saída do WhatsApp: idempotência, novas tentativas e recuperação (contrato 2.7.0)        |
 | [0014](0014-catalogo-de-requisitos-e-checklist-por-ficha.md) | Catálogo de requisitos e checklist por ficha                                                                   |
 | [0015](0015-intencao-com-modelo-local.md)                    | Intenção do agricultor com modelo local, lista fechada e texto curado                                          |
+| [0016](0016-atendimento-em-paralelo-por-telefone.md)         | Atendimento em paralelo, com uma fila por telefone                                                             |

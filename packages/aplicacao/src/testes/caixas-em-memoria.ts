@@ -33,6 +33,10 @@ export class CaixaDeEntradaEmMemoria implements CaixaDeEntrada {
     return { ...e };
   }
 
+  async remetente(chave: string) {
+    return this.itens.get(chave)?.mensagem?.telefone;
+  }
+
   async concluir(chave: string, agora: Date) {
     const e = this.itens.get(chave);
     if (!e) return;
