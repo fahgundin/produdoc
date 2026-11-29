@@ -818,7 +818,7 @@ describe('catálogo de requisitos e modelos', () => {
     for (const i of itens) {
       expect(i.situacao).toBe('ativo');
       expect(i.linkDeReferencia).toMatch(/^https?:\/\//);
-      expect(i.revisadoPor).toBe('seed-inicial');
+      expect(i.revisadoPor).toBe('seed-inicial: Guilherme Magalhães');
     }
     const camada4 = ListaDeRequisitosSchema.parse(
       (await pedir({ url: '/requisitos?camada=4' })).json(),

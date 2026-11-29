@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { catalogoInicialDeMT, ID_DO_MODELO_INICIAL_DE_MT } from './catalogo-inicial';
+import {
+  catalogoInicialDeMT,
+  ID_DO_MODELO_INICIAL_DE_MT,
+  REVISOR_DO_SEED,
+} from './catalogo-inicial';
 
 const agora = new Date('2026-11-28T12:00:00Z');
 
@@ -27,6 +31,25 @@ describe('catálogo inicial de MT (seed)', () => {
       expect(r.dados.linkDeReferencia).toMatch(/^https?:\/\//);
       expect(r.ativo).toBe(true);
       expect(r.dados.regras).toEqual([]);
+    }
+  });
+});
+
+describe('revisão do catálogo inicial de MT (#134)', () => {
+  const { requisitos } = catalogoInicialDeMT(agora);
+
+  it('o CAF indica a Empaer em Mato Grosso e cita a página dela', () => {
+    const caf = requisitos.find((r) => r.id === 'caf');
+    expect(caf?.dados.orgaoEmissor).toContain('Empaer');
+    expect(caf?.dados.linkDeReferencia).toBe(
+      'https://www.empaer.mt.gov.br/caf-cadastro-da-agricultura-familiar',
+    );
+  });
+
+  it('registra quem revisou, mas continua reconhecido como revisão do seed', () => {
+    for (const r of requisitos) {
+      expect(r.revisadoPor).toBe('seed-inicial: Guilherme Magalhães');
+      expect(r.revisadoPor.startsWith(REVISOR_DO_SEED)).toBe(true);
     }
   });
 });

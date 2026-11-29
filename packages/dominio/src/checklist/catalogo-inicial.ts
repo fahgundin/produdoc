@@ -7,8 +7,14 @@ import { Requisito, type DadosDoRequisito } from './requisito';
  * crédito. É só o ponto de partida: depois do seed o catálogo é cadastrável pelo painel.
  *
  * CONTEÚDO CURADO: nomes simples e links precisam de revisão humana (AGENTS.md, seção 1).
+ *
+ * Quando uma pessoa revisar o conteúdo (#134), registre quem revisou usando `seed-inicial: <nome>` como
+ * revisor: assim o `CarregarCatalogoInicial` reconhece o requisito como "só do seed" e o atualiza nos
+ * bancos já criados, sem tocar no que uma pessoa mudou pelo painel (revisor diferente).
  */
 export const REVISOR_DO_SEED = 'seed-inicial';
+/** Quem revisou o conteúdo atual do seed (#134). Mantém o prefixo do seed. */
+const REVISADO_POR = `${REVISOR_DO_SEED}: Guilherme Magalhães`;
 export const ID_DO_MODELO_INICIAL_DE_MT = 'mt-documentos-basicos';
 
 const DOCUMENTACAO_DO_PRONAF =
@@ -51,8 +57,8 @@ const REQUISITOS_INICIAIS: readonly (DadosDoRequisito & { id: string })[] = [
     nomeSimples: 'o CAF (cadastro da agricultura familiar)',
     descricao: 'Cadastro Nacional da Agricultura Familiar, que enquadra a família no crédito.',
     camada: 2,
-    orgaoEmissor: 'Ministério do Desenvolvimento Agrário (MDA)',
-    linkDeReferencia: 'https://www.gov.br/mda/pt-br/assuntos/caf',
+    orgaoEmissor: 'Ministério do Desenvolvimento Agrário (MDA); em Mato Grosso, Empaer',
+    linkDeReferencia: 'https://www.empaer.mt.gov.br/caf-cadastro-da-agricultura-familiar',
     regras: [],
   },
   {
@@ -93,7 +99,7 @@ export function catalogoInicialDeMT(agora: Date): {
   modelo: ModeloDeChecklist;
 } {
   const requisitos = REQUISITOS_INICIAIS.map((r) =>
-    Requisito.criar({ ...r, revisadoPor: REVISOR_DO_SEED, agora }),
+    Requisito.criar({ ...r, revisadoPor: REVISADO_POR, agora }),
   );
   const modelo = ModeloDeChecklist.criar({
     id: ID_DO_MODELO_INICIAL_DE_MT,
@@ -101,7 +107,7 @@ export function catalogoInicialDeMT(agora: Date): {
     descricao: 'Modelo inicial: os documentos das camadas 1 a 4 do MVP.',
     uf: 'MT',
     requisitoIds: requisitos.map((r) => r.id),
-    revisadoPor: REVISOR_DO_SEED,
+    revisadoPor: REVISADO_POR,
     agora,
   });
   return { requisitos, modelo };
