@@ -10,6 +10,7 @@ import {
   AtenderMensagemWhatsApp,
   AssumirLead,
   AtribuirFicha,
+  AtribuirLead,
   DescartarLead,
   ListarColegas,
   ListarLeads,
@@ -614,6 +615,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     rotasDeLeads(painel, {
       listarLeads: new ListarLeads(d.repositorio, d.relogio, d.leads.diasSemResponsavel),
       assumirLead: new AssumirLead(acesso, d.relogio),
+      atribuirLead: new AtribuirLead(acesso, d.usuarios, d.relogio),
       descartarLead: new DescartarLead(acesso, d.relogio),
       listarColegas: new ListarColegas(d.usuarios),
     });

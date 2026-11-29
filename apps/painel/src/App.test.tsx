@@ -64,7 +64,7 @@ const apiFalsa = (logado = true): ClienteApi => ({
   listarLeads: vi.fn(),
   assumirLead: vi.fn(),
   descartarLead: vi.fn(),
-  atribuirFicha: vi.fn(),
+  atribuirLead: vi.fn(),
   listarColegas: vi.fn(),
   entrar: vi.fn().mockResolvedValue(usuario),
   usuarioAtual: vi.fn().mockResolvedValue(logado ? usuario : null),

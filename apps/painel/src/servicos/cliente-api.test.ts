@@ -240,7 +240,7 @@ describe('cliente da API', () => {
       const api = criarClienteHttp({ buscar });
       await api.assumirLead('f 1');
       await api.descartarLead('f 1', 'Contato repetido');
-      await api.atribuirFicha('f 1', 'u2');
+      await api.atribuirLead('f 1', 'u2');
       // Corpo vazio, mas presente: a API recusa POST com content-type JSON e sem corpo.
       expect(buscar).toHaveBeenNthCalledWith(1, '/api/leads/f%201/assumir', chamada('POST', {}));
       expect(buscar).toHaveBeenNthCalledWith(
@@ -250,8 +250,8 @@ describe('cliente da API', () => {
       );
       expect(buscar).toHaveBeenNthCalledWith(
         3,
-        '/api/fichas/f%201/atribuicao',
-        chamada('PUT', { intermediarioId: 'u2' }),
+        '/api/leads/f%201/atribuicao',
+        chamada('POST', { intermediarioId: 'u2' }),
       );
     });
   });

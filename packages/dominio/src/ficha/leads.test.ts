@@ -114,6 +114,12 @@ describe('descartarLead', () => {
     });
   });
 
+  it('mascara CPF escrito no motivo', () => {
+    const f = lead();
+    f.descartarLead('Repetido: CPF 529.982.247-25', 'tec-1', depois(1));
+    expect(f.eventos.at(-1)).toMatchObject({ observacao: 'Repetido: CPF ***.982.247-**' });
+  });
+
   it('exige o motivo', () => {
     const f = lead();
     expect(() => f.descartarLead('  ', 'tec-1', depois(1))).toThrow(erro('MOTIVO_OBRIGATORIO'));

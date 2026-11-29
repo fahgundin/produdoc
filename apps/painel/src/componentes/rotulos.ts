@@ -50,6 +50,13 @@ export const ROTULO_INDICADOR: Record<IndicadorDeValidacaoDto, string> = {
   'precisa-de-atencao': 'Precisa de atenção',
 };
 
+export const ROTULO_SITUACAO_DO_ITEM: Record<ItemDeValidacaoDto['situacao'], string> = {
+  ok: 'ok',
+  faltando: 'faltando',
+  inconsistente: 'não confere',
+  'perguntar-ao-agricultor': 'perguntar à família',
+};
+
 export const ROTULO_ASSUNTO: Record<ItemDeValidacaoDto['assunto'], string> = {
   ...ROTULO_CAMPO,
   municipio: 'Município',

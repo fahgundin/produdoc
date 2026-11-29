@@ -26,6 +26,8 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
     abertaId.current = ficha?.id ?? null;
     setAbertaNoEstado(ficha);
   }, []);
+  /** Muda a cada ficha pedida na fila e a cada troca de tela: só a resposta mais recente abre. */
+  const pedidoDeAbertura = useRef(0);
   const [erro, setErro] = useState<string | null>(null);
   const [criando, setCriando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -127,6 +129,7 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
 
   /** O catálogo preserva a ficha aberta; entrar ou sair da caixa de leads a fecha. */
   const irPara = (destino: typeof vista) => {
+    pedidoDeAbertura.current += 1;
     if (destino === 'leads' || (vista === 'leads' && destino === 'fichas')) {
       setAberta(null);
       if (destino === 'fichas') void recarregar();
@@ -305,7 +308,13 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
           )}
           <FilaDeFichas
             fichas={fichas}
-            aoSelecionar={(id) => api.buscarFicha(id).then(setAberta).catch(tratar)}
+            aoSelecionar={(id) => {
+              const pedido = ++pedidoDeAbertura.current;
+              api
+                .buscarFicha(id)
+                .then((ficha) => pedido === pedidoDeAbertura.current && setAberta(ficha))
+                .catch(tratar);
+            }}
           />
         </>
       )}

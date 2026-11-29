@@ -44,7 +44,12 @@ import {
   ResultadoDoDebugSchema,
   SimulacoesEntradaSchema,
 } from './debug';
-import { DescartarLeadEntradaSchema, ListaDeColegasSchema, ListaDeLeadsSchema } from './leads';
+import {
+  AtribuirLeadEntradaSchema,
+  DescartarLeadEntradaSchema,
+  ListaDeColegasSchema,
+  ListaDeLeadsSchema,
+} from './leads';
 import { WebhookWhatsAppSchema } from './whatsapp';
 import { z } from './zod';
 
@@ -287,6 +292,7 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
         description: 'Ficha atualizada',
         content: { 'application/json': { schema: FichaDetalheSchema } },
       },
+      403: erro('ACESSO_NEGADO: lead que está com outra pessoa da instituição'),
       404: erro('Não encontrada'),
       422: erro('TRANSICAO_INVALIDA, MOTIVO_OBRIGATORIO, PENDENCIAS_ABERTAS ou entrada inválida'),
     },
@@ -306,6 +312,7 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
         description: 'Ficha atualizada',
         content: { 'application/json': { schema: FichaDetalheSchema } },
       },
+      403: erro('ACESSO_NEGADO: destino não permitido ou lead que está com outra pessoa'),
       404: erro('Não encontrada'),
       422: erro('Entrada inválida'),
     },
@@ -351,6 +358,17 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       body: { content: { 'application/json': { schema: DescartarLeadEntradaSchema } } },
     },
     responses: { ...fichaDoLead, 422: erro('MOTIVO_OBRIGATORIO ou entrada inválida') },
+  });
+  r.registerPath({
+    method: 'post',
+    path: '/leads/{id}/atribuicao',
+    tags: ['Painel'],
+    summary: 'Define quem vai atender o lead; ele continua na caixa até ser assumido',
+    request: {
+      params: IdDaFicha,
+      body: { content: { 'application/json': { schema: AtribuirLeadEntradaSchema } } },
+    },
+    responses: { ...fichaDoLead, 422: erro('INTERMEDIARIO_INVALIDO ou entrada inválida') },
   });
   r.registerPath({
     method: 'get',

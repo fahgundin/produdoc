@@ -41,6 +41,6 @@ export const clienteFalso = (): ClienteApi => ({
   listarLeads: vi.fn().mockResolvedValue({ diasParaAlerta: 3, itens: [] }),
   assumirLead: vi.fn(),
   descartarLead: vi.fn(),
-  atribuirFicha: vi.fn(),
+  atribuirLead: vi.fn(),
   listarColegas: vi.fn().mockResolvedValue([]),
 });

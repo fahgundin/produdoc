@@ -141,6 +141,7 @@ export { EnviarBoasVindas, type EntradaEnviarBoasVindas } from './casos-de-uso/e
 export {
   ListarLeads,
   AssumirLead,
+  AtribuirLead,
   DescartarLead,
   ListarColegas,
   type Lead,

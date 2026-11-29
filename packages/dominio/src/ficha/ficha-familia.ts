@@ -787,7 +787,7 @@ export class FichaFamilia {
   /** Tira o lead da caixa. O motivo é obrigatório e fica na linha do tempo. */
   descartarLead(motivo: string, autor: Autor, agora: Date): void {
     this.exigirLead();
-    this.mudarEtapa('encerrado', autor, agora, motivo);
+    this.mudarEtapa('encerrado', autor, agora, Cpf.mascararEmTexto(motivo));
   }
 
   /**

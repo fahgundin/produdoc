@@ -134,8 +134,8 @@ export interface ClienteApi {
   assumirLead(id: string): Promise<FichaDetalheDto>;
   /** Encerra o lead; o motivo é obrigatório. */
   descartarLead(id: string, motivo: string): Promise<FichaDetalheDto>;
-  /** Passa a ficha a um colega da instituição (só o administrador). */
-  atribuirFicha(id: string, intermediarioId: string): Promise<FichaDetalheDto>;
+  /** Define quem vai atender o lead (colega: só o administrador); ele continua na caixa. */
+  atribuirLead(id: string, intermediarioId: string): Promise<FichaDetalheDto>;
   listarColegas(): Promise<ColegaDto[]>;
 }
 
@@ -283,9 +283,9 @@ export function criarClienteHttp(
       lerFicha(await enviar(caminhoDoItem('/leads', id) + '/assumir', 'POST', {})),
     descartarLead: async (id, motivo) =>
       lerFicha(await enviar(caminhoDoItem('/leads', id) + '/descartar', 'POST', { motivo })),
-    atribuirFicha: async (id, intermediarioId) =>
+    atribuirLead: async (id, intermediarioId) =>
       lerFicha(
-        await enviar(caminhoDoItem('/fichas', id) + '/atribuicao', 'PUT', { intermediarioId }),
+        await enviar(caminhoDoItem('/leads', id) + '/atribuicao', 'POST', { intermediarioId }),
       ),
     listarColegas: async () => ListaDeColegasSchema.parse(await pedir('/colegas')).itens,
     responderAoAgricultor: async (id, texto) =>

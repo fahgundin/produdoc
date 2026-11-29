@@ -119,7 +119,7 @@ export const paraDetalhe = (f: FichaFamilia): FichaDetalheDto => ({
   criadaEm: f.criadaEm.toISOString(),
 });
 
-/** Resumo do lead: leva só os nomes do que foi coletado, nunca os valores nem a evidência. */
+/** Resumo do lead: leva só os nomes do que foi coletado, nunca valores nem texto do validador. */
 export const paraLead = ({ ficha: f, leadDesde, semResponsavelAlemDoPrazo }: Lead): LeadDto => {
   const documentos = f.checklist.ativos;
   return {
@@ -142,7 +142,7 @@ export const paraLead = ({ ficha: f, leadDesde, semResponsavelAlemDoPrazo }: Lea
     indicadorDeValidacao: f.validacao?.indicador ?? null,
     pontosDeAtencao: (f.validacao?.itens ?? [])
       .filter((i) => i.situacao !== 'ok')
-      .map(({ assunto, situacao, justificativa }) => ({ assunto, situacao, justificativa })),
+      .map(({ assunto, situacao }) => ({ assunto, situacao })),
     semResponsavelAlemDoPrazo,
   };
 };

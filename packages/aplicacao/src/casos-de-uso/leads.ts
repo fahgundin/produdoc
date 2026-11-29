@@ -1,9 +1,9 @@
-import type { FichaFamilia, Usuario } from '@produdoc/dominio';
+import { ErroDeDominio, type FichaFamilia, type Usuario } from '@produdoc/dominio';
 import { podeVerFicha, type AcessoAFichas, type Ator } from '../acesso';
-import { ErroDeAplicacao } from '../erros';
 import type { RepositorioDeUsuarios } from '../portas/acesso';
 import type { Relogio } from '../portas/relogio';
 import type { RepositorioDeFichas } from '../portas/repositorio-de-fichas';
+import { exigirDestinoPermitido, exigirDonoDoLeadOuAdmin } from './acompanhamento';
 
 export interface Lead {
   ficha: FichaFamilia;
@@ -48,16 +48,26 @@ export class ListarLeads {
 }
 
 /**
- * Antes de agir: a ficha ainda é lead e não está com um colega. Só o próprio responsável ou o
- * administrador da instituição mexem num lead que já tem dono.
+ * Toda ação da caixa: confere que a ficha ainda é lead e que o ator pode mexer nela, aplica a mudança
+ * e grava só se ninguém chegou antes. A trilha registra apenas a ação que aconteceu.
  */
-const exigirLeadDisponivelPara = (ator: Ator) => (ficha: FichaFamilia) => {
+async function agirNoLead(
+  acesso: AcessoAFichas,
+  ator: Ator,
+  fichaId: string,
+  mudar: (ficha: FichaFamilia) => void,
+): Promise<FichaFamilia> {
+  const ficha = await acesso.visivel(ator, fichaId);
   ficha.exigirLead();
+  exigirDonoDoLeadOuAdmin(ator)(ficha);
   const dono = ficha.intermediarioId;
-  if (dono && dono !== ator.usuarioId && ator.papel !== 'administrador-da-instituicao') {
-    throw new ErroDeAplicacao('ACESSO_NEGADO', 'Este lead está com outra pessoa da instituição');
+  mudar(ficha);
+  if (!(await acesso.salvarLead(ficha, dono))) {
+    throw new ErroDeDominio('LEAD_INDISPONIVEL', 'Outra pessoa acabou de mexer neste lead');
   }
-};
+  await acesso.registrar(ator, fichaId, 'alterou');
+  return ficha;
+}
 
 /** Quem está logado assume o lead para a própria instituição e começa a conferência. */
 export class AssumirLead {
@@ -67,13 +77,32 @@ export class AssumirLead {
   ) {}
 
   async executar(ator: Ator, fichaId: string): Promise<FichaFamilia> {
-    const ficha = await this.acesso.abrir(ator, fichaId, 'alterou', exigirLeadDisponivelPara(ator));
-    ficha.assumirLead(
-      { instituicaoId: ator.instituicaoId, intermediarioId: ator.usuarioId },
-      this.relogio.agora(),
+    return agirNoLead(this.acesso, ator, fichaId, (ficha) =>
+      ficha.assumirLead(
+        { instituicaoId: ator.instituicaoId, intermediarioId: ator.usuarioId },
+        this.relogio.agora(),
+      ),
     );
-    await this.acesso.salvar(ficha);
-    return ficha;
+  }
+}
+
+/** Define quem vai atender, sem tirar a ficha da caixa: ela sai quando a pessoa assumir. */
+export class AtribuirLead {
+  constructor(
+    private readonly acesso: AcessoAFichas,
+    private readonly usuarios: RepositorioDeUsuarios,
+    private readonly relogio: Relogio,
+  ) {}
+
+  async executar(ator: Ator, fichaId: string, intermediarioId: string): Promise<FichaFamilia> {
+    await exigirDestinoPermitido(this.usuarios, ator, intermediarioId);
+    return agirNoLead(this.acesso, ator, fichaId, (ficha) =>
+      ficha.atribuir(
+        { instituicaoId: ator.instituicaoId, intermediarioId },
+        ator.usuarioId,
+        this.relogio.agora(),
+      ),
+    );
   }
 }
 
@@ -84,13 +113,9 @@ export class DescartarLead {
   ) {}
 
   async executar(ator: Ator, fichaId: string, motivo: string): Promise<FichaFamilia> {
-    const ficha = await this.acesso.visivel(ator, fichaId);
-    exigirLeadDisponivelPara(ator)(ficha);
-    // O motivo é validado pelo domínio antes de o acesso entrar na trilha.
-    ficha.descartarLead(motivo, ator.usuarioId, this.relogio.agora());
-    await this.acesso.registrar(ator, fichaId, 'alterou');
-    await this.acesso.salvar(ficha);
-    return ficha;
+    return agirNoLead(this.acesso, ator, fichaId, (ficha) =>
+      ficha.descartarLead(motivo, ator.usuarioId, this.relogio.agora()),
+    );
   }
 }
 

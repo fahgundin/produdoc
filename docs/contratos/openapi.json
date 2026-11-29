@@ -2252,18 +2252,14 @@
                 },
                 "situacao": {
                   "$ref": "#/components/schemas/SituacaoDoItemDeValidacao"
-                },
-                "justificativa": {
-                  "type": "string"
                 }
               },
               "required": [
                 "assunto",
-                "situacao",
-                "justificativa"
+                "situacao"
               ]
             },
-            "description": "Itens do relatório do validador que não estão `ok`"
+            "description": "Itens do relatório do validador que não estão `ok`. Sem o texto livre (justificativa e evidência): a lista não entra na trilha de acesso."
           },
           "semResponsavelAlemDoPrazo": {
             "type": "boolean",
@@ -2290,11 +2286,24 @@
         "properties": {
           "motivo": {
             "type": "string",
-            "description": "Obrigatório; fica na linha do tempo"
+            "maxLength": 500,
+            "description": "Obrigatório; fica na linha do tempo, com CPF mascarado"
           }
         },
         "required": [
           "motivo"
+        ]
+      },
+      "AtribuirLeadEntrada": {
+        "type": "object",
+        "properties": {
+          "intermediarioId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "intermediarioId"
         ]
       },
       "ListaDeColegas": {
@@ -4164,6 +4173,16 @@
               }
             }
           },
+          "403": {
+            "description": "ACESSO_NEGADO: lead que está com outra pessoa da instituição",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Não encontrada",
             "content": {
@@ -4230,6 +4249,16 @@
           },
           "401": {
             "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: destino não permitido ou lead que está com outra pessoa",
             "content": {
               "application/json": {
                 "schema": {
@@ -4454,6 +4483,100 @@
           },
           "422": {
             "description": "MOTIVO_OBRIGATORIO ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leads/{id}/atribuicao": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Define quem vai atender o lead; ele continua na caixa até ser assumido",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtribuirLeadEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: o lead está com outra pessoa da instituição",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LEAD_INDISPONIVEL: a ficha já saiu da caixa de leads",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INTERMEDIARIO_INVALIDO ou entrada inválida",
             "content": {
               "application/json": {
                 "schema": {

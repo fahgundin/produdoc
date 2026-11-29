@@ -1,5 +1,12 @@
-import type { AssumirLead, DescartarLead, ListarColegas, ListarLeads } from '@produdoc/aplicacao';
+import type {
+  AssumirLead,
+  AtribuirLead,
+  DescartarLead,
+  ListarColegas,
+  ListarLeads,
+} from '@produdoc/aplicacao';
 import {
+  AtribuirLeadEntradaSchema,
   DescartarLeadEntradaSchema,
   type ListaDeColegasDto,
   type ListaDeLeadsDto,
@@ -12,6 +19,7 @@ import { atorDe } from './sessao';
 export interface CasosDeUsoDosLeads {
   listarLeads: ListarLeads;
   assumirLead: AssumirLead;
+  atribuirLead: AtribuirLead;
   descartarLead: DescartarLead;
   listarColegas: ListarColegas;
 }
@@ -28,6 +36,12 @@ export function rotasDeLeads(app: FastifyInstance, casos: CasosDeUsoDosLeads) {
   app.post('/leads/:id/assumir', async (req) => {
     const { id } = ParamsDoLead.parse(req.params);
     return paraDetalhe(await casos.assumirLead.executar(atorDe(req), id));
+  });
+
+  app.post('/leads/:id/atribuicao', async (req) => {
+    const { id } = ParamsDoLead.parse(req.params);
+    const { intermediarioId } = AtribuirLeadEntradaSchema.parse(req.body);
+    return paraDetalhe(await casos.atribuirLead.executar(atorDe(req), id, intermediarioId));
   });
 
   app.post('/leads/:id/descartar', async (req) => {

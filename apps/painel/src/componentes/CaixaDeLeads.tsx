@@ -8,7 +8,7 @@ import type {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sessaoExpirou, type ClienteApi } from '../servicos/cliente-api';
 import { quando } from './LinhaDoTempo';
-import { ROTULO_ASSUNTO, ROTULO_CAMPO, ROTULO_INDICADOR } from './rotulos';
+import { ROTULO_ASSUNTO, ROTULO_CAMPO, ROTULO_INDICADOR, ROTULO_SITUACAO_DO_ITEM } from './rotulos';
 
 interface Props {
   api: ClienteApi;
@@ -117,7 +117,7 @@ export function CaixaDeLeads({ api, usuario, aoAbrir, aoAgir, aoFalhar }: Props)
               aoAssumir={() => void agir(() => api.assumirLead(lead.id), aoAbrir)}
               aoAtribuir={(colega) =>
                 void agir(
-                  () => api.atribuirFicha(lead.id, colega.id),
+                  () => api.atribuirLead(lead.id, colega.id),
                   concluir(`${lead.nomeResponsavel}: atendimento atribuído a ${colega.nome}.`),
                 )
               }
@@ -207,7 +207,7 @@ function Lead(props: PropsDoLead) {
           <ul>
             {lead.pontosDeAtencao.map((p, i) => (
               <li key={i}>
-                {ROTULO_ASSUNTO[p.assunto]}: {p.justificativa}
+                {ROTULO_ASSUNTO[p.assunto]}: {ROTULO_SITUACAO_DO_ITEM[p.situacao]}
               </li>
             ))}
           </ul>
@@ -257,6 +257,7 @@ function Lead(props: PropsDoLead) {
             <textarea
               required
               rows={2}
+              maxLength={500}
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
             />

@@ -33,14 +33,11 @@ export const LeadSchema = z
       .openapi({ description: 'Resumo do que já foi coletado' }),
     indicadorDeValidacao: IndicadorDeValidacaoSchema.nullable(),
     pontosDeAtencao: z
-      .array(
-        z.object({
-          assunto: AssuntoDoItemSchema,
-          situacao: SituacaoDoItemSchema,
-          justificativa: z.string(),
-        }),
-      )
-      .openapi({ description: 'Itens do relatório do validador que não estão `ok`' }),
+      .array(z.object({ assunto: AssuntoDoItemSchema, situacao: SituacaoDoItemSchema }))
+      .openapi({
+        description:
+          'Itens do relatório do validador que não estão `ok`. Sem o texto livre (justificativa e evidência): a lista não entra na trilha de acesso.',
+      }),
     semResponsavelAlemDoPrazo: z.boolean().openapi({
       description: 'Sem intermediário responsável há mais de `diasParaAlerta` dias',
     }),
@@ -56,11 +53,19 @@ export const ListaDeLeadsSchema = z
   })
   .openapi('ListaDeLeads');
 
+export const TAMANHO_MAXIMO_DO_MOTIVO = 500;
+
 export const DescartarLeadEntradaSchema = z
   .object({
-    motivo: z.string().openapi({ description: 'Obrigatório; fica na linha do tempo' }),
+    motivo: z.string().max(TAMANHO_MAXIMO_DO_MOTIVO).openapi({
+      description: 'Obrigatório; fica na linha do tempo, com CPF mascarado',
+    }),
   })
   .openapi('DescartarLeadEntrada');
+
+export const AtribuirLeadEntradaSchema = z
+  .object({ intermediarioId: z.string().min(1) })
+  .openapi('AtribuirLeadEntrada');
 
 export const ColegaSchema = z.object({ id: z.string(), nome: z.string() }).openapi('Colega');
 
@@ -71,5 +76,6 @@ export const ListaDeColegasSchema = z
 export type LeadDto = z.infer<typeof LeadSchema>;
 export type ListaDeLeadsDto = z.infer<typeof ListaDeLeadsSchema>;
 export type DescartarLeadEntradaDto = z.infer<typeof DescartarLeadEntradaSchema>;
+export type AtribuirLeadEntradaDto = z.infer<typeof AtribuirLeadEntradaSchema>;
 export type ColegaDto = z.infer<typeof ColegaSchema>;
 export type ListaDeColegasDto = z.infer<typeof ListaDeColegasSchema>;

@@ -19,6 +19,7 @@ import {
 } from '@produdoc/contratos';
 import type { InjectOptions } from 'fastify';
 import { describe, expect, it } from 'vitest';
+import { FichaFamilia } from '@produdoc/dominio';
 import { configDosLeads, montarApp } from '../src/composicao';
 import {
   carregarDadosFicticios,
@@ -73,7 +74,7 @@ const montar = async (hoje = '2026-11-28T12:00:00Z', diasSemResponsavel?: number
   };
   const leads = async (quem: Quem = 'tecnica') =>
     ListaDeLeadsSchema.parse((await pedir({ url: '/leads' }, quem)).json());
-  return { app, pedir, leads };
+  return { app, pedir, leads, repositorio };
 };
 
 const codigo = (r: { json: () => unknown }) => ErroSchema.parse(r.json()).codigo;
@@ -114,6 +115,51 @@ describe('GET /leads', () => {
       diasParaAlerta: 10,
       itens: [{ semResponsavelAlemDoPrazo: false }],
     });
+  });
+
+  it('manda do relatório só o assunto e a situação, e nada além do contrato', async () => {
+    const { pedir, repositorio } = await montar();
+    const foto = (await repositorio.buscarPorId('demo-3'))!.foto();
+    await repositorio.salvar(
+      FichaFamilia.restaurar({
+        ...foto,
+        validacao: {
+          geradoEm: new Date('2026-11-28T12:00:00Z'),
+          indicador: 'precisa-de-atencao',
+          validador: 'regras-v1',
+          itens: [
+            {
+              assunto: 'atividades',
+              situacao: 'faltando',
+              justificativa: 'texto livre com nome de terceiro',
+              evidencia: 'trecho da fala',
+              origem: 'agente',
+            },
+            {
+              assunto: 'comunidade',
+              situacao: 'ok',
+              justificativa: 'informada',
+              evidencia: 'Assentamento',
+              origem: 'verificacao',
+            },
+          ],
+        },
+      }),
+    );
+
+    const corpo: unknown = (await pedir({ url: '/leads' })).json();
+
+    // O Zod descarta chave desconhecida: comparar com o corpo cru pega vazamento.
+    expect(ListaDeLeadsSchema.parse(corpo)).toEqual(corpo);
+    expect(corpo).toMatchObject({
+      itens: [
+        {
+          indicadorDeValidacao: 'precisa-de-atencao',
+          pontosDeAtencao: [{ assunto: 'atividades', situacao: 'faltando' }],
+        },
+      ],
+    });
+    expect(JSON.stringify(corpo)).not.toMatch(/texto livre|trecho da fala|informada|telefone/);
   });
 
   it('exige sessão', async () => {
@@ -161,6 +207,69 @@ describe('POST /leads/{id}/assumir', () => {
     expect(r.statusCode).toBe(403);
     expect(codigo(r)).toBe('ACESSO_NEGADO');
   });
+
+  it.each([
+    ['atribuicao', {}],
+    ['etapa', { etapa: 'encerrado', observacao: 'x' }],
+  ])('a rota PUT %s também não deixa a técnica tomar o lead', async (rota, payload) => {
+    const { pedir } = await montar();
+    await pedir(
+      {
+        method: 'POST',
+        url: '/leads/demo-3/atribuicao',
+        payload: { intermediarioId: 'admin-exemplo' },
+      },
+      'gestora',
+    );
+    const r = await pedir({ method: 'PUT', url: `/fichas/demo-3/${rota}`, payload });
+    expect(r.statusCode).toBe(403);
+    expect(codigo(r)).toBe('ACESSO_NEGADO');
+  });
+
+  it('dois pedidos ao mesmo tempo: um 200 e um 409', async () => {
+    const { pedir } = await montar();
+    await pedir({ url: '/leads' });
+    await pedir({ url: '/leads' }, 'gestora');
+    const respostas = await Promise.all(
+      (['tecnica', 'gestora'] as const).map((quem) =>
+        pedir({ method: 'POST', url: '/leads/demo-3/assumir' }, quem),
+      ),
+    );
+    expect(respostas.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+  });
+});
+
+describe('POST /leads/{id}/atribuicao', () => {
+  const atribuir = (intermediarioId: string) => ({
+    method: 'POST' as const,
+    url: '/leads/demo-3/atribuicao',
+    payload: { intermediarioId },
+  });
+
+  it('a gestora atribui e o lead continua na caixa com o responsável', async () => {
+    const { pedir, leads } = await montar();
+    const r = await pedir(atribuir('tecnico-exemplo'), 'gestora');
+    expect(r.statusCode).toBe(200);
+    expect(FichaDetalheSchema.parse(r.json()).etapa).toBe('novo-lead');
+    expect((await leads()).itens[0]?.intermediarioId).toBe('tecnico-exemplo');
+  });
+
+  it('403 para quem não é administrador; 422 destino de fora ou ausente', async () => {
+    const { pedir } = await montar();
+    expect((await pedir(atribuir('admin-exemplo'))).statusCode).toBe(403);
+    const deFora = await pedir(atribuir('tecnico-exemplo-2'), 'gestora');
+    expect(codigo(deFora)).toBe('INTERMEDIARIO_INVALIDO');
+    const vazio = await pedir({ ...atribuir(''), payload: {} }, 'gestora');
+    expect(codigo(vazio)).toBe('ENTRADA_INVALIDA');
+  });
+
+  it('409 depois que alguém assumiu', async () => {
+    const { pedir } = await montar();
+    await pedir({ method: 'POST', url: '/leads/demo-3/assumir' });
+    const r = await pedir(atribuir('admin-exemplo'), 'gestora');
+    expect(r.statusCode).toBe(409);
+    expect(codigo(r)).toBe('LEAD_INDISPONIVEL');
+  });
 });
 
 describe('POST /leads/{id}/descartar', () => {
@@ -185,6 +294,7 @@ describe('POST /leads/{id}/descartar', () => {
   it.each([
     [{ motivo: '  ' }, 'MOTIVO_OBRIGATORIO'],
     [{}, 'ENTRADA_INVALIDA'],
+    [{ motivo: 'x'.repeat(501) }, 'ENTRADA_INVALIDA'],
   ])('%o → 422 %s e o lead continua na caixa', async (payload, esperado) => {
     const { pedir, leads } = await montar();
     const r = await pedir({ method: 'POST', url: '/leads/demo-3/descartar', payload });

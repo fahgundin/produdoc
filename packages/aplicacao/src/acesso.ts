@@ -81,4 +81,12 @@ export class AcessoAFichas {
   async salvar(ficha: FichaFamilia): Promise<void> {
     await this.repositorio.salvar(ficha);
   }
+
+  /** Ver `RepositorioDeFichas.salvarLead`: `false` se outra ação chegou antes. */
+  async salvarLead(
+    ficha: FichaFamilia,
+    intermediarioAnterior: string | undefined,
+  ): Promise<boolean> {
+    return this.repositorio.salvarLead(ficha, intermediarioAnterior);
+  }
 }

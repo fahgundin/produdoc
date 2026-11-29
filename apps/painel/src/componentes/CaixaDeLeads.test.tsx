@@ -41,9 +41,7 @@ const lead = (extra: Partial<LeadDto> = {}): LeadDto => ({
     documentosExigidos: 7,
   },
   indicadorDeValidacao: 'precisa-de-atencao',
-  pontosDeAtencao: [
-    { assunto: 'atividades', situacao: 'faltando', justificativa: 'Não disse o que produz' },
-  ],
+  pontosDeAtencao: [{ assunto: 'atividades', situacao: 'faltando' }],
   semResponsavelAlemDoPrazo: true,
   ...extra,
 });
@@ -83,7 +81,7 @@ const apiCom = (leads: LeadDto[], usuario: UsuarioDto = tecnica): ClienteApi => 
     listarColegas: vi.fn().mockResolvedValue(colegas),
     assumirLead: vi.fn(async (id: string) => tirar(id)),
     descartarLead: vi.fn(async (id: string) => tirar(id)),
-    atribuirFicha: vi.fn(async (id: string, intermediarioId: string) => {
+    atribuirLead: vi.fn(async (id: string, intermediarioId: string) => {
       caixa = caixa.map((l) => (l.id === id ? { ...l, intermediarioId } : l));
       return ficha;
     }),
@@ -109,7 +107,7 @@ describe('Caixa de leads', () => {
     expect(item.getByText('CPF informado · 2 de 7 documentos recebidos')).toBeTruthy();
     expect(item.getByText('Dados: Área (ha), Tipo de posse')).toBeTruthy();
     expect(item.getByText('Precisa de atenção')).toBeTruthy();
-    expect(item.getByText('Atividades: Não disse o que produz')).toBeTruthy();
+    expect(item.getByText('Atividades: faltando')).toBeTruthy();
     expect(item.getByText('Sem responsável há mais de 3 dias')).toBeTruthy();
     expect(screen.getByText('1 lead sem responsável há mais de 3 dias.')).toBeTruthy();
   });
@@ -217,7 +215,7 @@ describe('Caixa de leads', () => {
     fireEvent.change(item.getByLabelText('Atribuir a'), { target: { value: 'bruno' } });
     fireEvent.click(atribuir);
     expect(await screen.findByText('Responsável: Bruno (demo)')).toBeTruthy();
-    expect(api.atribuirFicha).toHaveBeenCalledWith('l1', 'bruno');
+    expect(api.atribuirLead).toHaveBeenCalledWith('l1', 'bruno');
     expect(screen.getByRole('status').textContent).toBe(
       'Ana Teste: atendimento atribuído a Bruno (demo).',
     );
@@ -263,6 +261,31 @@ describe('Caixa de leads', () => {
     concluir(ficha);
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByRole('heading', { name: 'Ana Teste', level: 2 })).toBeNull();
+  });
+
+  it('ficha pedida na fila não abre por cima da caixa de leads', async () => {
+    const api = apiCom([lead()]);
+    vi.mocked(api.listarFichas).mockResolvedValue([
+      {
+        ...ficha,
+        id: 'f9',
+        nomeResponsavel: 'Família da Fila',
+        etapa: 'em-conferencia',
+      },
+    ]);
+    let concluir: (f: FichaDetalheDto) => void = () => {};
+    vi.mocked(api.buscarFicha).mockReturnValue(
+      new Promise<FichaDetalheDto>((resolver) => {
+        concluir = resolver;
+      }),
+    );
+    render(<App api={api} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Família da Fila' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Caixa de leads' }));
+    concluir({ ...ficha, id: 'f9', nomeResponsavel: 'Família da Fila' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole('heading', { name: 'Família da Fila', level: 2 })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Caixa de leads' })).toBeTruthy();
   });
 
   it('falha ao carregar oferece tentar de novo', async () => {

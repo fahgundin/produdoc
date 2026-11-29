@@ -2,7 +2,8 @@ import { Usuario, type Papel } from '@produdoc/dominio';
 import { describe, expect, it } from 'vitest';
 import { cenario, novaFicha } from '../testes/cenario';
 import { ATORES, RepositorioDeUsuariosEmMemoria } from '../testes/dubles';
-import { AssumirLead, DescartarLead, ListarColegas, ListarLeads } from './leads';
+import { AtribuirFicha, MudarEtapa } from './acompanhamento';
+import { AssumirLead, AtribuirLead, DescartarLead, ListarColegas, ListarLeads } from './leads';
 
 const {
   tecnicaDaCooperativa: tecnica,
@@ -156,6 +157,153 @@ describe('DescartarLead', () => {
     await expect(
       new DescartarLead(acesso, relogio).executar(tecnica, 'l1', 'x'),
     ).rejects.toMatchObject({ codigo: 'LEAD_INDISPONIVEL' });
+  });
+});
+
+/** Usuários da cooperativa e um de fora, para distribuir leads. */
+const equipe = async () => {
+  const usuarios = new RepositorioDeUsuariosEmMemoria();
+  for (const [id, instituicaoId] of [
+    ['tec-coop', 'coop-1'],
+    ['outra', 'coop-1'],
+    ['tec-empaer', 'empaer'],
+  ] as const) {
+    await usuarios.salvar(
+      Usuario.criar({
+        id,
+        nome: `Pessoa ${id}`,
+        email: `${id}@exemplo.org`,
+        instituicaoId,
+        papel: 'intermediario',
+        senhaCifrada: 'x',
+      }),
+    );
+  }
+  return usuarios;
+};
+
+describe('AtribuirLead', () => {
+  it('o administrador passa o lead a um colega, e ele continua na caixa', async () => {
+    const { repositorio, acesso, relogio } = cenario();
+    await repositorio.salvar(novoLead('l1', '65999990001'));
+
+    await new AtribuirLead(acesso, await equipe(), relogio).executar(admin, 'l1', 'outra');
+
+    const salva = await repositorio.buscarPorId('l1');
+    expect(salva?.etapa).toBe('novo-lead');
+    expect(salva?.intermediarioId).toBe('outra');
+  });
+
+  it.each([
+    [tecnica, 'outra', 'ACESSO_NEGADO'],
+    [admin, 'tec-empaer', 'INTERMEDIARIO_INVALIDO'],
+  ])('recusa quem não pode distribuir ou destino de fora', async (ator, destino, codigo) => {
+    const { repositorio, acesso, relogio } = cenario();
+    await repositorio.salvar(novoLead('l1', '65999990001'));
+
+    await expect(
+      new AtribuirLead(acesso, await equipe(), relogio).executar(ator, 'l1', destino),
+    ).rejects.toMatchObject({ codigo });
+  });
+
+  it('não mexe em ficha que já saiu da caixa', async () => {
+    const { repositorio, acesso, relogio } = cenario();
+    await repositorio.salvar(novoLead('l1', '65999990001'));
+    await new AssumirLead(acesso, relogio).executar(tecnica, 'l1');
+
+    await expect(
+      new AtribuirLead(acesso, await equipe(), relogio).executar(admin, 'l1', 'outra'),
+    ).rejects.toMatchObject({ codigo: 'LEAD_INDISPONIVEL' });
+    expect((await repositorio.buscarPorId('l1'))?.intermediarioId).toBe('tec-coop');
+  });
+});
+
+describe('ações ao mesmo tempo sobre o mesmo lead', () => {
+  it.each([
+    ['colegas', admin],
+    ['instituições diferentes', empaer],
+  ])('de %s: só uma pessoa assume', async (_, segundo) => {
+    const { repositorio, acesso, relogio, trilha } = cenario();
+    await repositorio.salvar(novoLead('l1', '65999990001'));
+    const assumir = new AssumirLead(acesso, relogio);
+
+    const resultados = await Promise.allSettled([
+      assumir.executar(tecnica, 'l1'),
+      assumir.executar(segundo, 'l1'),
+    ]);
+
+    expect(resultados.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(resultados.find((r) => r.status === 'rejected')).toMatchObject({
+      reason: { codigo: 'LEAD_INDISPONIVEL' },
+    });
+    expect(await trilha.daFicha('l1')).toHaveLength(1);
+  });
+
+  it('distribuir e assumir juntos: só um vale, sem apagar o responsável do outro', async () => {
+    const { repositorio, acesso, relogio } = cenario();
+    await repositorio.salvar(novoLead('l1', '65999990001'));
+
+    const resultados = await Promise.allSettled([
+      new AssumirLead(acesso, relogio).executar(tecnica, 'l1'),
+      new AtribuirLead(acesso, await equipe(), relogio).executar(admin, 'l1', 'outra'),
+    ]);
+
+    expect(resultados.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  });
+
+  it('assumir e descartar juntos: só um vale', async () => {
+    const { repositorio, acesso, relogio } = cenario();
+    await repositorio.salvar(novoLead('l1', '65999990001'));
+
+    const resultados = await Promise.allSettled([
+      new AssumirLead(acesso, relogio).executar(tecnica, 'l1'),
+      new DescartarLead(acesso, relogio).executar(admin, 'l1', 'x'),
+    ]);
+
+    expect(resultados.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  });
+});
+
+describe('lead de um colega pelas rotas de acompanhamento', () => {
+  const comDono = async () => {
+    const c = cenario();
+    const f = novoLead('l1', '65999990001');
+    f.atribuir({ instituicaoId: 'coop-1', intermediarioId: 'outra' }, 'adm-coop', dia(28));
+    await c.repositorio.salvar(f);
+    return c;
+  };
+
+  it('a técnica não toma o lead atribuindo a si', async () => {
+    const { repositorio, acesso, relogio, trilha } = await comDono();
+    await expect(
+      new AtribuirFicha(acesso, await equipe(), relogio).executar({ ator: tecnica, fichaId: 'l1' }),
+    ).rejects.toMatchObject({ codigo: 'ACESSO_NEGADO' });
+    expect((await repositorio.buscarPorId('l1'))?.intermediarioId).toBe('outra');
+    expect(await trilha.daFicha('l1')).toEqual([]);
+  });
+
+  it('a técnica não encerra o lead mudando a etapa', async () => {
+    const { repositorio, acesso, relogio } = await comDono();
+    await expect(
+      new MudarEtapa(acesso, relogio).executar({
+        ator: tecnica,
+        fichaId: 'l1',
+        etapa: 'encerrado',
+        observacao: 'x',
+      }),
+    ).rejects.toMatchObject({ codigo: 'ACESSO_NEGADO' });
+    expect((await repositorio.buscarPorId('l1'))?.etapa).toBe('novo-lead');
+  });
+
+  it('o administrador continua podendo', async () => {
+    const { acesso, relogio } = await comDono();
+    await expect(
+      new MudarEtapa(acesso, relogio).executar({
+        ator: admin,
+        fichaId: 'l1',
+        etapa: 'em-conferencia',
+      }),
+    ).resolves.toMatchObject({ etapa: 'em-conferencia' });
   });
 });
 

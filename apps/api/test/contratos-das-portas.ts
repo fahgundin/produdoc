@@ -6,6 +6,7 @@ import type {
 } from '@produdoc/aplicacao';
 import {
   FichaFamilia,
+  type FotoDaFicha,
   ModeloDeChecklist,
   Requisito,
   Usuario,
@@ -97,6 +98,40 @@ export function contratoDaPersistencia(nome: string, preparar: () => Promise<Per
     });
 
     describe('RepositorioDeFichas', () => {
+      it('salvarLead só grava se a ficha guardada segue em novo-lead com o mesmo responsável', async () => {
+        // Lead da fila geral: sem instituição nem responsável.
+        const base = fichaCompleta().foto();
+        delete base.instituicaoId;
+        delete base.intermediarioId;
+        const com = (extra: Partial<FotoDaFicha>) => FichaFamilia.restaurar({ ...base, ...extra });
+        const lead = com({ etapa: 'novo-lead' });
+        expect(await p.fichas.salvarLead(lead, undefined)).toBe(false);
+        expect(await p.fichas.buscarPorId(lead.id)).toBeUndefined();
+
+        await p.fichas.salvar(lead);
+        const distribuida = com({
+          etapa: 'novo-lead',
+          instituicaoId: 'coop-1',
+          intermediarioId: 'u1',
+        });
+        expect(await p.fichas.salvarLead(distribuida, undefined)).toBe(true);
+        // Quem leu antes da distribuição não sobrescreve o responsável.
+        expect(await p.fichas.salvarLead(lead, undefined)).toBe(false);
+
+        const assumida = com({
+          etapa: 'em-conferencia',
+          instituicaoId: 'coop-1',
+          intermediarioId: 'u1',
+        });
+        expect(await p.fichas.salvarLead(assumida, 'u1')).toBe(true);
+        expect((await p.fichas.listar({ instituicaoId: 'coop-1' })).map((x) => x.etapa)).toEqual([
+          'em-conferencia',
+        ]);
+        // Fora de novo-lead, mais ninguém grava por aqui.
+        expect(await p.fichas.salvarLead(distribuida, 'u1')).toBe(false);
+        expect((await p.fichas.buscarPorId(lead.id))?.etapa).toBe('em-conferencia');
+      });
+
       it('guarda e devolve a ficha inteira, com datas, dados cadastrais, histórico e eventos', async () => {
         const f = fichaCompleta();
         await p.fichas.salvar(f);
