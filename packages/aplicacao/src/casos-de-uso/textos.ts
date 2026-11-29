@@ -183,6 +183,7 @@ const NOME_DO_CAMPO: Record<NomeDoCampo, string> = {
   rendaAnualEstimada: 'renda por ano',
   membros: 'pessoas na família',
   linhaDeCredito: 'linha de crédito',
+  objetivo: 'o que quer fazer',
 };
 
 const POSSE: Record<TipoDePosse, string> = {
@@ -219,6 +220,7 @@ const VALOR: { [C in NomeDoCampo]: (v: ValoresCadastrais[C]) => string } = {
   // Só a quantidade: nome e documento de cada pessoa não voltam pelo WhatsApp.
   membros: (v) => String(v.length),
   linhaDeCredito: (v) => v,
+  objetivo: (v) => v,
 };
 
 function item<C extends NomeDoCampo>(ficha: FichaFamilia, nome: C): string | undefined {

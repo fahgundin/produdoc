@@ -84,6 +84,7 @@ describe('RegistrarRelatoDoAgricultor', () => {
     ficha.registrarDado('tipoDePosse', 'propria', 'intermediario', t);
     ficha.registrarDado('atividades', ['horticultura'], 'intermediario', t);
     ficha.registrarDado('rendaAnualEstimada', 1, 'intermediario', t);
+    ficha.registrarDado('objetivo', 'comprar vacas', 'intermediario', t);
     ficha.registrarDado('membros', [], 'intermediario', t);
     await repositorio.salvar(ficha);
     await caso.executar({ fichaId: 'ficha-1', texto: 'qualquer coisa', origem: 'texto' });

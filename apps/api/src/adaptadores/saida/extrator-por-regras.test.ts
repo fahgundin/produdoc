@@ -271,3 +271,34 @@ describe('ExtratorPorRegras', () => {
     expect(await extrair('obrigado, bom dia')).toEqual({ sugestoes: [], naoSabe: [] });
   });
 });
+
+describe('ExtratorPorRegras: objetivo (#119)', () => {
+  it.each([
+    'quero comprar umas vacas de leite',
+    'estou precisando de um crédito para furar um poço',
+    'pretendo aumentar a plantação de mandioca',
+    'queria um financiamento pra fazer um galinheiro',
+  ])('"%s" vira objetivo, com a fala da pessoa', async (fala) => {
+    expect((await sugestao(fala, 'objetivo'))?.valor).toBe(fala);
+  });
+
+  it.each([
+    'quero fazer o meu CAR',
+    'quero consultar meu CAF',
+    'preciso fazer um documento',
+    'quero falar com alguém',
+    'não quero comprar nada',
+    'meu vizinho quer comprar um trator',
+    'tenho 10 hectares',
+  ])('"%s" não é objetivo', async (fala) => {
+    expect(await sugestao(fala, 'objetivo')).toBeUndefined();
+  });
+
+  it('de uma história longa, pega só a frase do que a pessoa quer fazer', async () => {
+    const s = await sugestao(
+      'Tenho 12 hectares. Quero comprar um trator. Moro na comunidade Santa Luzia.',
+      'objetivo',
+    );
+    expect(s?.valor).toBe('Quero comprar um trator');
+  });
+});

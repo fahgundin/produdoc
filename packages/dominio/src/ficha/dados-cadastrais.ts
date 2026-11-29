@@ -79,6 +79,8 @@ export interface ValoresCadastrais {
   rendaAnualEstimada: number;
   /** Linha de crédito pretendida, ex.: `pronaf-custeio`. Ajuda a escolher o modelo de checklist. */
   linhaDeCredito: string;
+  /** O que a família disse que quer fazer com o crédito, nas palavras dela (#119). */
+  objetivo: string;
   membros: MembroDaFamilia[];
 }
 
@@ -93,6 +95,7 @@ export const NOMES_DOS_CAMPOS: readonly NomeDoCampo[] = [
   'atividades',
   'rendaAnualEstimada',
   'linhaDeCredito',
+  'objetivo',
   'membros',
 ];
 
@@ -172,6 +175,7 @@ const membro = (m: EntradaMembro): MembroDaFamilia => {
 /** Valida e normaliza cada campo. Toda regra de valor mora aqui. */
 const NORMALIZAR: { [C in NomeDoCampo]: (v: EntradaDoCampo[C]) => ValoresCadastrais[C] } = {
   comunidade: texto,
+  objetivo: texto,
   linhaDeCredito: normalizarLinhaDeCredito,
   areaHectares: (v) =>
     Number.isFinite(v) && v > 0 ? v : falha('AREA_INVALIDA', 'Área deve ser maior que zero'),
