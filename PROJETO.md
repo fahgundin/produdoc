@@ -33,7 +33,7 @@ recorte abaixo: o produto entrega ao intermediário **leads** (famílias que che
    extraído **volta ao agricultor** (devolutiva) para ele confirmar ou corrigir.
 6. **Orientação é conteúdo curado** com fonte, nunca resposta livre de IA. IA só atrás de uma porta e com
    saída revisada por humano: transcrição e extração geram só rascunho; o agente validador do lead
-   (seção abaixo) só valida e aponta. O classificador de intenção local (ADR 0015) só escolhe entre
+   (seção abaixo) só valida e aponta. O classificador de intenção local (ADRs 0015 e 0017) só escolhe entre
    intenções fixas, que levam a texto curado e a uma pessoa.
 7. **Privacidade por padrão:** CPF mascarado, cada intermediário vê só as fichas da própria instituição e
    os leads da fila geral (pós-MVP: por área). O MVP roda só com **dados fictícios**.
