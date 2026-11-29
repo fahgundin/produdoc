@@ -362,6 +362,16 @@ describe('só dados fictícios', () => {
 });
 
 describe('estado e adaptadores', () => {
+  // O app de debug manda o cabeçalho JSON mesmo nos POST sem corpo (#129).
+  it('verifica os adaptadores com cabeçalho JSON e sem corpo', async () => {
+    const { pedir } = await montar();
+    await pedir(EstadoDoDebugSchema, {
+      method: 'POST',
+      url: '/debug/adaptadores/verificacao',
+      headers: { 'content-type': 'application/json' },
+    });
+  });
+
   it('mostra o tipo de cada adaptador; verificação só aparece depois de verificar', async () => {
     const { pedir } = await montar();
     const antes = await pedir(EstadoDoDebugSchema, { url: '/debug/estado' });

@@ -66,6 +66,9 @@ Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis
 `ENTRADA_INVALIDA` traz, além de `mensagem`, a lista estruturada `campos` (`{ campo, motivo }`), para o painel
 mostrar cada erro no campo certo.
 
+`content-type: application/json` com corpo vazio vale como sem corpo (#129): rota que não pede corpo funciona,
+e rota que exige responde 422 `ENTRADA_INVALIDA`.
+
 ### Boas-vindas ao WhatsApp (`POST /fichas/{id}/boas-vindas`)
 
 - Corpo `{ consentimentoConfirmado: true }`: quem atende confirma que a família autorizou receber mensagens

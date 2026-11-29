@@ -427,6 +427,48 @@ describe('dados cadastrais', () => {
     expect(ErroSchema.parse(revogado.json()).codigo).toBe('AUDIO_INDISPONIVEL');
   });
 
+  // O painel manda o cabeçalho JSON em toda requisição, mesmo sem corpo (#129).
+  const cabecalhoJson = { 'content-type': 'application/json' };
+
+  it.each([
+    ['confirmacao', { confirmacao: 'confirmado-pelo-intermediario' }],
+    ['perguntar-novamente', { perguntarNovamente: true }],
+  ])(
+    'POST %s funciona com cabeçalho JSON e sem corpo, como o painel envia',
+    async (acao, campo) => {
+      const { pedir } = await montar();
+      const r = await pedir({
+        method: 'POST',
+        url: `/fichas/demo-1/dados/areaHectares/${acao}`,
+        headers: cabecalhoJson,
+      });
+      expect(r.statusCode).toBe(200);
+      expect(FichaDetalheSchema.parse(r.json()).dadosCadastrais.areaHectares).toMatchObject(campo);
+    },
+  );
+
+  it.each([
+    ['POST', '/sessoes'],
+    ['POST', '/fichas'],
+    ['PUT', '/fichas/demo-1/etapa'],
+  ] as const)('%s %s com corpo vazio, que é obrigatório → 422', async (method, url) => {
+    const { pedir } = await montar();
+    const r = await pedir({ method, url, headers: cabecalhoJson });
+    expect(r.statusCode).toBe(422);
+    expect(ErroSchema.parse(r.json()).codigo).toBe('ENTRADA_INVALIDA');
+  });
+
+  it('corpo com __proto__ continua recusado', async () => {
+    const { pedir } = await montar();
+    const r = await pedir({
+      method: 'PUT',
+      url: '/fichas/demo-1/etapa',
+      headers: cabecalhoJson,
+      payload: '{"etapa":"encerrado","observacao":"x","__proto__":{"a":1}}',
+    });
+    expect(r.statusCode).not.toBe(200);
+  });
+
   it('marca para perguntar novamente sem enviar mensagem e a confirmação limpa a marca', async () => {
     const { pedir, mensageiro } = await montar();
     const base = '/fichas/demo-1/dados/areaHectares';
