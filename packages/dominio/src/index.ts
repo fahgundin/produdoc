@@ -133,6 +133,9 @@ export {
   type CampoDaColeta,
   type EstadoDaColeta,
   type RelatoRetido,
+  type LocalizacaoDaFicha,
+  type ConviteRecebido,
+  type OrigemDoMunicipio,
 } from './ficha/ficha-familia';
 export {
   DadosCadastrais,
@@ -195,7 +198,34 @@ export {
   type IndicadorDeValidacao,
   type RelatorioDeValidacao,
 } from './ficha/validacao';
-export { MUNICIPIOS_DE_MT, ehMunicipioDeMT } from './ficha/municipios-de-mt';
+export {
+  MUNICIPIOS_DE_MT,
+  ehMunicipioDeMT,
+  municipioDeMT,
+  normalizarFala,
+} from './ficha/municipios-de-mt';
+export {
+  Instituicao,
+  TIPOS_DE_INSTITUICAO,
+  TAMANHOS_MAXIMOS_DA_INSTITUICAO,
+  codigoDeConviteDe,
+  codigoDeConviteNaFala,
+  type TipoDeInstituicao,
+  type IntermediarioCadastrado,
+  type DadosDaInstituicao,
+  type FotoDaInstituicao,
+} from './roteamento/instituicao';
+export {
+  MOTIVOS_DA_ATRIBUICAO,
+  MAXIMO_DE_OPCOES_NA_ESCOLHA,
+  decidirRoteamento,
+  municipioCitado,
+  opcaoNaResposta,
+  type MotivoDaAtribuicao,
+  type Destino,
+  type EntradaDoRoteamento,
+  type DecisaoDeRoteamento,
+} from './roteamento/roteamento';
 export {
   exportacaoDaFicha,
   FUSO_DO_PROJETO,

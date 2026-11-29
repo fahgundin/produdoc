@@ -153,7 +153,13 @@ const semAcento = (t: string) =>
     .trim()
     .toLowerCase();
 
-const CONHECIDOS = new Set(MUNICIPIOS_DE_MT.map(semAcento));
+const CONHECIDOS = new Map(MUNICIPIOS_DE_MT.map((m) => [semAcento(m), m]));
 
 /** O nome é de um município de Mato Grosso? Ignora maiúsculas, acentos e espaços repetidos. */
 export const ehMunicipioDeMT = (nome: string): boolean => CONHECIDOS.has(semAcento(nome));
+
+/** O nome oficial (com acentos) do município de MT escrito de qualquer jeito, ou `undefined`. */
+export const municipioDeMT = (nome: string): string | undefined => CONHECIDOS.get(semAcento(nome));
+
+/** Forma de comparar textos falados: sem acento, minúsculas e espaços simples. */
+export const normalizarFala = semAcento;
