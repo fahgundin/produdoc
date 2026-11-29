@@ -12,6 +12,13 @@ import sys
 from faster_whisper import WhisperModel
 
 
+# Dica de palavras esperadas. Mantenha curta e meça antes e depois (docs/integracoes/transcricao.md).
+VOCABULARIO = (
+    "CAF, CAR, Pronaf, hectare, alqueire, módulo fiscal, assentamento, arrendamento, posse, "
+    "Empaer, Incra"
+)
+
+
 def carregar():
     return WhisperModel(
         os.environ.get("TRANSCRICAO_MODELO") or "medium",
@@ -23,7 +30,7 @@ def carregar():
 
 
 def transcrever(modelo, caminho):
-    trechos, _ = modelo.transcribe(caminho, language="pt", beam_size=5)
+    trechos, _ = modelo.transcribe(caminho, language="pt", beam_size=5, hotwords=VOCABULARIO)
     trechos = list(trechos)
     duracao = sum(t.end - t.start for t in trechos)
     confianca = (
