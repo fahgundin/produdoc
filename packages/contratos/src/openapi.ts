@@ -22,6 +22,13 @@ import {
   RegistrarImpedimentoEntradaSchema,
   ResumoDeImpedimentosSchema,
 } from './impedimentos';
+import {
+  AvaliacaoAmbientalSchema,
+  AvaliacoesAmbientaisSchema,
+  RegistrarAvaliacaoAmbientalEntradaSchema,
+  RegistrarVerificacaoAmbientalEntradaSchema,
+  ResumoDasAvaliacoesAmbientaisSchema,
+} from './avaliacoes-ambientais';
 import { ChecagemDeEmbargoSchema } from './checagens';
 import {
   AcrescentarItemEntradaSchema,
@@ -67,7 +74,7 @@ import { ExportarFichaConsultaSchema, TIPO_DE_CONTEUDO_DA_EXPORTACAO } from './e
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '3.12.0';
+export const VERSAO_DO_CONTRATO = '3.13.0';
 
 const erro = (description: string) => ({
   description,
@@ -785,6 +792,79 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       200: {
         description: 'Resumo',
         content: { 'application/json': { schema: ResumoDeImpedimentosSchema } },
+      },
+      404: erro('Não encontrada'),
+    },
+  });
+
+  // ---- Avaliações ambientais por imóvel (#85) ----
+  const IdDaAvaliacao = IdDaFicha.extend({ avaliacaoId: z.string() });
+  const respostaDaAvaliacao = (description: string) => ({
+    description,
+    content: { 'application/json': { schema: AvaliacaoAmbientalSchema } },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/avaliacoes-ambientais',
+    tags: ['Painel'],
+    summary:
+      'Começa a avaliação ambiental de um imóvel da ficha (só em ficha da instituição de quem está logado). Separada da conferência documental: não muda documento nem etapa',
+    request: { params: IdDaFicha, body: corpo(RegistrarAvaliacaoAmbientalEntradaSchema) },
+    responses: {
+      201: respostaDaAvaliacao('Avaliação criada, ainda sem verificações'),
+      403: erro('ACESSO_NEGADO: lead que está com outra pessoa da instituição'),
+      404: erro('FICHA_NAO_ENCONTRADA'),
+      422: erro(
+        'ACOES_EXIGEM_INSTITUICAO, IMOVEL_OBRIGATORIO, IMOVEL_JA_AVALIADO ou entrada inválida',
+      ),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/avaliacoes-ambientais/{avaliacaoId}/verificacoes',
+    tags: ['Painel'],
+    summary:
+      'Registra uma nova versão de verificação (escopo, fonte, data, alcance, resultado e evidências). As versões anteriores são preservadas; nenhum documento é conferido',
+    request: { params: IdDaAvaliacao, body: corpo(RegistrarVerificacaoAmbientalEntradaSchema) },
+    responses: {
+      201: respostaDaAvaliacao('Avaliação com a nova versão no fim de `registros`'),
+      403: erro('ACESSO_NEGADO: lead que está com outra pessoa da instituição'),
+      404: erro('FICHA_NAO_ENCONTRADA ou AVALIACAO_AMBIENTAL_NAO_ENCONTRADA'),
+      422: erro(
+        'ACOES_EXIGEM_INSTITUICAO, FONTE_NAO_PERMITE_CONCLUIR, RELATO_NAO_CONCLUI, EVIDENCIA_OBRIGATORIA, DATA_DA_CONSULTA_INVALIDA, MOTIVO_OBRIGATORIO, LIMITACAO_OBRIGATORIA, PROXIMA_PROVIDENCIA_OBRIGATORIA, EVIDENCIA_DESCONHECIDA, EVIDENCIA_COM_LINK, ACAO_DESCONHECIDA ou entrada inválida',
+      ),
+    },
+  });
+
+  r.registerPath({
+    method: 'get',
+    path: '/fichas/{id}/avaliacoes-ambientais',
+    tags: ['Painel'],
+    summary:
+      'Avaliações ambientais da ficha com todas as versões e evidências (histórico completo)',
+    request: { params: IdDaFicha },
+    responses: {
+      200: {
+        description: 'Avaliações, na ordem em que foram criadas',
+        content: { 'application/json': { schema: AvaliacoesAmbientaisSchema } },
+      },
+      404: erro('Não encontrada'),
+    },
+  });
+
+  r.registerPath({
+    method: 'get',
+    path: '/fichas/{id}/avaliacoes-ambientais/resumo',
+    tags: ['Painel'],
+    summary:
+      'Resumo por imóvel e por verificação, para o painel e (no futuro) o bot. Sem selo de regularidade ambiental',
+    request: { params: IdDaFicha },
+    responses: {
+      200: {
+        description: 'Resumo',
+        content: { 'application/json': { schema: ResumoDasAvaliacoesAmbientaisSchema } },
       },
       404: erro('Não encontrada'),
     },

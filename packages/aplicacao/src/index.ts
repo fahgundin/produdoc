@@ -155,6 +155,14 @@ export {
   type EntradaAlterarImpedimento,
   type EntradaMudarEstadoDoImpedimento,
 } from './casos-de-uso/impedimentos';
+export {
+  RegistrarAvaliacaoAmbiental,
+  RegistrarVerificacaoAmbiental,
+  ListarAvaliacoesAmbientais,
+  ConsultarResumoDasAvaliacoesAmbientais,
+  type EntradaRegistrarAvaliacaoAmbiental,
+  type EntradaRegistrarVerificacaoAmbiental,
+} from './casos-de-uso/avaliacoes-ambientais';
 export { EnviarBoasVindas, type EntradaEnviarBoasVindas } from './casos-de-uso/enviar-boas-vindas';
 export {
   ListarLeads,

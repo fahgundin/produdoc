@@ -33,6 +33,7 @@ const NAO_ENCONTRADO_NO_DOMINIO = new Set([
   'ITEM_NAO_ENCONTRADO',
   'ACAO_NAO_ENCONTRADA',
   'IMPEDIMENTO_NAO_ENCONTRADO',
+  'AVALIACAO_AMBIENTAL_NAO_ENCONTRADA',
 ]);
 /** Erros de domínio em que outra ação chegou antes (409). */
 const CONFLITO_NO_DOMINIO = new Set(['LEAD_INDISPONIVEL']);

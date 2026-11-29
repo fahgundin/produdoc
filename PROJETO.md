@@ -80,6 +80,18 @@ está em `docs/arquitetura/README.md`.
   bancárias. Resolver ou descartar exige justificativa e mantém o registro anterior no histórico. A ficha
   mostra a prontidão documental **separada** da liberação de crédito (decisão da instituição). O resumo
   estruturado sai por contrato para uso futuro pelo bot, que **ainda não conversa** sobre isso.
+- **Avaliação ambiental por imóvel** (#85, entrega aprovada pelo responsável): o intermediário registra o
+  que foi verificado sobre a situação ambiental de **cada imóvel** da ficha (referência textual ou
+  identificador já disponível, sem cadastro geoespacial), **separado da conferência documental**. Cada
+  verificação guarda escopo (CAR apresentado, embargo do Ibama, outro), origem (relato do produtor,
+  consulta automatizada, avaliação do intermediário), fonte e situação dela, data da consulta, alcance
+  (imóvel, só CPF do titular, não identificado), resultado (`não verificado`, `inconclusivo`, `pendência
+identificada`, `sem pendência identificada` naquela verificação), motivo, limitação, evidências por
+  referência interna, ação de regularização ligada e próxima providência; nova consulta é **nova versão**
+  e nunca apaga a anterior. **Não há** selo de regularidade ambiental nem conclusão jurídica, e o produto
+  não cria regra ambiental nem integra com órgãos nesta entrega. Documento conferido não muda a avaliação
+  e a avaliação não confere documento nem autoriza atividade. O resumo sai por contrato para o painel e
+  para uso futuro pelo bot, que **ainda não conversa** sobre isso; a tela do painel fica para outra issue.
 - **Plataforma do intermediário:** caixa de leads (qualificar, atribuir, descartar) e ficha familiar
   completa com os dados extraídos para revisar, o checklist e a linha do tempo.
 - **Exportação da ficha** (#22): o intermediário baixa a ficha em PDF ou CSV para usar no cadastro da
@@ -148,6 +160,7 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
 - [x] Checklist da ficha por camada, com o órgão emissor e a referência cadastrados em cada requisito (os órgãos específicos de MT no catálogo inicial ainda precisam de revisão), prontidão documental e fila filtrada por pendência (#19)
 - [x] Ações de regularização de cada pendência: responsável, próximo passo, estados, conclusão com justificativa, reabertura e histórico (#57)
 - [x] Impedimentos além da documentação (garantia, valor disponível, análise pendente), com origem, estados, histórico e resumo estruturado (#76)
+- [x] Avaliação ambiental por imóvel com evidências, separada da conferência documental: modelo, casos de uso, persistência e contrato (#85; tela do painel em outra issue)
 - [ ] Agente de IA validador do lead (#26) e roteamento do lead (#27)
 - [x] Linha do tempo da ficha (mensagens, etapa, documento e campo) e resposta ao agricultor pelo painel
 - [x] Exportar a ficha em PDF e CSV, só com os dados conferidos e com o checklist (#22)
