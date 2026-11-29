@@ -16,12 +16,18 @@ import type { ClienteApiAcoes } from '../servicos/cliente-api';
 import { Campo, errosDoFormulario, texto, type Erros } from './FormularioChecklist';
 import { quando } from './LinhaDoTempo';
 import { dataCurta, ROTULO_DEPENDENCIA, ROTULO_ESTADO_DA_ACAO, ROTULO_SITUACAO } from './rotulos';
+import { nomeDaPessoa } from './useColegas';
 
 interface Props {
   ficha: FichaDetalheDto;
   usuario: UsuarioDto;
   api: ClienteApiAcoes;
-  listarColegas: () => Promise<ColegaDto[]>;
+  /** Pessoas da instituição (carregadas pela ficha); vazia se ainda não vieram ou se falharam. */
+  colegas: readonly ColegaDto[];
+  /** A lista não pôde ser carregada: a tela usa o id e só oferece quem já se conhece. */
+  colegasIndisponiveis: boolean;
+  /** Um formulário abriu e escolher o responsável pode precisar da lista. */
+  aoPrecisarDeColegas: () => void;
   aoAlterar: (ficha: FichaDetalheDto) => void;
   aoFalhar: (erro: unknown) => void;
 }
@@ -44,12 +50,13 @@ export function AcoesDeRegularizacao({
   ficha,
   usuario,
   api,
-  listarColegas,
+  colegas,
+  colegasIndisponiveis,
+  aoPrecisarDeColegas,
   aoAlterar,
   aoFalhar,
 }: Props) {
   const [formulario, setFormulario] = useState<Formulario>();
-  const [colegas, setColegas] = useState<ColegaDto[]>([]);
   const [erros, setErros] = useState<Erros>({});
   const [ocupado, setOcupado] = useState(false);
 
@@ -67,20 +74,12 @@ export function AcoesDeRegularizacao({
     !administra;
   const podeRegistrar = !semInstituicao && !leadDeColega;
 
-  const precisaDeColegas = acoes.length > 0 || formulario !== undefined;
+  const formularioAberto = formulario !== undefined;
   useEffect(() => {
-    if (!precisaDeColegas) return;
-    let ativo = true;
-    listarColegas()
-      .then((lista) => ativo && setColegas(lista))
-      .catch((erro: unknown) => ativo && aoFalhar(erro));
-    return () => {
-      ativo = false;
-    };
-  }, [precisaDeColegas, listarColegas, aoFalhar]);
+    if (formularioAberto) aoPrecisarDeColegas();
+  }, [formularioAberto, aoPrecisarDeColegas]);
 
-  const nomeDe = (id: string) =>
-    id === usuario.id ? 'Você' : (colegas.find((c) => c.id === id)?.nome ?? id);
+  const nomeDe = (id: string) => nomeDaPessoa(id, usuario, colegas);
   const dependencia = (a: AcaoDeRegularizacaoDto) => {
     if (a.dependeDe === 'instituicao') return `Instituição (${nomeDe(a.responsavelId)})`;
     if (a.dependeDe === 'orgao' && a.orgao) return `Órgão (${a.orgao})`;
@@ -185,6 +184,7 @@ export function AcoesDeRegularizacao({
       pendencias={pendencias}
       usuario={usuario}
       colegas={colegas}
+      colegasIndisponiveis={colegasIndisponiveis}
       erros={erros}
       ocupado={ocupado}
       aoCancelar={() => abrir()}
@@ -307,7 +307,8 @@ interface PropsDoFormulario {
   acao?: AcaoDeRegularizacaoDto;
   pendencias: ItemDoChecklistDto[];
   usuario: UsuarioDto;
-  colegas: ColegaDto[];
+  colegas: readonly ColegaDto[];
+  colegasIndisponiveis: boolean;
   erros: Erros;
   ocupado: boolean;
   aoSalvar: (dados: FormData) => void;
@@ -321,8 +322,7 @@ function FormularioDaAcao(props: PropsDoFormulario) {
   const outros = administra ? colegas.filter((c) => c.id !== usuario.id).map((c) => c.id) : [];
   const atual = acao && acao.responsavelId !== usuario.id ? [acao.responsavelId] : [];
   const responsaveis = [...new Set([usuario.id, ...atual, ...outros])];
-  const nome = (id: string) =>
-    id === usuario.id ? 'Você' : (colegas.find((c) => c.id === id)?.nome ?? id);
+  const nome = (id: string) => nomeDaPessoa(id, usuario, colegas);
   const aguardandoOrgao = acao?.estado === 'aguardando-orgao';
   const titulo = acao ? 'Editar ação' : 'Nova ação';
 
@@ -331,6 +331,12 @@ function FormularioDaAcao(props: PropsDoFormulario) {
       <fieldset disabled={props.ocupado}>
         <legend>{titulo}</legend>
         <p>Escreva só o necessário. CPF digitado aqui é mascarado.</p>
+        {administra && props.colegasIndisponiveis && (
+          <p role="status">
+            Não foi possível carregar a lista de colegas. Por enquanto só aparecem você e quem já
+            responde pela ação como responsável.
+          </p>
+        )}
         {!acao && (
           <Campo
             rotulo="Pendência"

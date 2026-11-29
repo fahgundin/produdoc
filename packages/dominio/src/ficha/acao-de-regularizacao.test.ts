@@ -196,6 +196,60 @@ describe('ações de regularização (#57)', () => {
         expect(comAcao({ protocolo }).acoes[0]?.protocolo).toBe(protocolo);
       },
     );
+
+    describe('o tamanho gravado nunca passa do limite, mesmo depois da máscara (11 → 14)', () => {
+      const CPF = '52998224725';
+      const LIMITE = TAMANHOS_MAXIMOS_DA_ACAO;
+      /** Texto do tamanho pedido com o CPF no fim: o "a" preenche o resto. */
+      const comCpf = (tamanho: number) => 'a'.repeat(tamanho - CPF.length) + CPF;
+
+      it.each([
+        ['descricao', LIMITE.descricao],
+        ['proximoPasso', LIMITE.proximoPasso],
+        ['orgao', LIMITE.orgao],
+        ['protocolo', LIMITE.protocolo],
+      ] as const)('%s: recusa o que passaria de %i depois de mascarar', (campo, limite) => {
+        const criar = (tamanho: number) => () =>
+          comAcao({ [campo]: comCpf(tamanho) } as Partial<EntradaDeAcao>);
+        // 3 caracteres de folga: 11 viram 14.
+        expect(criar(limite)).toThrow(erro('TEXTO_LONGO_DEMAIS'));
+        expect(criar(limite - 2)).toThrow(erro('TEXTO_LONGO_DEMAIS'));
+        const gravado = comAcao({ [campo]: comCpf(limite - 3) } as Partial<EntradaDeAcao>)
+          .acoes[0]!;
+        expect(gravado[campo]).toHaveLength(limite);
+        expect(gravado[campo]).not.toContain(CPF);
+      });
+
+      it('na alteração, nada é gravado nem registrado', () => {
+        const f = comAcao();
+        const antes = f.eventos.length;
+        expect(() =>
+          f.alterarAcao('a1', { descricao: comCpf(LIMITE.descricao) }, 'tec-1', t2),
+        ).toThrow(erro('TEXTO_LONGO_DEMAIS'));
+        expect(f.acoes[0]?.descricao).toBe(entrada().descricao);
+        expect(f.eventos).toHaveLength(antes);
+      });
+
+      it('na justificativa da conclusão, nada é gravado', () => {
+        const f = comAcao();
+        const concluir = (tamanho: number) => () =>
+          f.mudarEstadoDaAcao('a1', 'concluida', 'tec-1', t2, comCpf(tamanho));
+        expect(concluir(LIMITE.justificativa)).toThrow(erro('TEXTO_LONGO_DEMAIS'));
+        expect(f.acoes[0]?.estado).toBe('a-iniciar');
+        concluir(LIMITE.justificativa - 3)();
+        expect(f.acoes[0]?.conclusao?.justificativa).toHaveLength(LIMITE.justificativa);
+      });
+
+      it('com a ação gravada no limite, ela continua editável', () => {
+        const f = comAcao({ descricao: comCpf(LIMITE.descricao - 3) });
+        const gravada = f.acoes[0]!.descricao;
+        expect(gravada).toHaveLength(LIMITE.descricao);
+        // O que o painel reenvia ao editar é o texto já gravado.
+        expect(() =>
+          f.alterarAcao('a1', { descricao: gravada, proximoPasso: 'Outro' }, 'tec-1', t2),
+        ).not.toThrow();
+      });
+    });
   });
 
   describe('alteração', () => {

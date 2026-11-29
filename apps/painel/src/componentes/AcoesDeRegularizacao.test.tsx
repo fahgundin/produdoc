@@ -252,6 +252,44 @@ describe('nova ação', () => {
     expect(opcoes('Responsável')).toEqual(['Você']);
   });
 
+  it('se a lista de colegas falhar, a tela segue utilizável e a falha não vira alerta global', async () => {
+    const api = apiCom(ficha({ acoes: [acao({ responsavelId: 'inativo' })] }), gestora);
+    vi.mocked(api.listarColegas).mockRejectedValue(new Error('Sem conexão'));
+    render(<App api={api} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ana Teste' }));
+    await screen.findByRole('heading', { name: 'Ações de regularização' });
+    // Ao abrir a ficha: nomes de reserva (o id) e nenhum alerta.
+    await waitFor(() => expect(api.listarColegas).toHaveBeenCalled());
+    expect(abertas().getByText('Instituição (inativo)')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    // O administrador ainda cria a ação, só sem a lista para escolher outra pessoa.
+    vi.mocked(api.acoes.criar).mockResolvedValue(ficha({ acoes: [acao()] }));
+    clicar('Nova ação');
+    expect(await secao().findByText(/lista de colegas/)).toBeTruthy();
+    expect(opcoes('Responsável')).toEqual(['Você']);
+    preencher('Pendência', 'car');
+    preencher('Descrição', 'Acompanhar o CAR');
+    preencher('Próximo passo', 'Reunir documentos');
+    clicar('Salvar ação');
+    await waitFor(() =>
+      expect(api.acoes.criar).toHaveBeenCalledWith(
+        'f1',
+        expect.objectContaining({ responsavelId: 'gestora' }),
+      ),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('se a lista de colegas falhar com a sessão vencida, volta para a entrada', async () => {
+    const api = apiCom(ficha({ acoes: [acao()] }));
+    vi.mocked(api.listarColegas).mockRejectedValue(
+      new ErroDaApi('SESSAO_INVALIDA', 'Entre novamente'),
+    );
+    render(<App api={api} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ana Teste' }));
+    expect(await screen.findByRole('button', { name: 'Entrar' })).toBeTruthy();
+  });
+
   it('o administrador escolhe um colega', async () => {
     await abrir(ficha(), gestora);
     clicar('Nova ação');
@@ -502,5 +540,57 @@ describe('ações na linha do tempo', () => {
       'Ação “Acompanhar o CAR” (CAR) concluída: Recebido',
       'Ação “Acompanhar o CAR” (CAR) reaberta: Concluída → Em andamento (Voltou)',
     ]);
+  });
+
+  const trocasDeResponsavel = (...pares: [string | null, string | null][]) =>
+    ficha({
+      acoes: [acao()],
+      eventos: pares.map(([de, para]) => ({
+        tipo: 'acao-alterada' as const,
+        em: AGORA,
+        autor: 'tecnica',
+        acaoId: 'a1',
+        itemId: 'car',
+        alteracoes: [{ campo: 'responsavelId' as const, de, para }],
+      })),
+    });
+  const textoDaLinha = (i: number) => {
+    const linhas = within(screen.getByRole('list', { name: 'Linha do tempo' })).getAllByRole(
+      'listitem',
+    );
+    return linhas[i]?.querySelector('p')?.textContent;
+  };
+
+  it('mostra os nomes de quem assumiu a ação, e não os ids', async () => {
+    await abrir(trocasDeResponsavel(['colega', 'tecnica'], ['tecnica', 'gestora']));
+    await waitFor(() =>
+      expect(textoDaLinha(1)).toBe(
+        'Ação “Acompanhar o CAR” (CAR) alterada. Responsável: Você → Gestora (demo)',
+      ),
+    );
+    expect(textoDaLinha(0)).toBe(
+      'Ação “Acompanhar o CAR” (CAR) alterada. Responsável: Colega (demo) → Você',
+    );
+  });
+
+  it('pessoa que não está na lista (inativa) aparece pelo id, sem quebrar', async () => {
+    await abrir(trocasDeResponsavel(['inativo', 'colega']));
+    await waitFor(() => expect(textoDaLinha(0)).toContain('Colega (demo)'));
+    expect(textoDaLinha(0)).toBe(
+      'Ação “Acompanhar o CAR” (CAR) alterada. Responsável: inativo → Colega (demo)',
+    );
+  });
+
+  it('sem a lista de colegas, mostra o id e não levanta alerta', async () => {
+    const api = apiCom(trocasDeResponsavel(['colega', 'tecnica']));
+    vi.mocked(api.listarColegas).mockRejectedValue(new Error('Sem conexão'));
+    render(<App api={api} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ana Teste' }));
+    await screen.findByRole('heading', { name: 'Ações de regularização' });
+    await waitFor(() => expect(api.listarColegas).toHaveBeenCalled());
+    expect(textoDaLinha(0)).toBe(
+      'Ação “Acompanhar o CAR” (CAR) alterada. Responsável: colega → Você',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

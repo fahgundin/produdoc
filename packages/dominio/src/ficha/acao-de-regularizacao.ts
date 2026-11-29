@@ -161,14 +161,23 @@ export const resumirAndamento = (acoes: readonly AcaoDeRegularizacao[]): Andamen
 
 type CampoDeTexto = keyof typeof TAMANHOS_MAXIMOS_DA_ACAO;
 
-/** Texto já aparado, dentro do limite do campo e sem CPF aberto. */
+/**
+ * Texto já aparado, sem CPF aberto e dentro do limite do campo. O limite vale para o texto GRAVADO:
+ * a máscara aumenta o texto (11 algarismos viram 14 caracteres), então o tamanho é conferido depois
+ * dela. Assim o que está gravado sempre pode ser reenviado numa edição.
+ */
 const textoSeguro = (campo: CampoDeTexto, valor: string): string => {
   const limite = TAMANHOS_MAXIMOS_DA_ACAO[campo];
-  if (valor.length > limite) {
-    falhar('TEXTO_LONGO_DEMAIS', `O campo ${campo} pode ter no máximo ${limite} caracteres`);
-  }
   // Número de protocolo pode ter 11 algarismos: nele só se esconde o que é de fato CPF.
-  return campo === 'protocolo' ? Cpf.mascararEmIdentificador(valor) : Cpf.mascararEmTexto(valor);
+  const mascarado =
+    campo === 'protocolo' ? Cpf.mascararEmIdentificador(valor) : Cpf.mascararEmTexto(valor);
+  if (mascarado.length > limite) {
+    falhar(
+      'TEXTO_LONGO_DEMAIS',
+      `O campo ${campo} pode ter no máximo ${limite} caracteres (um CPF digitado é mascarado e ocupa 14)`,
+    );
+  }
+  return mascarado;
 };
 
 const obrigatorio = (campo: CampoDeTexto, valor: string, codigo: string, mensagem: string) =>

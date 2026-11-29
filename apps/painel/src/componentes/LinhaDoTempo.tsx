@@ -17,6 +17,8 @@ import {
 /** Nomes para descrever os eventos das ações: o item do checklist e a descrição atual da ação. */
 type Contexto = Partial<Pick<FichaDetalheDto, 'acoes'>> & {
   itens?: FichaDetalheDto['checklist']['itens'];
+  /** Nome de uma pessoa a partir do id; sem a função, o id aparece como está. */
+  nomeDaPessoa?: (id: string) => string;
 };
 
 interface Props extends Contexto {
@@ -28,8 +30,13 @@ interface Props extends Contexto {
 type EventoDaAcao = Extract<EventoDaFichaDto, { acaoId: string }>;
 type Alteracao = Extract<EventoDaFichaDto, { tipo: 'acao-alterada' }>['alteracoes'][number];
 
-function valorDaAlteracao(campo: Alteracao['campo'], valor: string | null) {
+function valorDaAlteracao(
+  campo: Alteracao['campo'],
+  valor: string | null,
+  nomeDaPessoa?: (id: string) => string,
+) {
   if (valor === null) return '—';
+  if (campo === 'responsavelId') return nomeDaPessoa?.(valor) ?? valor;
   if (campo === 'acompanharEm' || campo === 'dataDoProtocolo') return dataCurta(valor);
   if (campo === 'dependeDe') {
     const dependencia = DependenciaDaAcaoSchema.safeParse(valor);
@@ -38,7 +45,7 @@ function valorDaAlteracao(campo: Alteracao['campo'], valor: string | null) {
   return valor;
 }
 
-function descreverAcao(evento: EventoDaAcao, { itens, acoes }: Contexto): string {
+function descreverAcao(evento: EventoDaAcao, { itens, acoes, nomeDaPessoa }: Contexto): string {
   const item = itens?.find((i) => i.id === evento.itemId)?.nome ?? evento.itemId;
   if (evento.tipo === 'acao-criada') return `Ação criada (${item}): ${evento.descricao}`;
   const descricao = acoes?.find((a) => a.id === evento.acaoId)?.descricao;
@@ -46,7 +53,7 @@ function descreverAcao(evento: EventoDaAcao, { itens, acoes }: Contexto): string
   if (evento.tipo === 'acao-alterada') {
     const mudancas = evento.alteracoes.map(
       ({ campo, de, para }) =>
-        `${ROTULO_CAMPO_DA_ACAO[campo]}: ${valorDaAlteracao(campo, de)} → ${valorDaAlteracao(campo, para)}`,
+        `${ROTULO_CAMPO_DA_ACAO[campo]}: ${valorDaAlteracao(campo, de, nomeDaPessoa)} → ${valorDaAlteracao(campo, para, nomeDaPessoa)}`,
     );
     return `${acao} alterada. ${mudancas.join('; ')}`;
   }

@@ -1,19 +1,25 @@
-import type { FichaDetalheDto, SituacaoDeDocumentoDto } from '@produdoc/contratos';
+import type {
+  ColegaDto,
+  FichaDetalheDto,
+  SituacaoDeDocumentoDto,
+  UsuarioDto,
+} from '@produdoc/contratos';
 import { ChecklistPorCamada } from './ChecklistPorCamada';
 import { Prontidao } from './Prontidao';
 import { DadosDaFamilia } from './DadosDaFamilia';
 import { ExportarFicha } from './ExportarFicha';
-import { useState, type ComponentProps } from 'react';
+import { useCallback, useState, type ComponentProps } from 'react';
 import { AjustesDoChecklist } from './AjustesDoChecklist';
-import type { ClienteApiCatalogo } from '../servicos/cliente-api';
+import type { ClienteApiAcoes, ClienteApiCatalogo } from '../servicos/cliente-api';
 import { LinhaDoTempo } from './LinhaDoTempo';
 import { AcoesDeRegularizacao } from './AcoesDeRegularizacao';
 import { RespostaAoAgricultor } from './RespostaAoAgricultor';
+import { nomeDaPessoa, useColegas } from './useColegas';
 
 interface Props {
   ficha: FichaDetalheDto;
   catalogo: ClienteApiCatalogo;
-  acoes: Pick<ComponentProps<typeof AcoesDeRegularizacao>, 'api' | 'usuario' | 'listarColegas'>;
+  acoes: { api: ClienteApiAcoes; usuario: UsuarioDto; listarColegas: () => Promise<ColegaDto[]> };
   aoAjustar: (ficha: FichaDetalheDto) => void;
   aoFalhar: (erro: unknown) => void;
   revisao: Omit<ComponentProps<typeof DadosDaFamilia>, 'dados' | 'semResposta'>;
@@ -44,6 +50,12 @@ export function FichaDaFamilia({
   rotuloDeVoltar = '← Voltar para a fila',
 }: Props) {
   const [ajuste, setAjuste] = useState<ComponentProps<typeof AjustesDoChecklist>['acao']>();
+  // Os nomes de quem responde pelas ações aparecem nas ações e na linha do tempo: a lista é carregada
+  // uma vez, se a ficha já tem ações ou quando um formulário de ação abre.
+  const [formularioDeAcao, setFormularioDeAcao] = useState(false);
+  const precisaDeColegas = formularioDeAcao || (ficha.acoes?.length ?? 0) > 0;
+  const { colegas, indisponiveis } = useColegas(acoes.listarColegas, precisaDeColegas, aoFalhar);
+  const aoPrecisarDeColegas = useCallback(() => setFormularioDeAcao(true), []);
   const mudar = (itemId: string, situacao: SituacaoDeDocumentoDto) => {
     const observacao =
       situacao === 'irregular'
@@ -111,13 +123,23 @@ export function FichaDaFamilia({
         aoMudar={mudar}
         aoDispensar={(itemId) => setAjuste({ dispensar: itemId })}
       />
-      <AcoesDeRegularizacao ficha={ficha} {...acoes} aoAlterar={aoAjustar} aoFalhar={aoFalhar} />
+      <AcoesDeRegularizacao
+        ficha={ficha}
+        api={acoes.api}
+        usuario={acoes.usuario}
+        colegas={colegas}
+        colegasIndisponiveis={indisponiveis}
+        aoPrecisarDeColegas={aoPrecisarDeColegas}
+        aoAlterar={aoAjustar}
+        aoFalhar={aoFalhar}
+      />
       <h3>Linha do tempo</h3>
       <LinhaDoTempo
         eventos={ficha.eventos}
         usuarioId={usuarioId}
         itens={ficha.checklist.itens}
         acoes={ficha.acoes}
+        nomeDaPessoa={(id) => nomeDaPessoa(id, acoes.usuario, colegas)}
       />
       <RespostaAoAgricultor aoEnviar={aoResponder} />
     </section>
