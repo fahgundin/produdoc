@@ -17,6 +17,10 @@ As migrations pendentes são aplicadas ao subir a API. Com `DADOS_FICTICIOS` lig
 os logins de demonstração são regravados a cada reinício e **voltam ao estado inicial**; fichas criadas
 por você continuam como estão.
 
+Ou use `./scripts/reiniciar.sh`, que faz isso sem mexer no `.env`: sobe o contêiner `produdoc-pg` com o
+volume `produdoc-pg-dados` e passa a `DATABASE_URL` à API. Rodando só `pnpm dev`, sem a variável, a API
+volta à memória.
+
 ## Modelo
 
 | Tabela                  | O que guarda                                                                                                                       |
