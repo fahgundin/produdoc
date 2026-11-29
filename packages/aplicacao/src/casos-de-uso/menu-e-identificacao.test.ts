@@ -66,7 +66,8 @@ const montar = async (intencoes: Record<string, Intencao> = {}) => {
     await repositorio.salvar(f);
     await falar('e agora');
   };
-  return { caso, falar, ultima, ler, identificar, ateOMenu };
+  const salvar = (f: Parameters<typeof repositorio.salvar>[0]) => repositorio.salvar(f);
+  return { caso, falar, ultima, ler, identificar, ateOMenu, salvar };
 };
 
 describe('identificação antes de chamar o técnico (#101)', () => {
@@ -146,5 +147,35 @@ describe('menu de CAF e CAR (#101)', () => {
     expect(m.ultima()).toMatch(/fazer o CAR/);
     await m.falar('tá bom então');
     expect(m.ultima()).not.toContain('*1* - Consultar');
+  });
+});
+
+describe('confirmação com as palavras da pessoa', () => {
+  const ateAPergunta = async () => {
+    const m = await montar();
+    await m.falar('José da Silva');
+    await m.falar('529.982.247-25');
+    return m;
+  };
+
+  it('"pode ser" confirma nome e CPF', async () => {
+    const m = await ateAPergunta();
+    await m.falar('Pode ser');
+    expect((await m.ler()).precisaConfirmarIdentificacao).toBe(false);
+  });
+
+  it('"não, tá errado" pede de novo', async () => {
+    const m = await ateAPergunta();
+    await m.falar('não, tá errado');
+    expect((await m.ler()).precisaInformarNome).toBe(true);
+  });
+
+  it('antes do consentimento, "pode ser" não vale como aceite', async () => {
+    const m = await montar();
+    const f = await m.ler();
+    f.registrarConsentimento({ aceito: false, em: agora, versao: 't', canal: 'whatsapp' });
+    await m.salvar(f);
+    await m.falar('pode ser');
+    expect((await m.ler()).consentiu).toBe(false);
   });
 });

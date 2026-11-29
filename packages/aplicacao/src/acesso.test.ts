@@ -24,6 +24,40 @@ describe('podeVerFicha', () => {
   });
 });
 
+describe('podeVerFicha: quem pediu uma pessoa (#114)', () => {
+  const agora = new Date('2026-11-29T12:00:00Z');
+  const emColeta = () => novaFicha({ id: 'f', telefone: '65999990001', origem: 'whatsapp' });
+  const pedir = (f: ReturnType<typeof emColeta>) =>
+    f.registrarMensagemRecebida({ texto: 'ajuda', formato: 'texto', encaminhada: true }, agora);
+
+  it('aparece na fila geral ainda em coleta, e continua depois da resposta', () => {
+    const f = emColeta();
+    pedir(f);
+    expect(podeVerFicha(coop, f)).toBe(true);
+    f.responderAoAgricultor('Já vou ajudar.', 'tec-coop', agora);
+    expect(podeVerFicha(coop, f)).toBe(true);
+  });
+
+  it('pedido para apagar os dados também precisa de uma pessoa', () => {
+    const f = emColeta();
+    f.pedirExclusaoDosDados(agora);
+    expect(podeVerFicha(empaer, f)).toBe(true);
+  });
+
+  it('mensagem comum não torna a ficha visível', () => {
+    const f = emColeta();
+    f.registrarMensagemRecebida({ texto: 'oi', formato: 'texto', encaminhada: false }, agora);
+    expect(podeVerFicha(coop, f)).toBe(false);
+  });
+
+  it('ficha de uma instituição continua só dela', () => {
+    const f = emColeta();
+    f.atribuir({ instituicaoId: 'coop-1' }, 'sistema', agora);
+    pedir(f);
+    expect(podeVerFicha(empaer, f)).toBe(false);
+  });
+});
+
 describe('AcessoAFichas', () => {
   it('registra cada acesso na trilha', async () => {
     const { repositorio, trilha, acesso } = cenario();
