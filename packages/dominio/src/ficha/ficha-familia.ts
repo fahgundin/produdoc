@@ -63,6 +63,20 @@ export type CampoDaColeta = (typeof CAMPOS_DA_COLETA)[number];
 /** Resposta que não se entende: a pergunta se repete uma vez e depois é pulada. */
 const TENTATIVAS_POR_PERGUNTA = 2;
 
+/** Quantas mensagens se guardam, no máximo, antes da resposta ao consentimento. */
+const MAXIMO_DE_RELATOS_RETIDOS = 3;
+
+/**
+ * Mensagem recebida antes da resposta ao consentimento (#120): não é lida, não vai à linha do tempo
+ * nem à API. Do áudio guarda-se só a referência da mensagem.
+ */
+export interface RelatoRetido {
+  tipo: 'texto' | 'audio';
+  /** O texto escrito, ou a referência do áudio. */
+  conteudo: string;
+  em: Date;
+}
+
 export interface EstadoDaColeta {
   puladas: CampoDaColeta[];
   /** Respostas não entendidas à pergunta atual. */
@@ -118,6 +132,7 @@ export interface FotoDaFicha {
   /** Campos devolvidos ao agricultor que esperam o SIM ou NÃO dele (#13). */
   devolutivaPendente?: NomeDoCampo[];
   coleta?: EstadoDaColeta;
+  relatosRetidos?: RelatoRetido[];
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
   criadaEm: Date;
@@ -158,6 +173,7 @@ export class FichaFamilia {
     private _devolutivaPendente: NomeDoCampo[] = [],
     private _pedidoDeServico: PedidoDeServico | undefined = undefined,
     private _coleta: EstadoDaColeta = { puladas: [] },
+    private _relatosRetidos: RelatoRetido[] = [],
   ) {}
 
   static criar(dados: DadosNovaFicha): FichaFamilia {
@@ -264,6 +280,7 @@ export class FichaFamilia {
       [...(foto.devolutivaPendente ?? [])],
       foto.pedidoDeServico ? { ...foto.pedidoDeServico } : undefined,
       foto.coleta ? { ...foto.coleta, puladas: [...foto.coleta.puladas] } : { puladas: [] },
+      [...(foto.relatosRetidos ?? [])],
     );
     ficha._opcoesDosArquivos = foto.opcoesDosArquivos ? [...foto.opcoesDosArquivos] : undefined;
     return ficha;
@@ -305,7 +322,34 @@ export class FichaFamilia {
     return this._consentimento;
   }
 
-  /** Sem aceite, o sistema não guarda áudio nem extrai dados da família. */
+  get relatosRetidos(): readonly RelatoRetido[] {
+    return this._relatosRetidos;
+  }
+
+  /** Só enquanto a pergunta do consentimento não foi respondida; depois disso não faz nada. */
+  reterRelato(relato: Omit<RelatoRetido, 'em'>, agora: Date): void {
+    if (this._consentimento) return;
+    if (this._relatosRetidos.length >= MAXIMO_DE_RELATOS_RETIDOS) return;
+    if (this._relatosRetidos.some((r) => r.conteudo === relato.conteudo)) return;
+    this._relatosRetidos = [...this._relatosRetidos, { ...relato, em: agora }];
+    this._atualizadaEm = agora;
+  }
+
+  descartarRelatosRetidos(agora: Date): void {
+    this._relatosRetidos = [];
+    this._atualizadaEm = agora;
+  }
+
+  /** Apaga o que passou do prazo; `true` se apagou algo. */
+  apagarRelatosAnterioresA(limite: Date, agora: Date): boolean {
+    const ficam = this._relatosRetidos.filter((r) => r.em >= limite);
+    if (ficam.length === this._relatosRetidos.length) return false;
+    this._relatosRetidos = ficam;
+    this._atualizadaEm = agora;
+    return true;
+  }
+
+  /** Sem aceite, o sistema não abre mensagem nem extrai dados da família (ver `reterRelato`). */
   get consentiu(): boolean {
     return this._consentimento?.aceito === true;
   }
@@ -317,11 +361,13 @@ export class FichaFamilia {
 
   registrarConsentimento(consentimento: Consentimento): void {
     this._consentimento = { ...consentimento };
+    if (!consentimento.aceito) this._relatosRetidos = [];
     this._atualizadaEm = consentimento.em;
   }
 
   /** Revoga o aceite e deixa o pedido na linha do tempo, para o intermediário apagar os dados. */
   pedirExclusaoDosDados(agora: Date): void {
+    this._relatosRetidos = [];
     if (this._consentimento) {
       this._consentimento = { ...this._consentimento, aceito: false, em: agora };
     }
@@ -936,6 +982,7 @@ export class FichaFamilia {
       ...(this._coleta.puladas.length || this._coleta.falha
         ? { coleta: { ...this._coleta, puladas: [...this._coleta.puladas] } }
         : {}),
+      ...(this._relatosRetidos.length ? { relatosRetidos: [...this._relatosRetidos] } : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,
     };

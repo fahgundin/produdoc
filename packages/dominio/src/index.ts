@@ -65,6 +65,7 @@ export {
   CAMPOS_DA_COLETA,
   type CampoDaColeta,
   type EstadoDaColeta,
+  type RelatoRetido,
 } from './ficha/ficha-familia';
 export {
   DadosCadastrais,
