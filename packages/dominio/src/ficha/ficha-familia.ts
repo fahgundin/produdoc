@@ -80,6 +80,15 @@ export interface RelatoRetido {
   em: Date;
 }
 
+/** Antes da validação a ficha ainda não é lead (#26). */
+const ETAPAS_ANTES_DO_LEAD: readonly Etapa[] = ['em-coleta', 'em-validacao'];
+
+/** A família consentiu e há uma história contada por ela (#125). */
+export interface HistoriaRecebida {
+  /** Verdadeiro enquanto a história é transcrita e lida. */
+  interpretando: boolean;
+}
+
 export interface EstadoDaColeta {
   puladas: CampoDaColeta[];
   /** Respostas não entendidas à pergunta atual. */
@@ -136,6 +145,7 @@ export interface FotoDaFicha {
   devolutivaPendente?: NomeDoCampo[];
   coleta?: EstadoDaColeta;
   relatosRetidos?: RelatoRetido[];
+  historia?: HistoriaRecebida;
   botDevolvidoEm?: Date;
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
@@ -179,6 +189,7 @@ export class FichaFamilia {
     private _pedidoDeServico: PedidoDeServico | undefined = undefined,
     private _coleta: EstadoDaColeta = { puladas: [] },
     private _relatosRetidos: RelatoRetido[] = [],
+    private _historia: HistoriaRecebida | undefined = undefined,
   ) {}
 
   static criar(dados: DadosNovaFicha): FichaFamilia {
@@ -286,6 +297,7 @@ export class FichaFamilia {
       foto.pedidoDeServico ? { ...foto.pedidoDeServico } : undefined,
       foto.coleta ? { ...foto.coleta, puladas: [...foto.coleta.puladas] } : { puladas: [] },
       [...(foto.relatosRetidos ?? [])],
+      foto.historia ? { ...foto.historia } : undefined,
     );
     ficha._botDevolvidoEm = foto.botDevolvidoEm;
     ficha._opcoesDosArquivos = foto.opcoesDosArquivos ? [...foto.opcoesDosArquivos] : undefined;
@@ -353,6 +365,44 @@ export class FichaFamilia {
     this._relatosRetidos = ficam;
     this._atualizadaEm = agora;
     return true;
+  }
+
+  get antesDeSerLead(): boolean {
+    return ETAPAS_ANTES_DO_LEAD.includes(this._etapa);
+  }
+
+  /** Há uma história a ler. Só vale com aceite e antes de a ficha virar lead (#125). */
+  receberHistoria(agora: Date): void {
+    if (!this.consentiu || !this.antesDeSerLead) return;
+    this._historia = { interpretando: true };
+    this._atualizadaEm = agora;
+  }
+
+  /** A leitura terminou, com ou sem sucesso; `true` se havia leitura em andamento. */
+  concluirInterpretacao(agora: Date): boolean {
+    if (!this._historia?.interpretando) return false;
+    this._historia = { interpretando: false };
+    this._atualizadaEm = agora;
+    return true;
+  }
+
+  /** Alguma vez houve história a ler: a ficha continua visível depois disso. */
+  get contouHistoria(): boolean {
+    return !!this._historia;
+  }
+
+  get interpretandoHistoria(): boolean {
+    return this.consentiu && !!this._historia?.interpretando;
+  }
+
+  /** Contou a história, ainda não é lead e nenhuma pessoa respondeu. */
+  get possivelLead(): boolean {
+    return (
+      this.consentiu &&
+      !!this._historia &&
+      this.antesDeSerLead &&
+      !this._eventos.some((e) => e.tipo === 'mensagem-enviada' && !e.automatica)
+    );
   }
 
   /** Sem aceite, o sistema não abre mensagem nem extrai dados da família (ver `reterRelato`). */
@@ -1017,6 +1067,7 @@ export class FichaFamilia {
         : {}),
       ...(this._botDevolvidoEm ? { botDevolvidoEm: this._botDevolvidoEm } : {}),
       ...(this._relatosRetidos.length ? { relatosRetidos: [...this._relatosRetidos] } : {}),
+      ...(this._historia ? { historia: { ...this._historia } } : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,
     };

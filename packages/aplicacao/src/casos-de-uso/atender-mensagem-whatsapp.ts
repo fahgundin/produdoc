@@ -132,6 +132,22 @@ function cpfNaMensagem(ficha: FichaFamilia, texto: string) {
 }
 
 /**
+ * A mensagem parece contar a história: texto longo, ou áudio longo demais para ser um SIM ou NÃO.
+ * Pedido de apagar dados não conta.
+ */
+function pareceHistoria(
+  mensagem: MensagemRecebida,
+): mensagem is Exclude<MensagemRecebida, { tipo: 'arquivo' }> {
+  if (mensagem.tipo === 'arquivo') return false;
+  if (mensagem.tipo === 'audio')
+    return (mensagem.duracaoSegundos ?? 0) > SEGUNDOS_MAXIMOS_ANTES_DO_ACEITE;
+  const { texto } = mensagem;
+  return (
+    texto.trim().split(/\s+/).length >= PALAVRAS_DE_UMA_HISTORIA && !PEDIDO_DE_EXCLUSAO.test(texto)
+  );
+}
+
+/**
  * Sem aceite, só se ouve quem recebeu a pergunta e ainda não respondeu, e só áudio curto.
  * Quem já disse NÃO precisa escrever para mudar de ideia.
  */
@@ -153,6 +169,8 @@ const AUDIO_NAO_ENTENDIDO = '[áudio não entendido]';
  *   transcrito, para entender a resposta, e a cópia local é descartada em seguida. Texto longo ou
  *   áudio maior enviado antes da resposta fica retido sem ser aberto (#120): no SIM é lido; no NÃO,
  *   no pedido de exclusão ou no fim do prazo é apagado.
+ * - História com aceite, antes de a ficha virar lead: a ficha aparece na fila como possível lead, com
+ *   o selo de interpretando até o fim do atendimento (#125).
  * - "Apagar meus dados": revoga o aceite e registra o pedido para o intermediário.
  * - Áudio que não deu para transcrever: pede para repetir ou escrever.
  * - Pedido de ajuda: encaminha para uma pessoa (o bot resolve o simples e passa o resto adiante).
@@ -193,6 +211,26 @@ export class AtenderMensagemWhatsApp {
   ) {}
 
   async executar(mensagem: MensagemRecebida): Promise<ResultadoDoAtendimento> {
+    try {
+      return await this.atender(mensagem);
+    } finally {
+      // Aconteça o que acontecer, o selo "interpretando a história" não fica preso (#125).
+      await this.concluirInterpretacao(mensagem.telefone);
+    }
+  }
+
+  private async concluirInterpretacao(numero: string): Promise<void> {
+    let telefone: string;
+    try {
+      telefone = Telefone.criar(numero).valor;
+    } catch {
+      return;
+    }
+    const ficha = await this.repositorio.buscarPorTelefone(telefone);
+    if (ficha?.concluirInterpretacao(this.relogio.agora())) await this.repositorio.salvar(ficha);
+  }
+
+  private async atender(mensagem: MensagemRecebida): Promise<ResultadoDoAtendimento> {
     const responder = this.criarResponder(mensagem);
     let telefone: string;
     try {
@@ -260,7 +298,7 @@ export class AtenderMensagemWhatsApp {
     // Se uma falha interrompeu o SIM, o que ficou guardado é lido agora.
     if (primeira.relatosRetidos.length) {
       await this.lerRetidos(primeira.id);
-      return this.executar(mensagem);
+      return this.atender(mensagem);
     }
 
     if (mensagem.tipo === 'arquivo' && primeira.botPausado(agora())) {
@@ -268,6 +306,12 @@ export class AtenderMensagemWhatsApp {
     }
     if (mensagem.tipo === 'arquivo')
       return this.receberArquivo(primeira, mensagem.referencia, responder);
+
+    // Antes de transcrever, a ficha já aparece na fila como possível lead (#125).
+    if (pareceHistoria(mensagem)) {
+      primeira.receberHistoria(agora());
+      if (primeira.interpretandoHistoria) await this.repositorio.salvar(primeira);
+    }
 
     const transcricao =
       mensagem.tipo === 'audio' ? await this.tentarTranscrever(mensagem.referenciaDoAudio) : null;
@@ -400,6 +444,9 @@ export class AtenderMensagemWhatsApp {
         ? await this.responderAoAssunto(existente.id, assunto, texto, mensagem.tipo, referencia)
         : await this.responderAoRelato(existente.id, texto, mensagem.tipo, referencia);
     const atual = (await this.repositorio.buscarPorId(existente.id)) ?? existente;
+    if (await this.tecnicoAssumiu(atual)) {
+      return { acao: 'encaminhado-para-humano', fichaId: existente.id, texto };
+    }
     const falha = await responder(atual, resposta);
     if (falha) return { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha };
     return encaminhada
@@ -593,12 +640,14 @@ export class AtenderMensagemWhatsApp {
       const aviso = guardado
         ? `${guardado === 'lido' ? ANOTEI_O_QUE_CONTOU : NAO_LI_O_DE_ANTES} `
         : '';
-      await responder(
-        atual,
-        'Obrigado! Um técnico da sua região vai confirmar seus dados. ' +
-          aviso +
-          textoDoProximoPasso(atual),
-      );
+      if (!(await this.tecnicoAssumiu(atual))) {
+        await responder(
+          atual,
+          'Obrigado! Um técnico da sua região vai confirmar seus dados. ' +
+            aviso +
+            textoDoProximoPasso(atual),
+        );
+      }
       return { acao: 'consentimento-registrado', fichaId };
     }
     if (ficha.consentimentoPedidoEm && RECUSA.test(texto)) {
@@ -623,17 +672,11 @@ export class AtenderMensagemWhatsApp {
    * para ser um SIM ou NÃO. Pedido de apagar dados não é guardado.
    */
   private reter(ficha: FichaFamilia, mensagem: MensagemRecebida): boolean {
-    if (ficha.consentimento || mensagem.tipo === 'arquivo') return false;
-    if (mensagem.tipo === 'texto') {
-      const { texto } = mensagem;
-      if (texto.trim().split(/\s+/).length < PALAVRAS_DE_UMA_HISTORIA) return false;
-      if (PEDIDO_DE_EXCLUSAO.test(texto)) return false;
-      ficha.reterRelato({ tipo: 'texto', conteudo: texto }, this.relogio.agora());
-      return true;
-    }
-    if ((mensagem.duracaoSegundos ?? 0) <= SEGUNDOS_MAXIMOS_ANTES_DO_ACEITE) return false;
+    if (ficha.consentimento || !pareceHistoria(mensagem)) return false;
     ficha.reterRelato(
-      { tipo: 'audio', conteudo: mensagem.referenciaDoAudio },
+      mensagem.tipo === 'texto'
+        ? { tipo: 'texto', conteudo: mensagem.texto }
+        : { tipo: 'audio', conteudo: mensagem.referenciaDoAudio },
       this.relogio.agora(),
     );
     return true;
@@ -649,6 +692,11 @@ export class AtenderMensagemWhatsApp {
     const limite = limiteDaRetencao(this.relogio.agora());
     const lidos: { texto: string; mensagem: MensagemRecebida; transcricao: Transcricao | null }[] =
       [];
+    // Aparece na fila antes de a transcrição, que demora, começar (#125).
+    if (antes.relatosRetidos.some((r) => r.em >= limite)) {
+      antes.receberHistoria(this.relogio.agora());
+      await this.repositorio.salvar(antes);
+    }
     for (const retido of antes.relatosRetidos.filter((r) => r.em >= limite)) {
       const telefone = antes.telefone.valor;
       if (retido.tipo === 'texto') {
@@ -686,6 +734,19 @@ export class AtenderMensagemWhatsApp {
       await this.registrarRelato(fichaId, texto, mensagem.tipo as 'audio' | 'texto', referencia);
     }
     return lidos.length ? 'lido' : 'ilegivel';
+  }
+
+  /**
+   * O técnico escreveu enquanto o bot lia a mensagem (#124 e #125): a resposta não sai, e a pergunta
+   * que o bot ia fazer deixa de valer.
+   */
+  private async tecnicoAssumiu(ficha: FichaFamilia): Promise<boolean> {
+    if (!ficha.botPausado(this.relogio.agora())) return false;
+    if (ficha.devolutivaPendente.length) {
+      ficha.encerrarDevolutiva(this.relogio.agora());
+      await this.repositorio.salvar(ficha);
+    }
+    return true;
   }
 
   /** Bot pausado (#124): a mensagem fica na ficha, em destaque, sem resposta e sem extração. */

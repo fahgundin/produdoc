@@ -95,6 +95,8 @@ export const paraResumo = (f: FichaFamilia): FichaResumoDto => {
     proximoPasso: passo ? paraItem(passo) : null,
     etapa: f.etapa,
     aguardandoResposta: f.aguardandoResposta,
+    possivelLead: f.possivelLead,
+    interpretandoHistoria: f.interpretandoHistoria,
     instituicaoId: f.instituicaoId ?? null,
     intermediarioId: f.intermediarioId ?? null,
     indicadorDeValidacao: f.validacao?.indicador ?? null,
