@@ -71,4 +71,30 @@ describe('ListarFichas', () => {
     expect((await listar.executar(coop)).map((f) => f.id).sort()).toEqual(['coop', 'lead']);
     expect((await listar.executar(empaer)).map((f) => f.id)).toEqual(['lead']);
   });
+
+  it('filtra por pendência só entre as fichas que o ator pode ver', async () => {
+    const { repositorio } = cenario();
+    const com = (id: string, telefone: string, instituicaoId: string) => {
+      const f = novaFicha({ id, telefone });
+      f.atribuir({ instituicaoId }, 'sistema', INSTANTE);
+      return f;
+    };
+    const irregular = com('irregular', '65999990001', 'coop-1');
+    irregular.atualizarDocumento('car', 'irregular', INSTANTE, 'CAR suspenso');
+    const pendente = com('pendente', '65999990002', 'coop-1');
+    const resolvida = com('resolvida', '65999990003', 'coop-1');
+    resolvida.atualizarDocumento('car', 'conferido', INSTANTE);
+    const deFora = com('de-fora', '65999990004', 'empaer');
+    deFora.atualizarDocumento('car', 'irregular', INSTANTE, 'CAR suspenso');
+    for (const f of [irregular, pendente, resolvida, deFora]) await repositorio.salvar(f);
+
+    const listar = new ListarFichas(repositorio);
+    const ids = async (filtro: Parameters<ListarFichas['executar']>[1]) =>
+      (await listar.executar(coop, filtro)).map((f) => f.id);
+    expect(await ids({ pendencia: 'car' })).toEqual(['irregular', 'pendente']);
+    expect(await ids({ pendencia: 'car', situacaoDaPendencia: 'irregular' })).toEqual([
+      'irregular',
+    ]);
+    expect(await ids({ situacaoDaPendencia: 'irregular', uf: 'MT' })).toEqual(['irregular']);
+  });
 });

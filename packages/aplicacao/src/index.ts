@@ -107,7 +107,7 @@ export {
 export type { Relogio } from './portas/relogio';
 export type { GeradorDeId } from './portas/gerador-de-id';
 export { CriarFicha, type EntradaCriarFicha } from './casos-de-uso/criar-ficha';
-export { ConsultarFicha, ListarFichas } from './casos-de-uso/consultar-fichas';
+export { ConsultarFicha, ListarFichas, type FiltroDaFila } from './casos-de-uso/consultar-fichas';
 export {
   AtualizarDocumento,
   type EntradaAtualizarDocumento,

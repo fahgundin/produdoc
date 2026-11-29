@@ -39,6 +39,10 @@ export {
 } from './checklist/modelo-de-checklist';
 export {
   ChecklistDaFicha,
+  SITUACOES_DE_PENDENCIA,
+  type SituacaoDePendencia,
+  type FiltroDePendencia,
+  type Prontidao,
   type OrigemDoItem as OrigemDoItemDoChecklist,
   type Dispensa,
   type ItemDoChecklist,

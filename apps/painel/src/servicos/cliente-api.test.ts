@@ -189,6 +189,19 @@ describe('cliente da API', () => {
     });
   });
 
+  it('listarFichas manda o filtro de pendência na consulta, e nada quando não há filtro', async () => {
+    const buscar = vi.fn().mockImplementation(async () => resposta(200, { itens: [] }));
+    const api = criarClienteHttp({ buscar });
+    await api.listarFichas();
+    await api.listarFichas({});
+    await api.listarFichas({ pendencia: 'car & cia', situacaoDaPendencia: 'irregular' });
+    expect(buscar.mock.calls.map(([url]) => url as string)).toEqual([
+      '/api/fichas',
+      '/api/fichas',
+      '/api/fichas?pendencia=car+%26+cia&situacaoDaPendencia=irregular',
+    ]);
+  });
+
   describe('caixa de leads', () => {
     const chamada = (metodo: string, corpo?: unknown) => ({
       ...(metodo === 'GET' ? {} : { method: metodo }),

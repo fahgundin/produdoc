@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.8.0",
+    "version": "3.9.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -293,6 +293,15 @@
           "mensagem"
         ]
       },
+      "SituacaoDePendencia": {
+        "type": "string",
+        "enum": [
+          "pendente",
+          "enviado",
+          "irregular"
+        ],
+        "description": "Situação do item pendente; sem `pendencia`, vale para qualquer item"
+      },
       "FichaDetalhe": {
         "allOf": [
           {
@@ -411,6 +420,9 @@
               "$ref": "#/components/schemas/EventoDoChecklist"
             },
             "description": "Do mais antigo ao mais novo"
+          },
+          "prontidao": {
+            "$ref": "#/components/schemas/Prontidao"
           }
         },
         "required": [
@@ -652,6 +664,71 @@
             ]
           }
         ]
+      },
+      "Prontidao": {
+        "type": "object",
+        "properties": {
+          "pronta": {
+            "type": "boolean",
+            "description": "Há item exigido e todos estão conferidos. É prontidão documental, não aprovação de crédito."
+          },
+          "exigidos": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Itens não dispensados"
+          },
+          "conferidos": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pendentes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "enviados": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "irregulares": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "camadas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "camada": {
+                  "$ref": "#/components/schemas/Camada"
+                },
+                "exigidos": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "conferidos": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "camada",
+                "exigidos",
+                "conferidos"
+              ]
+            },
+            "description": "Só as camadas com item exigido, em ordem"
+          }
+        },
+        "required": [
+          "pronta",
+          "exigidos",
+          "conferidos",
+          "pendentes",
+          "enviados",
+          "irregulares",
+          "camadas"
+        ],
+        "description": "O quanto falta (#19). A API sempre envia o campo."
       },
       "DadosCadastrais": {
         "type": "object",
@@ -3478,6 +3555,27 @@
           }
         ],
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Id do requisito: só fichas em que ele está no checklist, não dispensado e ainda não conferido (#19)",
+              "example": "car"
+            },
+            "required": false,
+            "description": "Id do requisito: só fichas em que ele está no checklist, não dispensado e ainda não conferido (#19)",
+            "name": "pendencia",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/SituacaoDePendencia"
+            },
+            "required": false,
+            "description": "Situação do item pendente; sem `pendencia`, vale para qualquer item",
+            "name": "situacaoDaPendencia",
+            "in": "query"
+          },
           {
             "schema": {
               "type": "string",

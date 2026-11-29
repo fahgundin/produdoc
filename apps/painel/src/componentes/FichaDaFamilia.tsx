@@ -1,15 +1,12 @@
-import {
-  SituacaoDeDocumentoSchema,
-  type FichaDetalheDto,
-  type SituacaoDeDocumentoDto,
-} from '@produdoc/contratos';
+import type { FichaDetalheDto, SituacaoDeDocumentoDto } from '@produdoc/contratos';
+import { ChecklistPorCamada } from './ChecklistPorCamada';
+import { Prontidao } from './Prontidao';
 import { DadosDaFamilia } from './DadosDaFamilia';
 import { useState, type ComponentProps } from 'react';
 import { AjustesDoChecklist } from './AjustesDoChecklist';
 import type { ClienteApiCatalogo } from '../servicos/cliente-api';
 import { LinhaDoTempo } from './LinhaDoTempo';
 import { RespostaAoAgricultor } from './RespostaAoAgricultor';
-import { ROTULO_SITUACAO } from './rotulos';
 
 interface Props {
   ficha: FichaDetalheDto;
@@ -79,6 +76,7 @@ export function FichaDaFamilia({
         {...revisao}
       />
       <h3>Checklist de documentos</h3>
+      {ficha.checklist.prontidao && <Prontidao prontidao={ficha.checklist.prontidao} />}
       <p>
         <button type="button" disabled={Boolean(ajuste)} onClick={() => setAjuste('acrescentar')}>
           Acrescentar requisito
@@ -100,53 +98,12 @@ export function FichaDaFamilia({
           aoCancelar={() => setAjuste(undefined)}
         />
       )}
-      <table>
-        <thead>
-          <tr>
-            <th>Camada</th>
-            <th>Documento</th>
-            <th>Situação</th>
-            <th>Observação</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ficha.checklist.itens.map((d) => (
-            <tr key={d.id}>
-              <td>{d.camada}</td>
-              <td>{d.nome}</td>
-              <td>
-                <select
-                  aria-label={`Situação de ${d.nome}`}
-                  disabled={d.dispensa !== null || Boolean(ajuste)}
-                  value={d.situacao}
-                  onChange={(e) => mudar(d.id, SituacaoDeDocumentoSchema.parse(e.target.value))}
-                >
-                  {SituacaoDeDocumentoSchema.options.map((s) => (
-                    <option key={s} value={s}>
-                      {ROTULO_SITUACAO[s]}
-                    </option>
-                  ))}
-                </select>
-              </td>
-              <td>
-                {d.dispensa ? `Dispensado: ${d.dispensa.motivo}` : (d.observacao ?? '')}
-                {!d.dispensa && (
-                  <>
-                    {' '}
-                    <button
-                      type="button"
-                      disabled={Boolean(ajuste)}
-                      onClick={() => setAjuste({ dispensar: d.id })}
-                    >
-                      Dispensar {d.nome}
-                    </button>
-                  </>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ChecklistPorCamada
+        checklist={ficha.checklist}
+        bloqueado={Boolean(ajuste)}
+        aoMudar={mudar}
+        aoDispensar={(itemId) => setAjuste({ dispensar: itemId })}
+      />
       <h3>Linha do tempo</h3>
       <LinhaDoTempo eventos={ficha.eventos} usuarioId={usuarioId} />
       <RespostaAoAgricultor aoEnviar={aoResponder} />
