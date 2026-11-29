@@ -1,10 +1,69 @@
-import type { EventoDaFichaDto } from '@produdoc/contratos';
-import { ROTULO_CAMPO, ROTULO_DOCUMENTO, ROTULO_ETAPA, ROTULO_SITUACAO } from './rotulos';
+import {
+  DependenciaDaAcaoSchema,
+  type EventoDaFichaDto,
+  type FichaDetalheDto,
+} from '@produdoc/contratos';
+import {
+  dataCurta,
+  ROTULO_CAMPO,
+  ROTULO_CAMPO_DA_ACAO,
+  ROTULO_DEPENDENCIA,
+  ROTULO_DOCUMENTO,
+  ROTULO_ESTADO_DA_ACAO,
+  ROTULO_ETAPA,
+  ROTULO_SITUACAO,
+} from './rotulos';
 
-interface Props {
+/** Nomes para descrever os eventos das ações: o item do checklist e a descrição atual da ação. */
+type Contexto = Partial<Pick<FichaDetalheDto, 'acoes'>> & {
+  itens?: FichaDetalheDto['checklist']['itens'];
+  /** Nome de uma pessoa a partir do id; sem a função, o id aparece como está. */
+  nomeDaPessoa?: (id: string) => string;
+};
+
+interface Props extends Contexto {
   eventos: EventoDaFichaDto[];
   /** Quem está logado: o autor aparece como "Você". */
   usuarioId: string;
+}
+
+type EventoDaAcao = Extract<EventoDaFichaDto, { acaoId: string }>;
+type Alteracao = Extract<EventoDaFichaDto, { tipo: 'acao-alterada' }>['alteracoes'][number];
+
+function valorDaAlteracao(
+  campo: Alteracao['campo'],
+  valor: string | null,
+  nomeDaPessoa?: (id: string) => string,
+) {
+  if (valor === null) return '—';
+  if (campo === 'responsavelId') return nomeDaPessoa?.(valor) ?? valor;
+  if (campo === 'acompanharEm' || campo === 'dataDoProtocolo') return dataCurta(valor);
+  if (campo === 'dependeDe') {
+    const dependencia = DependenciaDaAcaoSchema.safeParse(valor);
+    return dependencia.success ? ROTULO_DEPENDENCIA[dependencia.data] : valor;
+  }
+  return valor;
+}
+
+function descreverAcao(evento: EventoDaAcao, { itens, acoes, nomeDaPessoa }: Contexto): string {
+  const item = itens?.find((i) => i.id === evento.itemId)?.nome ?? evento.itemId;
+  if (evento.tipo === 'acao-criada') return `Ação criada (${item}): ${evento.descricao}`;
+  const descricao = acoes?.find((a) => a.id === evento.acaoId)?.descricao;
+  const acao = `Ação${descricao ? ` “${descricao}”` : ''} (${item})`;
+  if (evento.tipo === 'acao-alterada') {
+    const mudancas = evento.alteracoes.map(
+      ({ campo, de, para }) =>
+        `${ROTULO_CAMPO_DA_ACAO[campo]}: ${valorDaAlteracao(campo, de, nomeDaPessoa)} → ${valorDaAlteracao(campo, para, nomeDaPessoa)}`,
+    );
+    return `${acao} alterada. ${mudancas.join('; ')}`;
+  }
+  const { de, para, justificativa } = evento;
+  if (para === 'concluida') return `${acao} concluída: ${justificativa ?? ''}`;
+  const passagem = `${ROTULO_ESTADO_DA_ACAO[de]} → ${ROTULO_ESTADO_DA_ACAO[para]}`;
+  const observacao = justificativa ? ` (${justificativa})` : '';
+  return de === 'concluida'
+    ? `${acao} reaberta: ${passagem}${observacao}`
+    : `${acao}: ${passagem}${observacao}`;
 }
 
 export const quando = (iso: string) =>
@@ -33,8 +92,12 @@ function pendentesDeResposta(eventos: EventoDaFichaDto[]): Set<number> {
   return pendentes;
 }
 
-function Descricao({ evento }: { evento: EventoDaFichaDto }) {
+function Descricao({ evento, contexto }: { evento: EventoDaFichaDto; contexto: Contexto }) {
   switch (evento.tipo) {
+    case 'acao-criada':
+    case 'acao-alterada':
+    case 'estado-da-acao-alterado':
+      return <>{descreverAcao(evento, contexto)}</>;
     case 'ficha-criada':
       return <>Ficha criada {evento.origem === 'whatsapp' ? 'pelo WhatsApp' : 'pelo painel'}</>;
     case 'etapa-alterada':
@@ -89,7 +152,7 @@ function Descricao({ evento }: { evento: EventoDaFichaDto }) {
 }
 
 /** Tudo o que aconteceu com a família, do mais antigo ao mais novo, com autor e data. */
-export function LinhaDoTempo({ eventos, usuarioId }: Props) {
+export function LinhaDoTempo({ eventos, usuarioId, ...contexto }: Props) {
   const pendentes = pendentesDeResposta(eventos);
   return (
     <ol className="linha-do-tempo" aria-label="Linha do tempo">
@@ -101,7 +164,7 @@ export function LinhaDoTempo({ eventos, usuarioId }: Props) {
           }
         >
           <p>
-            <Descricao evento={e} />
+            <Descricao evento={e} contexto={contexto} />
           </p>
           <small>
             {nomeDoAutor(e.autor, usuarioId)} · <time dateTime={e.em}>{quando(e.em)}</time>

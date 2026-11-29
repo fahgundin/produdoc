@@ -28,7 +28,7 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
   colega exige papel `administrador-da-instituicao` (senão **403 `ACESSO_NEGADO`**).
 - Toda leitura e escrita de ficha entra na trilha de acesso (`GET /fichas/{id}/acessos`, só administrador).
 
-### Rotas (v3.10.0)
+### Rotas (v3.11.0)
 
 | Método | Rota                                                     | Quem usa       | Descrição                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------ | -------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -40,6 +40,10 @@ válida: **401 `SESSAO_INVALIDA`**. Sem sessão: `POST /sessoes`, `/saude` e `/w
 | PUT    | `/fichas/{id}/documentos/{itemId}`                       | painel         | muda situação; avisa o agricultor se o próximo passo mudar; `avisoNaoEnviado` se o envio falhar (v3.2.0)                                                                                                                                                                                                                                                                                                                                                                                      |
 | POST   | `/fichas/{id}/mensagens`                                 | painel         | responde ao agricultor pelo mesmo número do WhatsApp (201, 404, 422)                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | POST   | `/fichas/{id}/checagens/embargo`                         | painel         | checa o embargo do Ibama pelo CPF da ficha e grava `consulta-embargo` (200, 403 `CHECAGEM_DE_EMBARGO_DESLIGADA` ou `CHECAGEM_SO_FICHA_FICTICIA`, 404, 422 `CPF_NAO_INFORMADO`, 503 `BASE_DE_EMBARGOS_INDISPONIVEL` ou `BASE_DE_EMBARGOS_DESATUALIZADA`); desligada por padrão (`EMBARGOS_CHECAGEM`); rota desde a v1.1.0; os 403 e o 503 `BASE_DE_EMBARGOS_DESATUALIZADA` desde a v2.1.0 (#50); o 503 `BASE_DE_EMBARGOS_INDISPONIVEL` passou a cobrir data inválida ou futura na v2.3.0 (#59) |
+| POST   | `/fichas/{id}/acoes`                                     | painel         | abre uma ação de regularização para uma pendência (201, 403, 404, 422; v3.11.0, ver abaixo)                                                                                                                                                                                                                                                                                                                                                                                                   |
+| PUT    | `/fichas/{id}/acoes/{acaoId}`                            | painel         | altera uma ação aberta (200, 403, 404, 422; v3.11.0)                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| PUT    | `/fichas/{id}/acoes/{acaoId}/estado`                     | painel         | muda o estado, conclui ou reabre a ação (200, 403, 404, 422; v3.11.0)                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| GET    | `/fichas/{id}/acoes/andamento`                           | painel         | andamento resumido das ações, sem texto livre (200, 404; v3.11.0)                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | GET    | `/leads`                                                 | painel         | caixa de leads (v3.8.0, ver abaixo)                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | POST   | `/leads/{id}/assumir`                                    | painel         | assume o lead (200, 403, 404, 409 `LEAD_INDISPONIVEL`; v3.8.0)                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | POST   | `/leads/{id}/descartar`                                  | painel         | encerra o lead com motivo (200, 403, 404, 409, 422 `MOTIVO_OBRIGATORIO`; v3.8.0)                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -61,7 +65,9 @@ Erros seguem sempre `{ "codigo": "...", "mensagem": "..." }`. Códigos estáveis
 `TIPO_DE_POSSE_INVALIDO`, `ATIVIDADES_VAZIAS`, `ATIVIDADE_INVALIDA`, `PARENTESCO_INVALIDO`,
 `IDADE_INVALIDA`, `DATA_INVALIDA`, `MAIS_DE_UM_RESPONSAVEL` e, do acompanhamento,
 `TRANSICAO_INVALIDA`, `MOTIVO_OBRIGATORIO`, `PENDENCIAS_ABERTAS`, `INSTITUICAO_OBRIGATORIA`,
-`AUTOR_OBRIGATORIO`, da conversa, `MENSAGEM_VAZIA` e `MENSAGEM_LONGA_DEMAIS` e, de acesso, `CREDENCIAIS_INVALIDAS` (401), `SESSAO_INVALIDA` (401),
+`AUTOR_OBRIGATORIO`, das ações de regularização, `ACOES_EXIGEM_INSTITUICAO`, `ACAO_NAO_ENCONTRADA` (404),
+`ACAO_CONCLUIDA`, `ITEM_SEM_PENDENCIA`, `DESCRICAO_OBRIGATORIA`, `PROXIMO_PASSO_OBRIGATORIO`,
+`JUSTIFICATIVA_OBRIGATORIA` e `DEPENDENCIA_INCOMPATIVEL`, da conversa, `MENSAGEM_VAZIA` e `MENSAGEM_LONGA_DEMAIS` e, de acesso, `CREDENCIAIS_INVALIDAS` (401), `SESSAO_INVALIDA` (401),
 `ACESSO_NEGADO` (403), `LEAD_INDISPONIVEL` (409), `INTERMEDIARIO_INVALIDO` (422), `CONSENTIMENTO_NAO_CONFIRMADO` (422), `BOAS_VINDAS_NAO_PERMITIDA` (422), `BOAS_VINDAS_JA_ENVIADAS` (409) e, das checagens, `CPF_NAO_INFORMADO` (422), `CONSENTIMENTO_AUSENTE` (403, só na checagem automática, sem rota ainda), `CHECAGEM_DE_EMBARGO_DESLIGADA` (403, padrão até a #9), `CHECAGEM_SO_FICHA_FICTICIA` (403), `BASE_DE_EMBARGOS_INDISPONIVEL` (503, base ausente, corrompida, ilegível ou com data inválida ou futura) e `BASE_DE_EMBARGOS_DESATUALIZADA` (503, base mais velha que o limite).
 
 `ENTRADA_INVALIDA` traz, além de `mensagem`, a lista estruturada `campos` (`{ campo, motivo }`), para o painel
@@ -168,6 +174,40 @@ reordenar ou retirar coluna, ou renomear uma `Seção` ou um `Campo` fixo, é mu
 Situações de dado: `Pendente`, `Conferido pelo intermediário`, `Conferido pelo intermediário, marcado para
 perguntar de novo`. De documento: `Pendente`, `Enviado, a conferir`, `Conferido`, `Irregular`,
 `Dispensado` e, na identificação, `Requisito padrão não está no checklist desta ficha`.
+
+### Ações de regularização (v3.11.0, compatível, #57)
+
+`FichaDetalhe.acoes` traz as ações das pendências, abertas e concluídas, na ordem de criação. As três rotas
+de escrita devolvem a ficha atualizada.
+
+- `POST /fichas/{id}/acoes`: `itemId`, `descricao` e `proximoPasso` obrigatórios; `responsavelId` (sem valor,
+  quem está logado), `dependeDe` (sem valor, `instituicao`), `acompanharEm`, `orgao`, `protocolo` e
+  `dataDoProtocolo` opcionais. A ação nasce `a-iniciar`. O item precisa estar no checklist (404
+  `ITEM_NAO_ENCONTRADO`), não dispensado (422 `ITEM_DISPENSADO`) e não conferido (422 `ITEM_SEM_PENDENCIA`).
+- `PUT /fichas/{id}/acoes/{acaoId}`: só o que for enviado muda; `null` apaga um opcional. Ação concluída
+  responde 422 `ACAO_CONCLUIDA` (reabra antes). Enquanto `aguardando-orgao`, `dependeDe` é `orgao` e outro
+  valor responde 422 `DEPENDENCIA_INCOMPATIVEL`.
+- `PUT /fichas/{id}/acoes/{acaoId}/estado`: `{ estado, justificativa? }`. De `a-iniciar` para qualquer outro;
+  entre `em-andamento` e `aguardando-orgao`; das abertas para `concluida`; de `concluida` para
+  `em-andamento` ou `aguardando-orgao` (reabrir). Fora disso: 422 `TRANSICAO_INVALIDA`. Concluir sem
+  `justificativa`: 422 `JUSTIFICATIVA_OBRIGATORIA`; nas demais mudanças ela é opcional.
+- **Concluir não muda o documento**, a prontidão nem a etapa, não avisa a família e não declara regularidade
+  ambiental. Para conferir o item continua valendo `PUT /fichas/{id}/documentos/{itemId}`.
+- **Acesso:** vale a visibilidade da ficha (outra instituição: 404) e a trilha de acesso. Escrever exige ficha
+  de uma instituição: na fila geral responde 422 `ACOES_EXIGEM_INSTITUICAO`. Qualquer pessoa da instituição
+  registra; em lead com responsável, só ele ou o administrador; pôr um **colega** como responsável é só do
+  administrador (403 `ACESSO_NEGADO`; pessoa de fora ou inativa: 422 `INTERMEDIARIO_INVALIDO`).
+- **Histórico:** a linha do tempo ganha `acao-criada` (`descricao`), `acao-alterada` (`alteracoes`, com
+  `campo`, `de` e `para`) e `estado-da-acao-alterado` (`de`, `para`, `justificativa`), todos com `acaoId`,
+  `itemId` e autor.
+- **Dados pessoais:** CPF digitado em descrição, próximo passo, órgão e justificativa é mascarado antes de
+  gravar. No protocolo, que pode ter 11 algarismos, só é mascarado o que confere nos dígitos verificadores ou
+  está escrito como `000.000.000-00`. As ações não vão na fila nem na caixa de leads.
+- `GET /fichas/{id}/acoes/andamento` devolve `AndamentoDasAcoes`: `abertas`, `concluidas` e, de cada ação
+  aberta, `id`, `itemId`, `estado`, `dependeDe`, `acompanharEm` e `atualizadaEm`. Sem texto livre, órgão,
+  protocolo ou pessoas. É o contrato para uma consulta futura pelo bot; hoje o bot não o usa.
+- Limites (422 `ENTRADA_INVALIDA`): descrição e próximo passo 500, justificativa 1000, órgão 200,
+  protocolo 100. Datas em `AAAA-MM-DD`.
 
 ### Revisão de dados cadastrais (v3.1.0)
 

@@ -10,6 +10,17 @@ import {
   type FormatoDaMensagem,
   type OrigemDaFicha,
 } from './acompanhamento';
+import {
+  aplicarAlteracao,
+  novaAcao,
+  resumirAndamento,
+  transitarAcao,
+  type AcaoDeRegularizacao,
+  type AlteracaoDeAcao,
+  type AndamentoDasAcoes,
+  type EntradaDeAcao,
+  type EstadoDaAcao,
+} from './acao-de-regularizacao';
 import { Cpf } from '../compartilhado/cpf';
 import { ErroDeDominio } from '../compartilhado/erro-de-dominio';
 import { Telefone } from '../compartilhado/telefone';
@@ -147,6 +158,8 @@ export interface FotoDaFicha {
   relatosRetidos?: RelatoRetido[];
   historia?: HistoriaRecebida;
   botDevolvidoEm?: Date;
+  /** Ações de regularização das pendências (#57). Ausente em fotos antigas e em fichas sem ações. */
+  acoes?: AcaoDeRegularizacao[];
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
   criadaEm: Date;
@@ -162,6 +175,7 @@ export type SituacaoDoChecklist = 'com-a-familia' | 'aguardando-conferencia' | '
 export class FichaFamilia {
   private _opcoesDosArquivos: string[] | undefined;
   private _botDevolvidoEm: Date | undefined;
+  private _acoes: AcaoDeRegularizacao[] = [];
 
   private constructor(
     readonly id: string,
@@ -300,6 +314,7 @@ export class FichaFamilia {
       foto.historia ? { ...foto.historia } : undefined,
     );
     ficha._botDevolvidoEm = foto.botDevolvidoEm;
+    ficha._acoes = (foto.acoes ?? []).map(FichaFamilia.copiarAcao);
     ficha._opcoesDosArquivos = foto.opcoesDosArquivos ? [...foto.opcoesDosArquivos] : undefined;
     return ficha;
   }
@@ -715,6 +730,10 @@ export class FichaFamilia {
     this._opcoesDosArquivos = undefined;
   }
 
+  private static copiarAcao(acao: AcaoDeRegularizacao): AcaoDeRegularizacao {
+    return { ...acao, ...(acao.conclusao ? { conclusao: { ...acao.conclusao } } : {}) };
+  }
+
   private static comAnexosEmLista(documento: Documento): Documento {
     const { anexo, ...resto } = documento as Documento & { anexo?: string };
     return anexo ? { ...resto, anexos: [anexo] } : resto;
@@ -823,6 +842,97 @@ export class FichaFamilia {
       ...(obs ? { observacao: obs } : {}),
     });
     this._atualizadaEm = agora;
+  }
+
+  /** Ações de regularização (#57), na ordem em que foram criadas. */
+  get acoes(): readonly AcaoDeRegularizacao[] {
+    return this._acoes;
+  }
+
+  /**
+   * Abre uma ação para uma pendência: item do checklist não dispensado e ainda não conferido.
+   * Nada aqui (nem nas mudanças da ação) altera o documento, a prontidão ou a etapa da ficha.
+   */
+  criarAcao(entrada: EntradaDeAcao, autor: Autor, agora: Date): AcaoDeRegularizacao {
+    const quem = FichaFamilia.autorValido(autor);
+    const item = this._checklist.item(entrada.itemId);
+    if (!item) {
+      throw new ErroDeDominio('ITEM_NAO_ENCONTRADO', 'Item não encontrado no checklist da ficha');
+    }
+    if (item.dispensa) {
+      throw new ErroDeDominio('ITEM_DISPENSADO', 'Item dispensado não tem pendência a resolver');
+    }
+    if (item.situacao === 'conferido') {
+      throw new ErroDeDominio('ITEM_SEM_PENDENCIA', 'O item já está conferido');
+    }
+    const acao = novaAcao(entrada, agora);
+    this._acoes.push(acao);
+    this._eventos.push({
+      tipo: 'acao-criada',
+      em: agora,
+      autor: quem,
+      acaoId: acao.id,
+      itemId: acao.itemId,
+      descricao: acao.descricao,
+    });
+    this._atualizadaEm = agora;
+    return acao;
+  }
+
+  /** Muda os dados de uma ação aberta; o que mudou fica na linha do tempo (de → para). */
+  alterarAcao(id: string, mudancas: AlteracaoDeAcao, autor: Autor, agora: Date): void {
+    const quem = FichaFamilia.autorValido(autor);
+    const { acao, alteracoes } = aplicarAlteracao(this.acaoEncontrada(id), mudancas, agora);
+    if (alteracoes.length === 0) return;
+    this.trocarAcao(acao);
+    this._eventos.push({
+      tipo: 'acao-alterada',
+      em: agora,
+      autor: quem,
+      acaoId: id,
+      itemId: acao.itemId,
+      alteracoes,
+    });
+    this._atualizadaEm = agora;
+  }
+
+  /** Transição de estado, inclusive conclusão (exige justificativa) e reabertura. */
+  mudarEstadoDaAcao(
+    id: string,
+    para: EstadoDaAcao,
+    autor: Autor,
+    agora: Date,
+    justificativa?: string,
+  ): void {
+    const quem = FichaFamilia.autorValido(autor);
+    const antes = this.acaoEncontrada(id);
+    const mudanca = transitarAcao(antes, para, quem, agora, justificativa);
+    this.trocarAcao(mudanca.acao);
+    this._eventos.push({
+      tipo: 'estado-da-acao-alterado',
+      em: agora,
+      autor: quem,
+      acaoId: id,
+      itemId: antes.itemId,
+      de: antes.estado,
+      para,
+      ...(mudanca.justificativa ? { justificativa: mudanca.justificativa } : {}),
+    });
+    this._atualizadaEm = agora;
+  }
+
+  andamentoDasAcoes(): AndamentoDasAcoes {
+    return resumirAndamento(this._acoes);
+  }
+
+  private acaoEncontrada(id: string): AcaoDeRegularizacao {
+    const acao = this._acoes.find((a) => a.id === id);
+    if (!acao) throw new ErroDeDominio('ACAO_NAO_ENCONTRADA', 'Ação não encontrada nesta ficha');
+    return acao;
+  }
+
+  private trocarAcao(nova: AcaoDeRegularizacao): void {
+    this._acoes = this._acoes.map((a) => (a.id === nova.id ? nova : a));
   }
 
   /** Quando o convite ao WhatsApp foi enviado, se já foi. Ele só é enviado uma vez por ficha. */
@@ -1107,6 +1217,7 @@ export class FichaFamilia {
       ...(this._botDevolvidoEm ? { botDevolvidoEm: this._botDevolvidoEm } : {}),
       ...(this._relatosRetidos.length ? { relatosRetidos: [...this._relatosRetidos] } : {}),
       ...(this._historia ? { historia: { ...this._historia } } : {}),
+      ...(this._acoes.length ? { acoes: this._acoes.map(FichaFamilia.copiarAcao) } : {}),
       criadaEm: this.criadaEm,
       atualizadaEm: this._atualizadaEm,
     };

@@ -10,6 +10,12 @@ import {
   FiltroDeFichasSchema,
   ListaDeFichasSchema,
 } from './fichas';
+import {
+  AlterarAcaoEntradaSchema,
+  AndamentoDasAcoesSchema,
+  CriarAcaoEntradaSchema,
+  MudarEstadoDaAcaoEntradaSchema,
+} from './acoes';
 import { ChecagemDeEmbargoSchema } from './checagens';
 import {
   AcrescentarItemEntradaSchema,
@@ -55,7 +61,7 @@ import { ExportarFichaConsultaSchema, TIPO_DE_CONTEUDO_DA_EXPORTACAO } from './e
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '3.10.0';
+export const VERSAO_DO_CONTRATO = '3.11.0';
 
 const erro = (description: string) => ({
   description,
@@ -632,6 +638,79 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       200: respostaDaFicha,
       404: erro('Ficha ou item não encontrado'),
       422: erro('ITEM_NAO_DISPENSADO'),
+    },
+  });
+
+  // ---- Ações de regularização das pendências (#57) ----
+  const IdDaAcao = IdDaFicha.extend({ acaoId: z.string() });
+  const recusasDeEscrita = {
+    403: erro(
+      'ACESSO_NEGADO: lead com outra pessoa, ou responsável colega definido sem ser administrador',
+    ),
+  };
+
+  r.registerPath({
+    method: 'post',
+    path: '/fichas/{id}/acoes',
+    tags: ['Painel'],
+    summary:
+      'Abre uma ação de regularização para uma pendência (só em ficha da instituição de quem está logado)',
+    request: { params: IdDaFicha, body: corpo(CriarAcaoEntradaSchema) },
+    responses: {
+      201: respostaDaFicha,
+      ...recusasDeEscrita,
+      404: erro('FICHA_NAO_ENCONTRADA ou ITEM_NAO_ENCONTRADO'),
+      422: erro(
+        'ACOES_EXIGEM_INSTITUICAO, ITEM_SEM_PENDENCIA, ITEM_DISPENSADO, INTERMEDIARIO_INVALIDO, DESCRICAO_OBRIGATORIA, PROXIMO_PASSO_OBRIGATORIO ou entrada inválida',
+      ),
+    },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/fichas/{id}/acoes/{acaoId}',
+    tags: ['Painel'],
+    summary: 'Altera uma ação aberta; o que mudou fica na linha do tempo. Não muda o documento',
+    request: { params: IdDaAcao, body: corpo(AlterarAcaoEntradaSchema) },
+    responses: {
+      200: respostaDaFicha,
+      ...recusasDeEscrita,
+      404: erro('FICHA_NAO_ENCONTRADA ou ACAO_NAO_ENCONTRADA'),
+      422: erro(
+        'ACOES_EXIGEM_INSTITUICAO, ACAO_CONCLUIDA, DEPENDENCIA_INCOMPATIVEL, INTERMEDIARIO_INVALIDO, DESCRICAO_OBRIGATORIA, PROXIMO_PASSO_OBRIGATORIO ou entrada inválida',
+      ),
+    },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/fichas/{id}/acoes/{acaoId}/estado',
+    tags: ['Painel'],
+    summary:
+      'Muda o estado, conclui (com justificativa) ou reabre a ação. Concluir não confere o documento nem declara regularidade',
+    request: { params: IdDaAcao, body: corpo(MudarEstadoDaAcaoEntradaSchema) },
+    responses: {
+      200: respostaDaFicha,
+      403: erro('ACESSO_NEGADO: lead que está com outra pessoa da instituição'),
+      404: erro('FICHA_NAO_ENCONTRADA ou ACAO_NAO_ENCONTRADA'),
+      422: erro(
+        'ACOES_EXIGEM_INSTITUICAO, TRANSICAO_INVALIDA, JUSTIFICATIVA_OBRIGATORIA ou entrada inválida',
+      ),
+    },
+  });
+
+  r.registerPath({
+    method: 'get',
+    path: '/fichas/{id}/acoes/andamento',
+    tags: ['Painel'],
+    summary: 'Andamento resumido das ações da ficha, sem texto livre',
+    request: { params: IdDaFicha },
+    responses: {
+      200: {
+        description: 'Resumo',
+        content: { 'application/json': { schema: AndamentoDasAcoesSchema } },
+      },
+      404: erro('Não encontrada'),
     },
   });
 

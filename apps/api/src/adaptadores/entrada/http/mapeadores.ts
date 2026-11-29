@@ -19,6 +19,7 @@ import type {
   MembroDto,
   RelatorioDeValidacaoDto,
 } from '@produdoc/contratos';
+import { paraAcao } from './mapeadores-acoes';
 import { paraChecklist, paraItem } from './mapeadores-checklist';
 
 /** Domínio → contrato. Único lugar onde a forma pública é montada. CPF nunca sai sem máscara. */
@@ -111,6 +112,7 @@ export const paraDetalhe = (f: FichaFamilia): FichaDetalheDto => ({
   telefone: f.telefone.valor,
   cpfMascarado: f.cpf?.mascarado() ?? null,
   checklist: paraChecklist(f.checklist),
+  acoes: f.acoes.map(paraAcao),
   dadosCadastrais: paraDadosCadastrais(f.dados, f.consentiu),
   camposSemResposta: f.camposSemResposta,
   eventos: f.eventos.map(evento),

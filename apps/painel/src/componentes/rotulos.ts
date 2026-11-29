@@ -1,4 +1,7 @@
 import type {
+  CampoAlteravelDaAcaoDto,
+  DependenciaDaAcaoDto,
+  EstadoDaAcaoDto,
   EtapaDto,
   IndicadorDeValidacaoDto,
   ItemDeValidacaoDto,
@@ -64,6 +67,34 @@ export const ROTULO_ASSUNTO: Record<ItemDeValidacaoDto['assunto'], string> = {
   documentos: 'Documentos',
   geral: 'Geral',
 };
+
+export const ROTULO_ESTADO_DA_ACAO: Record<EstadoDaAcaoDto, string> = {
+  'a-iniciar': 'A iniciar',
+  'em-andamento': 'Em andamento',
+  'aguardando-orgao': 'Aguardando órgão',
+  concluida: 'Concluída',
+};
+
+export const ROTULO_DEPENDENCIA: Record<DependenciaDaAcaoDto, string> = {
+  instituicao: 'Instituição',
+  familia: 'Família',
+  orgao: 'Órgão',
+  terceiro: 'Terceiro',
+};
+
+export const ROTULO_CAMPO_DA_ACAO: Record<CampoAlteravelDaAcaoDto, string> = {
+  descricao: 'Descrição',
+  responsavelId: 'Responsável',
+  proximoPasso: 'Próximo passo',
+  dependeDe: 'De quem depende',
+  acompanharEm: 'Acompanhar em',
+  orgao: 'Órgão',
+  protocolo: 'Protocolo',
+  dataDoProtocolo: 'Data do protocolo',
+};
+
+/** Data de calendário (AAAA-MM-DD) em DD/MM/AAAA, sem passar por fuso horário. */
+export const dataCurta = (data: string) => data.split('-').reverse().join('/');
 
 /** Camadas de documentos do MVP (PROJETO.md). */
 export const ROTULO_CAMADA: Record<number, string> = {

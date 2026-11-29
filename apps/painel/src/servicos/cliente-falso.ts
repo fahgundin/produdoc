@@ -1,10 +1,12 @@
 import { vi } from 'vitest';
+import { acoesFalsas } from './acoes-falsas';
 import { catalogoFalso } from './catalogo-falso';
 import type { ClienteApi } from './cliente-api';
 
 /** `ClienteApi` falso para testes de componente: cada teste sobrescreve só o que usa. */
 export const clienteFalso = (): ClienteApi => ({
   catalogo: catalogoFalso(),
+  acoes: acoesFalsas(),
   entrar: vi.fn(),
   usuarioAtual: vi.fn().mockResolvedValue(null),
   sair: vi.fn(),

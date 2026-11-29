@@ -1,3 +1,4 @@
+import { AcaoDeRegularizacaoSchema } from './acoes';
 import { EtapaSchema } from './acompanhamento';
 import { ChecklistDaFichaSchema, ItemDoChecklistSchema } from './checklist';
 import { DadosCadastraisSchema, NomeDoCampoSchema } from './dados-cadastrais';
@@ -67,6 +68,10 @@ export const FichaDetalheSchema = FichaResumoSchema.extend({
   telefone: z.string().openapi({ example: '5565999990001' }),
   cpfMascarado: z.string().nullable().openapi({ example: '***.982.247-**' }),
   checklist: ChecklistDaFichaSchema,
+  acoes: z.array(AcaoDeRegularizacaoSchema).optional().openapi({
+    description:
+      'Ações de regularização das pendências (#57), abertas e concluídas, na ordem de criação. A API sempre envia o campo.',
+  }),
   dadosCadastrais: DadosCadastraisSchema,
   camposSemResposta: z.array(NomeDoCampoSchema).optional().openapi({
     description:

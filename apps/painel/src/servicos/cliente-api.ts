@@ -1,4 +1,7 @@
 import {
+  type AlterarAcaoEntradaDto,
+  type CriarAcaoEntradaDto,
+  type MudarEstadoDaAcaoEntradaDto,
   BoasVindasEnviadasSchema,
   ListaDeRequisitosSchema,
   RequisitoSchema,
@@ -106,11 +109,28 @@ export interface ArquivoDaFicha {
   nomeDoArquivo: string;
 }
 
+/** Ações de regularização das pendências (#57); todas devolvem a ficha atualizada. */
+export interface ClienteApiAcoes {
+  criar(fichaId: string, entrada: CriarAcaoEntradaDto): Promise<FichaDetalheDto>;
+  alterar(
+    fichaId: string,
+    acaoId: string,
+    mudancas: AlterarAcaoEntradaDto,
+  ): Promise<FichaDetalheDto>;
+  /** Muda o estado, conclui (com justificativa) ou reabre. */
+  mudarEstado(
+    fichaId: string,
+    acaoId: string,
+    entrada: MudarEstadoDaAcaoEntradaDto,
+  ): Promise<FichaDetalheDto>;
+}
+
 /** O que a fila do painel filtra hoje: a pendência do checklist. */
 export type FiltroDaFila = Pick<FiltroDeFichasDto, 'pendencia' | 'situacaoDaPendencia'>;
 
 export interface ClienteApi {
   catalogo: ClienteApiCatalogo;
+  acoes: ClienteApiAcoes;
   entrar(email: string, senha: string): Promise<UsuarioDto>;
   /** Usuário da sessão guardada, ou `null` se não houver sessão válida. */
   usuarioAtual(): Promise<UsuarioDto | null>;
@@ -196,8 +216,16 @@ export function criarClienteHttp(
     pedir(caminho, { method, body: JSON.stringify(corpo) });
   const caminhoDoItem = (base: string, id: string) => `${base}/${encodeURIComponent(id)}`;
   const checklist = (id: string) => caminhoDoItem('/fichas', id) + '/checklist';
+  const acoes = (id: string) => caminhoDoItem('/fichas', id) + '/acoes';
 
   return {
+    acoes: {
+      criar: async (id, entrada) => lerFicha(await enviar(acoes(id), 'POST', entrada)),
+      alterar: async (id, acaoId, mudancas) =>
+        lerFicha(await enviar(caminhoDoItem(acoes(id), acaoId), 'PUT', mudancas)),
+      mudarEstado: async (id, acaoId, entrada) =>
+        lerFicha(await enviar(caminhoDoItem(acoes(id), acaoId) + '/estado', 'PUT', entrada)),
+    },
     catalogo: {
       listarRequisitos: async () => ListaDeRequisitosSchema.parse(await pedir('/requisitos')).itens,
       salvarRequisito: async (id, entrada) =>
