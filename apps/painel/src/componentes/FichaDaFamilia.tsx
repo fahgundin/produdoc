@@ -7,11 +7,13 @@ import { useState, type ComponentProps } from 'react';
 import { AjustesDoChecklist } from './AjustesDoChecklist';
 import type { ClienteApiCatalogo } from '../servicos/cliente-api';
 import { LinhaDoTempo } from './LinhaDoTempo';
+import { AcoesDeRegularizacao } from './AcoesDeRegularizacao';
 import { RespostaAoAgricultor } from './RespostaAoAgricultor';
 
 interface Props {
   ficha: FichaDetalheDto;
   catalogo: ClienteApiCatalogo;
+  acoes: Pick<ComponentProps<typeof AcoesDeRegularizacao>, 'api' | 'usuario' | 'listarColegas'>;
   aoAjustar: (ficha: FichaDetalheDto) => void;
   aoFalhar: (erro: unknown) => void;
   revisao: Omit<ComponentProps<typeof DadosDaFamilia>, 'dados' | 'semResposta'>;
@@ -29,6 +31,7 @@ interface Props {
 export function FichaDaFamilia({
   ficha,
   catalogo,
+  acoes,
   aoAjustar,
   aoFalhar,
   revisao,
@@ -108,8 +111,14 @@ export function FichaDaFamilia({
         aoMudar={mudar}
         aoDispensar={(itemId) => setAjuste({ dispensar: itemId })}
       />
+      <AcoesDeRegularizacao ficha={ficha} {...acoes} aoAlterar={aoAjustar} aoFalhar={aoFalhar} />
       <h3>Linha do tempo</h3>
-      <LinhaDoTempo eventos={ficha.eventos} usuarioId={usuarioId} />
+      <LinhaDoTempo
+        eventos={ficha.eventos}
+        usuarioId={usuarioId}
+        itens={ficha.checklist.itens}
+        acoes={ficha.acoes}
+      />
       <RespostaAoAgricultor aoEnviar={aoResponder} />
     </section>
   );

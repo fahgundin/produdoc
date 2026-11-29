@@ -91,6 +91,22 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
 - **Caixa de leads** (#17): `assumirLead` atribui a ficha a quem assume e a leva para `em-conferencia`;
   `descartarLead` a encerra com motivo. As duas ações só valem em `novo-lead`. `semResponsavelHaMaisDe`
   conta os dias desde que a ficha virou lead.
+- **Ações de regularização** (#57, `ficha/acao-de-regularizacao.ts`, dentro da ficha): o que está sendo
+  feito por uma pendência. Cada ação tem descrição, responsável, próximo passo, de quem depende a próxima
+  providência (`instituicao`, `familia`, `orgao`, `terceiro`; aguardando órgão, é sempre o órgão), data de
+  acompanhamento, órgão, protocolo e data do protocolo (os quatro últimos opcionais). Nasce para item não
+  dispensado e não conferido. Transições:
+
+  ```
+  a-iniciar ──▶ em-andamento ⇄ aguardando-orgao        (a-iniciar também vai direto a aguardando-orgao)
+  qualquer aberta ──▶ concluida (com justificativa) ──▶ em-andamento ou aguardando-orgao (reabrir)
+  ```
+
+  Ação e documento são **independentes**: nada na ação muda item, prontidão, etapa ou avisa a família, e
+  conferir ou dispensar o item não conclui a ação. O histórico são os eventos da linha do tempo
+  (`acao-criada`, `acao-alterada`, `estado-da-acao-alterado`). Só ficha de uma instituição recebe ação
+  (regra dos casos de uso). `andamentoDasAcoes()` é o resumo sem texto livre.
+
 - **Regra "um passo por vez"**: `proximoPasso()` = primeiro item `irregular` do checklist da ficha; se não
   houver, primeiro `pendente`, na ordem das camadas. Item dispensado não conta, nem no progresso.
 - **Prontidão** (#19): `prontidao()` conta o que falta por situação e por camada, e `temPendencia` decide o

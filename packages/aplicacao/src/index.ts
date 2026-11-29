@@ -137,6 +137,15 @@ export {
   type EntradaMudarEtapa,
   type EntradaAtribuirFicha,
 } from './casos-de-uso/acompanhamento';
+export {
+  CriarAcaoDeRegularizacao,
+  AlterarAcaoDeRegularizacao,
+  MudarEstadoDaAcao,
+  ConsultarAndamentoDasAcoes,
+  type EntradaCriarAcao,
+  type EntradaAlterarAcao,
+  type EntradaMudarEstadoDaAcao,
+} from './casos-de-uso/acoes-de-regularizacao';
 export { EnviarBoasVindas, type EntradaEnviarBoasVindas } from './casos-de-uso/enviar-boas-vindas';
 export {
   ListarLeads,

@@ -54,6 +54,24 @@ export {
   type LeituraDoChecklist,
 } from './checklist/checklist-da-ficha';
 export {
+  ESTADOS_DA_ACAO,
+  TRANSICOES_DA_ACAO,
+  DEPENDENCIAS_DA_ACAO,
+  CAMPOS_ALTERAVEIS_DA_ACAO,
+  TAMANHOS_MAXIMOS_DA_ACAO,
+  deQuemDepende,
+  type EstadoDaAcao,
+  type DependenciaDaAcao,
+  type CampoAlteravelDaAcao,
+  type AcaoDeRegularizacao,
+  type ConclusaoDaAcao,
+  type EntradaDeAcao,
+  type AlteracaoDeAcao,
+  type MudancaDeCampoDaAcao,
+  type EventoDaAcao,
+  type AndamentoDasAcoes,
+} from './ficha/acao-de-regularizacao';
+export {
   catalogoInicialDeMT,
   ID_DO_MODELO_INICIAL_DE_MT,
   REVISOR_DO_SEED,

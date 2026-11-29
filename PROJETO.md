@@ -61,6 +61,13 @@ está em `docs/arquitetura/README.md`.
 - **Regulamentações e checklist** (#5, #25): as regulamentações e os modelos de checklist são
   **cadastrados na plataforma**, com base nas documentações oficiais. Cada ficha tem **checklist próprio
   de pendências** (documentos e regularizações), que o intermediário ajusta.
+- **Ações de regularização** (#57): para cada pendência o intermediário registra o que está sendo feito
+  (descrição, responsável, próximo passo, de quem depende a próxima providência, data de acompanhamento e,
+  quando houver, órgão e protocolo), com estados `a iniciar`, `em andamento`, `aguardando órgão` e
+  `concluída`, e histórico na linha do tempo. Concluir exige justificativa ou evidência e **não** confere o
+  documento nem declara regularidade ambiental. Só em ficha da instituição de quem registra. O andamento
+  resumido sai por contrato para uso futuro pelo bot, que **ainda não conversa** sobre isso. **Não é** emissão
+  de documento, integração com órgãos nem gestão genérica de projetos.
 - **Plataforma do intermediário:** caixa de leads (qualificar, atribuir, descartar) e ficha familiar
   completa com os dados extraídos para revisar, o checklist e a linha do tempo.
 - **Exportação da ficha** (#22): o intermediário baixa a ficha em PDF ou CSV para usar no cadastro da
@@ -127,6 +134,7 @@ modelos de checklist; cada ficha tem **o seu checklist**, que o intermediário p
 - [x] Caixa de leads no painel: assumir, atribuir a colega, descartar com motivo e destaque de quem está sem responsável (#17)
 - [x] Cadastro de regulamentações e modelos de checklist; ajustes e prévia na ficha (#5, #25)
 - [x] Checklist da ficha por camada, com o órgão emissor e a referência cadastrados em cada requisito (os órgãos específicos de MT no catálogo inicial ainda precisam de revisão), prontidão documental e fila filtrada por pendência (#19)
+- [x] Ações de regularização de cada pendência: responsável, próximo passo, estados, conclusão com justificativa, reabertura e histórico (#57)
 - [ ] Agente de IA validador do lead (#26) e roteamento do lead (#27)
 - [x] Linha do tempo da ficha (mensagens, etapa, documento e campo) e resposta ao agricultor pelo painel
 - [x] Exportar a ficha em PDF e CSV, só com os dados conferidos e com o checklist (#22)

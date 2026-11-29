@@ -20,10 +20,11 @@ export async function exigirDestinoPermitido(
   usuarios: RepositorioDeUsuarios,
   ator: Ator,
   intermediarioId: string,
+  recusa = 'Só o administrador distribui fichas para colegas',
 ): Promise<void> {
   if (intermediarioId === ator.usuarioId) return;
   if (ator.papel !== 'administrador-da-instituicao') {
-    throw new ErroDeAplicacao('ACESSO_NEGADO', 'Só o administrador distribui fichas para colegas');
+    throw new ErroDeAplicacao('ACESSO_NEGADO', recusa);
   }
   const colega = await usuarios.buscarPorId(intermediarioId);
   if (!colega?.ativo || colega.instituicaoId !== ator.instituicaoId) {

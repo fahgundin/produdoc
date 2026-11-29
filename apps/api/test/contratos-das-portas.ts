@@ -184,6 +184,35 @@ export function contratoDaPersistencia(nome: string, preparar: () => Promise<Per
         expect(lida?.proximoPasso()?.id).toBe('car');
       });
 
+      it('as ações de regularização voltam iguais, com datas, conclusão e histórico (#57)', async () => {
+        const f = fichaCompleta();
+        f.criarAcao(
+          {
+            id: 'acao-1',
+            itemId: 'car',
+            descricao: 'Acompanhar o CAR',
+            responsavelId: 'tec-1',
+            proximoPasso: 'Reunir documentos',
+            acompanharEm: '2026-12-10',
+            orgao: 'Órgão fictício',
+            protocolo: 'P-1',
+            dataDoProtocolo: '2026-11-27',
+          },
+          'tec-1',
+          t0,
+        );
+        f.alterarAcao('acao-1', { acompanharEm: '2026-12-20' }, 'tec-1', t1);
+        f.mudarEstadoDaAcao('acao-1', 'concluida', 'tec-1', t1, 'Resposta recebida');
+        await p.fichas.salvar(f);
+        const lida = await p.fichas.buscarPorId('completa');
+        expect(lida?.acoes).toEqual(f.acoes);
+        expect(lida?.acoes[0]?.criadaEm).toBeInstanceOf(Date);
+        expect(lida?.acoes[0]?.conclusao?.em).toBeInstanceOf(Date);
+        // Datas de calendário continuam texto.
+        expect(lida?.acoes[0]?.acompanharEm).toBe('2026-12-20');
+        expect(lida?.eventos).toEqual(f.eventos);
+      });
+
       it('guarda o que espera o consentimento, com a data (#120)', async () => {
         const f = ficha('retida', '65999990077');
         f.reterRelato({ tipo: 'audio', conteudo: 'msg-1' }, t1);

@@ -69,10 +69,24 @@ export class Cpf {
    * telefone com DDD (11 dígitos) também fica mascarado.
    */
   static mascararEmTexto(texto: string): string {
-    return texto.replace(
-      /(?<!\d)(\d{3})[.\s]?(\d{3})[.\s]?(\d{3})[-.\s]?(\d{2})(?!\d)/g,
-      (...g: string[]) => `***.${g[2]}.${g[3]}-**`,
+    return texto.replace(Cpf.EM_TEXTO, (...g: string[]) => `***.${g[2]}.${g[3]}-**`);
+  }
+
+  /**
+   * Esconde CPF digitado num campo de identificador (número de protocolo), onde 11 algarismos podem
+   * ser legítimos: só mascara o que confere nos dígitos verificadores ou está escrito como CPF
+   * (`000.000.000-00`).
+   */
+  static mascararEmIdentificador(texto: string): string {
+    return texto.replace(Cpf.EM_TEXTO, (...g: string[]) =>
+      /^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(g[0]!) || Cpf.valido(g.slice(1, 5).join(''))
+        ? `***.${g[2]}.${g[3]}-**`
+        : g[0]!,
     );
+  }
+
+  private static get EM_TEXTO(): RegExp {
+    return /(?<!\d)(\d{3})[.\s]?(\d{3})[.\s]?(\d{3})[-.\s]?(\d{2})(?!\d)/g;
   }
 
   private static valido(d: string): boolean {

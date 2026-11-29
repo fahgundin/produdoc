@@ -1,3 +1,4 @@
+import type { EventoDaAcao } from './acao-de-regularizacao';
 import type { NomeDoCampo } from './dados-cadastrais';
 import type { SituacaoDeDocumento, TipoDeDocumento } from './documento';
 
@@ -55,6 +56,8 @@ export interface Atribuicao {
 
 /** Eventos da ficha: base da linha do tempo (#21). Append-only. */
 export type EventoDaFicha =
+  /** Ações de regularização das pendências (#57). */
+  | EventoDaAcao
   | { tipo: 'exclusao-de-dados-pedida'; em: Date; autor: Autor }
   | { tipo: 'ficha-criada'; em: Date; autor: Autor; origem: OrigemDaFicha }
   | {

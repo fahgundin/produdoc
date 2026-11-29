@@ -24,6 +24,13 @@ const CAMPOS_POR_CODIGO: Record<string, string> = {
   REQUISITO_NAO_ENCONTRADO: 'requisitoIds',
   REQUISITO_INATIVO: 'requisitoIds',
   MOTIVO_OBRIGATORIO: 'motivo',
+  // Ações de regularização (#57).
+  ITEM_SEM_PENDENCIA: 'itemId',
+  DESCRICAO_OBRIGATORIA: 'descricao',
+  PROXIMO_PASSO_OBRIGATORIO: 'proximoPasso',
+  INTERMEDIARIO_INVALIDO: 'responsavelId',
+  DEPENDENCIA_INCOMPATIVEL: 'dependeDe',
+  JUSTIFICATIVA_OBRIGATORIA: 'justificativa',
 };
 
 export function errosDoFormulario(erro: unknown, aoFalhar: (erro: unknown) => void): Erros {

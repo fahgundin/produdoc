@@ -3,6 +3,7 @@ import type { FichaDetalheDto, FichaResumoDto } from '@produdoc/contratos';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
+import { acoesFalsas } from '../servicos/acoes-falsas';
 import { catalogoFalso } from '../servicos/catalogo-falso';
 import { ErroDaApi, type ClienteApi } from '../servicos/cliente-api';
 
@@ -46,6 +47,7 @@ const apiFalsa = (): ClienteApi => {
   const fila: FichaResumoDto[] = [];
   return {
     catalogo: catalogoFalso(),
+    acoes: acoesFalsas(),
     listarLeads: vi.fn(),
     assumirLead: vi.fn(),
     descartarLead: vi.fn(),

@@ -219,3 +219,35 @@ form.entrada .campo {
   display: grid;
   gap: 0.25rem;
 }
+.acoes-de-regularizacao ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.acoes-de-regularizacao li {
+  border: 1px solid #8886;
+  border-radius: 0.375rem;
+  padding: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.acoes-de-regularizacao h4 {
+  margin: 0;
+}
+.acoes-de-regularizacao li p {
+  margin: 0.25rem 0;
+}
+.formulario-da-acao {
+  max-width: 32rem;
+  margin-block: 0.75rem;
+}
+.formulario-da-acao fieldset {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  border-color: #8886;
+}
+.formulario-da-acao .campo {
+  display: grid;
+  gap: 0.25rem;
+}

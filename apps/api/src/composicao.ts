@@ -4,6 +4,10 @@ import { fileURLToPath } from 'node:url';
 import {
   AcessoAFichas,
   AcrescentarItemAoChecklist,
+  AlterarAcaoDeRegularizacao,
+  ConsultarAndamentoDasAcoes,
+  CriarAcaoDeRegularizacao,
+  MudarEstadoDaAcao,
   AlterarItemDoChecklist,
   AlterarSituacaoDoModelo,
   AlterarSituacaoDoRequisito,
@@ -80,6 +84,7 @@ import {
 } from '@produdoc/aplicacao';
 import Fastify, { type FastifyBaseLogger } from 'fastify';
 import { aceitarCorpoJsonVazio } from './adaptadores/entrada/http/corpo-json';
+import { rotasDeAcoes } from './adaptadores/entrada/http/rotas-acoes';
 import { rotasDeDebug } from './adaptadores/entrada/http/rotas-debug';
 import { rotasDoCatalogo } from './adaptadores/entrada/http/rotas-catalogo';
 import { rotasDoChecklist } from './adaptadores/entrada/http/rotas-checklist';
@@ -635,6 +640,12 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       alterarItem: new AlterarItemDoChecklist(acesso, d.relogio),
       dispensarItem: new DispensarItemDoChecklist(acesso, d.relogio),
       reativarItem: new ReativarItemDoChecklist(acesso, d.relogio),
+    });
+    rotasDeAcoes(painel, {
+      criarAcao: new CriarAcaoDeRegularizacao(acesso, d.usuarios, d.ids, d.relogio),
+      alterarAcao: new AlterarAcaoDeRegularizacao(acesso, d.usuarios, d.relogio),
+      mudarEstadoDaAcao: new MudarEstadoDaAcao(acesso, d.relogio),
+      andamentoDasAcoes: new ConsultarAndamentoDasAcoes(acesso),
     });
     rotasDoCatalogo(painel, {
       preverAplicabilidade: new PreverAplicabilidade(new ListarFichas(d.repositorio)),

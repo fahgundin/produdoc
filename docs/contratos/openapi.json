@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.10.0",
+    "version": "3.11.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -323,6 +323,13 @@
               },
               "checklist": {
                 "$ref": "#/components/schemas/ChecklistDaFicha"
+              },
+              "acoes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AcaoDeRegularizacao"
+                },
+                "description": "Ações de regularização das pendências (#57), abertas e concluídas, na ordem de criação. A API sempre envia o campo."
               },
               "dadosCadastrais": {
                 "$ref": "#/components/schemas/DadosCadastrais"
@@ -729,6 +736,128 @@
           "camadas"
         ],
         "description": "O quanto falta (#19). A API sempre envia o campo."
+      },
+      "AcaoDeRegularizacao": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string",
+            "description": "Item do checklist da ficha (a pendência)"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "responsavelId": {
+            "type": "string",
+            "description": "Id do intermediário responsável"
+          },
+          "proximoPasso": {
+            "type": "string"
+          },
+          "dependeDe": {
+            "$ref": "#/components/schemas/DependenciaDaAcao"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDaAcao"
+          },
+          "acompanharEm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Data de acompanhamento"
+          },
+          "orgao": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "protocolo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dataDoProtocolo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "conclusao": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "justificativa": {
+                "type": "string"
+              },
+              "por": {
+                "type": "string"
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "justificativa",
+              "por",
+              "em"
+            ],
+            "description": "Só enquanto a ação está concluída; conclusões anteriores ficam na linha do tempo. Não diz que o documento foi conferido nem que há regularidade ambiental."
+          },
+          "criadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "atualizadaEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "itemId",
+          "descricao",
+          "responsavelId",
+          "proximoPasso",
+          "dependeDe",
+          "estado",
+          "acompanharEm",
+          "orgao",
+          "protocolo",
+          "dataDoProtocolo",
+          "conclusao",
+          "criadaEm",
+          "atualizadaEm"
+        ]
+      },
+      "DependenciaDaAcao": {
+        "type": "string",
+        "enum": [
+          "instituicao",
+          "familia",
+          "orgao",
+          "terceiro"
+        ],
+        "description": "De quem depende a próxima providência. `instituicao`: de quem atende (o responsável pela ação). Enquanto a ação está `aguardando-orgao`, é sempre `orgao`."
+      },
+      "EstadoDaAcao": {
+        "type": "string",
+        "enum": [
+          "a-iniciar",
+          "em-andamento",
+          "aguardando-orgao",
+          "concluida"
+        ]
       },
       "DadosCadastrais": {
         "type": "object",
@@ -1920,6 +2049,150 @@
               "campo",
               "acao"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "acao-criada"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "acaoId": {
+                "type": "string"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "descricao": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "acaoId",
+              "itemId",
+              "descricao"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "acao-alterada"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "acaoId": {
+                "type": "string"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "alteracoes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "campo": {
+                      "$ref": "#/components/schemas/CampoAlteravelDaAcao"
+                    },
+                    "de": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "para": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "campo",
+                    "de",
+                    "para"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "acaoId",
+              "itemId",
+              "alteracoes"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "estado-da-acao-alterado"
+                ]
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "autor": {
+                "type": "string"
+              },
+              "acaoId": {
+                "type": "string"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "de": {
+                "$ref": "#/components/schemas/EstadoDaAcao"
+              },
+              "para": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EstadoDaAcao"
+                  },
+                  {
+                    "description": "Chegar a `concluida` é concluir; sair dela é reabrir."
+                  }
+                ]
+              },
+              "justificativa": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "em",
+              "autor",
+              "acaoId",
+              "itemId",
+              "de",
+              "para"
+            ]
           }
         ]
       },
@@ -1933,6 +2206,19 @@
           "comprovante-terra",
           "car",
           "consulta-embargo"
+        ]
+      },
+      "CampoAlteravelDaAcao": {
+        "type": "string",
+        "enum": [
+          "descricao",
+          "responsavelId",
+          "proximoPasso",
+          "dependeDe",
+          "acompanharEm",
+          "orgao",
+          "protocolo",
+          "dataDoProtocolo"
         ]
       },
       "IndicadorDeValidacao": {
@@ -2978,6 +3264,186 @@
         "required": [
           "motivo"
         ]
+      },
+      "CriarAcaoEntrada": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Item do checklist não dispensado e ainda não conferido"
+          },
+          "descricao": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "CPF digitado no texto é mascarado antes de gravar"
+          },
+          "proximoPasso": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "CPF digitado no texto é mascarado antes de gravar"
+          },
+          "responsavelId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Sem valor: quem está logado. Para um colega, só o administrador da instituição."
+          },
+          "dependeDe": {
+            "$ref": "#/components/schemas/DependenciaDaAcao"
+          },
+          "acompanharEm": {
+            "type": "string",
+            "format": "date"
+          },
+          "orgao": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "CPF digitado no texto é mascarado antes de gravar"
+          },
+          "protocolo": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "CPF digitado no texto é mascarado antes de gravar"
+          },
+          "dataDoProtocolo": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "itemId",
+          "descricao",
+          "proximoPasso"
+        ],
+        "description": "A ação nasce `a-iniciar`. O autor é o usuário da sessão."
+      },
+      "AlterarAcaoEntrada": {
+        "type": "object",
+        "properties": {
+          "descricao": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "CPF digitado no texto é mascarado antes de gravar"
+          },
+          "proximoPasso": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "CPF digitado no texto é mascarado antes de gravar"
+          },
+          "responsavelId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dependeDe": {
+            "$ref": "#/components/schemas/DependenciaDaAcao"
+          },
+          "acompanharEm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "orgao": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "CPF digitado no texto é mascarado antes de gravar"
+          },
+          "protocolo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "CPF digitado no texto é mascarado antes de gravar"
+          },
+          "dataDoProtocolo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        },
+        "description": "Só o que for enviado muda; `null` apaga um campo opcional."
+      },
+      "MudarEstadoDaAcaoEntrada": {
+        "type": "object",
+        "properties": {
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDaAcao"
+          },
+          "justificativa": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Justificativa ou evidência. Obrigatória para concluir; opcional nas demais mudanças, inclusive na reabertura. CPF digitado no texto é mascarado antes de gravar."
+          }
+        },
+        "required": [
+          "estado"
+        ]
+      },
+      "AndamentoDasAcoes": {
+        "type": "object",
+        "properties": {
+          "abertas": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "concluidas": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "acoes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "itemId": {
+                  "type": "string"
+                },
+                "estado": {
+                  "$ref": "#/components/schemas/EstadoDaAcao"
+                },
+                "dependeDe": {
+                  "$ref": "#/components/schemas/DependenciaDaAcao"
+                },
+                "acompanharEm": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date"
+                },
+                "atualizadaEm": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "itemId",
+                "estado",
+                "dependeDe",
+                "acompanharEm",
+                "atualizadaEm"
+              ]
+            },
+            "description": "Só as ações abertas, na ordem de criação"
+          }
+        },
+        "required": [
+          "abertas",
+          "concluidas",
+          "acoes"
+        ],
+        "description": "Resumo para consulta (inclusive futura, pelo bot): sem texto livre, órgão, protocolo nem identificação de pessoas."
       },
       "ChecagemDeEmbargo": {
         "type": "object",
@@ -5899,6 +6365,329 @@
           },
           "422": {
             "description": "ITEM_NAO_DISPENSADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/acoes": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Abre uma ação de regularização para uma pendência (só em ficha da instituição de quem está logado)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriarAcaoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: lead com outra pessoa, ou responsável colega definido sem ser administrador",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FICHA_NAO_ENCONTRADA ou ITEM_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACOES_EXIGEM_INSTITUICAO, ITEM_SEM_PENDENCIA, ITEM_DISPENSADO, INTERMEDIARIO_INVALIDO, DESCRICAO_OBRIGATORIA, PROXIMO_PASSO_OBRIGATORIO ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/acoes/{acaoId}": {
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Altera uma ação aberta; o que mudou fica na linha do tempo. Não muda o documento",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "acaoId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlterarAcaoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: lead com outra pessoa, ou responsável colega definido sem ser administrador",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FICHA_NAO_ENCONTRADA ou ACAO_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACOES_EXIGEM_INSTITUICAO, ACAO_CONCLUIDA, DEPENDENCIA_INCOMPATIVEL, INTERMEDIARIO_INVALIDO, DESCRICAO_OBRIGATORIA, PROXIMO_PASSO_OBRIGATORIO ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/acoes/{acaoId}/estado": {
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Muda o estado, conclui (com justificativa) ou reabre a ação. Concluir não confere o documento nem declara regularidade",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "acaoId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MudarEstadoDaAcaoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ficha atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaDetalhe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO: lead que está com outra pessoa da instituição",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FICHA_NAO_ENCONTRADA ou ACAO_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACOES_EXIGEM_INSTITUICAO, TRANSICAO_INVALIDA, JUSTIFICATIVA_OBRIGATORIA ou entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/acoes/andamento": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Andamento resumido das ações da ficha, sem texto livre",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resumo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AndamentoDasAcoes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrada",
             "content": {
               "application/json": {
                 "schema": {

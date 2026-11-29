@@ -14,6 +14,7 @@ const STATUS_DA_APLICACAO: Record<ErroDeAplicacao['codigo'], number> = {
   SESSAO_INVALIDA: 401,
   ACESSO_NEGADO: 403,
   INTERMEDIARIO_INVALIDO: 422,
+  ACOES_EXIGEM_INSTITUICAO: 422,
   CPF_NAO_INFORMADO: 422,
   CONSENTIMENTO_AUSENTE: 403,
   BASE_DE_EMBARGOS_INDISPONIVEL: 503,
@@ -28,7 +29,7 @@ const STATUS_DA_APLICACAO: Record<ErroDeAplicacao['codigo'], number> = {
 };
 
 /** Erros de domínio que são "não encontrado" (o padrão do domínio é 422). */
-const NAO_ENCONTRADO_NO_DOMINIO = new Set(['ITEM_NAO_ENCONTRADO']);
+const NAO_ENCONTRADO_NO_DOMINIO = new Set(['ITEM_NAO_ENCONTRADO', 'ACAO_NAO_ENCONTRADA']);
 /** Erros de domínio em que outra ação chegou antes (409). */
 const CONFLITO_NO_DOMINIO = new Set(['LEAD_INDISPONIVEL']);
 

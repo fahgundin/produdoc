@@ -1,3 +1,4 @@
+import { CampoAlteravelDaAcaoSchema, EstadoDaAcaoSchema } from './acoes';
 import { EtapaSchema } from './acompanhamento';
 import { NomeDoCampoSchema } from './dados-cadastrais';
 import { SituacaoDeDocumentoSchema, TipoDeDocumentoSchema } from './tipos-de-documento';
@@ -8,6 +9,8 @@ import { z } from './zod';
  * O `autor` é o id do intermediário, `sistema` (automações e bot) ou `agricultor` (mensagem recebida).
  */
 const base = { em: z.iso.datetime(), autor: z.string() };
+/** Eventos das ações de regularização (#57): apontam a ação e a pendência. */
+const baseDaAcao = { ...base, acaoId: z.string(), itemId: z.string() };
 
 export const EventoDaFichaSchema = z
   .discriminatedUnion('tipo', [
@@ -68,6 +71,27 @@ export const EventoDaFichaSchema = z
       ...base,
       campo: NomeDoCampoSchema,
       acao: z.enum(['registrado', 'confirmado']),
+    }),
+    z.object({ tipo: z.literal('acao-criada'), ...baseDaAcao, descricao: z.string() }),
+    z.object({
+      tipo: z.literal('acao-alterada'),
+      ...baseDaAcao,
+      alteracoes: z.array(
+        z.object({
+          campo: CampoAlteravelDaAcaoSchema,
+          de: z.string().nullable(),
+          para: z.string().nullable(),
+        }),
+      ),
+    }),
+    z.object({
+      tipo: z.literal('estado-da-acao-alterado'),
+      ...baseDaAcao,
+      de: EstadoDaAcaoSchema,
+      para: EstadoDaAcaoSchema.openapi({
+        description: 'Chegar a `concluida` é concluir; sair dela é reabrir.',
+      }),
+      justificativa: z.string().optional(),
     }),
   ])
   .openapi('EventoDaFicha');

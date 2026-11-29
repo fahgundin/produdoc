@@ -226,6 +226,7 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
         <FichaDaFamilia
           key={aberta.id}
           catalogo={api.catalogo}
+          acoes={{ api: api.acoes, usuario, listarColegas: api.listarColegas }}
           aoFalhar={tratar}
           aoAjustar={(ficha) => {
             if (abertaId.current === ficha.id) setAberta(ficha);
