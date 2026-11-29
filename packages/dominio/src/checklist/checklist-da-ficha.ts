@@ -16,6 +16,33 @@ import {
   type Camada,
 } from './validacoes';
 
+/** Situações de um item que ainda falta resolver: tudo o que não está `conferido`. */
+export const SITUACOES_DE_PENDENCIA = ['pendente', 'enviado', 'irregular'] as const;
+export type SituacaoDePendencia = (typeof SITUACOES_DE_PENDENCIA)[number];
+
+/** Sem critério, vale qualquer pendência. */
+export interface FiltroDePendencia {
+  requisitoId?: string;
+  situacao?: SituacaoDePendencia;
+}
+
+/** O quanto falta para a documentação da ficha ficar pronta. Só contam os itens não dispensados. */
+export interface Prontidao {
+  /** Há ao menos um item exigido e todos estão conferidos. Não diz nada sobre aprovação de crédito. */
+  readonly pronta: boolean;
+  readonly exigidos: number;
+  readonly conferidos: number;
+  readonly pendentes: number;
+  readonly enviados: number;
+  readonly irregulares: number;
+  /** Só as camadas com item exigido, em ordem. */
+  readonly camadas: readonly {
+    readonly camada: Camada;
+    readonly exigidos: number;
+    readonly conferidos: number;
+  }[];
+}
+
 /** `modelo`: veio do modelo e das regras; `intermediario`: acrescentado à mão nesta ficha. */
 export type OrigemDoItem = 'modelo' | 'intermediario';
 
@@ -106,7 +133,16 @@ export interface FotoDoChecklist {
 /** Só a leitura do checklist; as mudanças passam pela `FichaFamilia`. */
 export type LeituraDoChecklist = Pick<
   ChecklistDaFicha,
-  'modeloId' | 'itens' | 'ativos' | 'historico' | 'item' | 'proximoPasso' | 'progresso' | 'completo'
+  | 'modeloId'
+  | 'itens'
+  | 'ativos'
+  | 'historico'
+  | 'item'
+  | 'proximoPasso'
+  | 'progresso'
+  | 'completo'
+  | 'prontidao'
+  | 'temPendencia'
 >;
 
 const deRequisito = (r: Requisito, agora: Date, origem: OrigemDoItem): ItemDoChecklist => {
@@ -423,6 +459,34 @@ export class ChecklistDaFicha {
   completo(): boolean {
     const itens = this.ativos;
     return itens.length > 0 && itens.every((i) => i.situacao === 'conferido');
+  }
+
+  prontidao(): Prontidao {
+    const itens = this.ativos;
+    const na = (lista: readonly ItemDoChecklist[], situacao: SituacaoDeDocumento) =>
+      lista.filter((i) => i.situacao === situacao).length;
+    return {
+      pronta: this.completo(),
+      exigidos: itens.length,
+      conferidos: na(itens, 'conferido'),
+      pendentes: na(itens, 'pendente'),
+      enviados: na(itens, 'enviado'),
+      irregulares: na(itens, 'irregular'),
+      camadas: [...new Set(itens.map((i) => i.camada))].map((camada) => {
+        const daCamada = itens.filter((i) => i.camada === camada);
+        return { camada, exigidos: daCamada.length, conferidos: na(daCamada, 'conferido') };
+      }),
+    };
+  }
+
+  /** Há item exigido, ainda não conferido, que atenda ao filtro? */
+  temPendencia({ requisitoId, situacao }: FiltroDePendencia = {}): boolean {
+    return this.ativos.some(
+      (i) =>
+        i.situacao !== 'conferido' &&
+        (requisitoId === undefined || i.requisitoId === requisitoId) &&
+        (situacao === undefined || i.situacao === situacao),
+    );
   }
 
   foto(): FotoDoChecklist {

@@ -93,6 +93,8 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
   conta os dias desde que a ficha virou lead.
 - **Regra "um passo por vez"**: `proximoPasso()` = primeiro item `irregular` do checklist da ficha; se não
   houver, primeiro `pendente`, na ordem das camadas. Item dispensado não conta, nem no progresso.
+- **Prontidão** (#19): `prontidao()` conta o que falta por situação e por camada, e `temPendencia` decide o
+  filtro da fila. Pendência é item não dispensado e ainda não conferido.
 - **Fila do intermediário**: fichas com irregular primeiro, depois as de menor progresso.
 
 ## Acesso

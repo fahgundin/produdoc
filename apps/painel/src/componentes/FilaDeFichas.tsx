@@ -4,11 +4,16 @@ import { ROTULO_SITUACAO } from './rotulos';
 interface Props {
   fichas: FichaResumoDto[];
   aoSelecionar: (id: string) => void;
+  mensagemVazia?: string;
 }
 
 /** Fila do intermediário: quem pediu ajuda e quem tem problema aparece primeiro (ordem vem da API). */
-export function FilaDeFichas({ fichas, aoSelecionar }: Props) {
-  if (fichas.length === 0) return <p>Nenhuma família na fila.</p>;
+export function FilaDeFichas({
+  fichas,
+  aoSelecionar,
+  mensagemVazia = 'Nenhuma família na fila.',
+}: Props) {
+  if (fichas.length === 0) return <p>{mensagemVazia}</p>;
   return (
     <table>
       <thead>

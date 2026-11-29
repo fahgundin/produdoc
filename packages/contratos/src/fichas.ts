@@ -97,7 +97,19 @@ export const ListaDeFichasSchema = z
   .object({ itens: z.array(FichaResumoSchema) })
   .openapi('ListaDeFichas');
 
+export const SituacaoDePendenciaSchema = z
+  .enum(['pendente', 'enviado', 'irregular'])
+  .openapi('SituacaoDePendencia');
+
 export const FiltroDeFichasSchema = z.object({
+  pendencia: z.string().min(1).optional().openapi({
+    description:
+      'Id do requisito: só fichas em que ele está no checklist, não dispensado e ainda não conferido (#19)',
+    example: 'car',
+  }),
+  situacaoDaPendencia: SituacaoDePendenciaSchema.optional().openapi({
+    description: 'Situação do item pendente; sem `pendencia`, vale para qualquer item',
+  }),
   uf: z.string().length(2).optional(),
   municipio: z.string().optional(),
   etapa: EtapaSchema.optional(),
@@ -157,3 +169,5 @@ export type EnviarBoasVindasEntradaDto = z.infer<typeof EnviarBoasVindasEntradaS
 export type BoasVindasEnviadasDto = z.infer<typeof BoasVindasEnviadasSchema>;
 export type AtualizarDocumentoEntradaDto = z.infer<typeof AtualizarDocumentoEntradaSchema>;
 export type ErroDto = z.infer<typeof ErroSchema>;
+export type SituacaoDePendenciaDto = z.infer<typeof SituacaoDePendenciaSchema>;
+export type FiltroDeFichasDto = z.infer<typeof FiltroDeFichasSchema>;

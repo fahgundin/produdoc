@@ -38,10 +38,16 @@ const evento = (e: EventoDoChecklist): EventoDoChecklistDto => ({
   em: e.em.toISOString(),
 });
 
+const paraProntidao = (c: LeituraDoChecklist) => {
+  const { camadas, ...totais } = c.prontidao();
+  return { ...totais, camadas: camadas.map((camada) => ({ ...camada })) };
+};
+
 export const paraChecklist = (c: LeituraDoChecklist): ChecklistDaFichaDto => ({
   modeloId: c.modeloId ?? null,
   itens: c.itens.map(paraItem),
   historico: c.historico.map(evento),
+  prontidao: paraProntidao(c),
 });
 
 export const paraRequisito = (r: Requisito): RequisitoDto => {

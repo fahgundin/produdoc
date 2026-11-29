@@ -1,12 +1,23 @@
-import type { FichaDetalheDto, FichaResumoDto, UsuarioDto } from '@produdoc/contratos';
+import type {
+  FichaDetalheDto,
+  FichaResumoDto,
+  RequisitoDto,
+  UsuarioDto,
+} from '@produdoc/contratos';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CaixaDeLeads } from './componentes/CaixaDeLeads';
 import { CatalogoChecklist } from './componentes/CatalogoChecklist';
 import { FichaDaFamilia } from './componentes/FichaDaFamilia';
 import { FilaDeFichas } from './componentes/FilaDeFichas';
+import { FiltroDePendencias } from './componentes/FiltroDePendencias';
 import { mensagemDeConclusao, NovaFicha } from './componentes/NovaFicha';
 import { TelaDeEntrada } from './componentes/TelaDeEntrada';
-import { ErroDaApi, sessaoExpirou, type ClienteApi } from './servicos/cliente-api';
+import {
+  ErroDaApi,
+  sessaoExpirou,
+  type ClienteApi,
+  type FiltroDaFila,
+} from './servicos/cliente-api';
 
 interface Props {
   api: ClienteApi;
@@ -17,7 +28,20 @@ interface Props {
 
 export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
   const [usuario, setUsuario] = useState<UsuarioDto | null | undefined>(undefined);
-  const [fichas, setFichas] = useState<FichaResumoDto[]>([]);
+  const [filtro, setFiltro] = useState<FiltroDaFila>({});
+  const [requisitosDoFiltro, setRequisitosDoFiltro] = useState<RequisitoDto[]>([]);
+  /** Fila carregada e o filtro a que ela responde; `fichas: null` é consulta que falhou. */
+  const [fila, setFila] = useState<{
+    filtro: FiltroDaFila;
+    fichas: FichaResumoDto[] | null;
+  } | null>(null);
+  // Só a resposta da consulta mais recente vale (troca de filtro ou de usuário).
+  const pedidoDaFila = useRef(0);
+  const limparFila = useCallback(() => {
+    pedidoDaFila.current += 1;
+    setFiltro({});
+    setFila(null);
+  }, []);
   const [vista, setVista] = useState<'fichas' | 'leads' | 'catalogo'>('fichas');
   const [aberta, setAbertaNoEstado] = useState<FichaDetalheDto | null>(null);
   // Id da ficha aberta agora: resposta que chega depois de o usuário voltar ou abrir outra ficha é descartada.
@@ -42,6 +66,7 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
     (e: unknown, complemento?: string) => {
       if (sessaoExpirou(e)) {
         setUsuario(null);
+        limparFila();
         setVista('fichas');
         setAberta(null);
         setCriando(false);
@@ -51,13 +76,23 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
       }
       setErro(e instanceof Error ? e.message : String(e));
     },
-    [setAberta],
+    [setAberta, limparFila],
   );
 
-  const recarregar = useCallback(
-    () => api.listarFichas().then(setFichas).catch(tratar),
-    [api, tratar],
-  );
+  const recarregar = useCallback(() => {
+    const pedido = ++pedidoDaFila.current;
+    return api.listarFichas(filtro).then(
+      (fichas) => {
+        if (pedido === pedidoDaFila.current) setFila({ filtro, fichas });
+      },
+      (e: unknown) => {
+        if (pedido !== pedidoDaFila.current) return;
+        // Se a fila deste filtro já estava na tela, ela fica; só o erro aparece.
+        setFila((atual) => (atual?.filtro === filtro ? atual : { filtro, fichas: null }));
+        tratar(e);
+      },
+    );
+  }, [api, filtro, tratar]);
 
   useEffect(() => {
     api.usuarioAtual().then(setUsuario).catch(tratar);
@@ -149,6 +184,7 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
             onClick={() => {
               api.sair();
               setUsuario(null);
+              limparFila();
               setVista('fichas');
               setAberta(null);
               setCriando(false);
@@ -290,7 +326,9 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
                   }
                 }
                 setAviso(mensagemDeConclusao(criada));
-                void recarregar();
+                // Com filtro, a família nova poderia ficar escondida: limpar já recarrega a fila.
+                if (filtro.pendencia || filtro.situacaoDaPendencia) setFiltro({});
+                else void recarregar();
               }}
             />
           ) : (
@@ -306,16 +344,47 @@ export function App({ api, loginsDeDemonstracao, fichaInicial }: Props) {
               </button>
             </p>
           )}
-          <FilaDeFichas
-            fichas={fichas}
-            aoSelecionar={(id) => {
-              const pedido = ++pedidoDeAbertura.current;
-              api
-                .buscarFicha(id)
-                .then((ficha) => pedido === pedidoDeAbertura.current && setAberta(ficha))
-                .catch(tratar);
+          <FiltroDePendencias
+            api={api.catalogo}
+            filtro={filtro}
+            requisitos={requisitosDoFiltro}
+            aoCarregar={setRequisitosDoFiltro}
+            aoMudar={(novo) => {
+              setErro(null);
+              setFiltro(novo);
             }}
+            aoFalhar={tratar}
           />
+          {fila?.filtro !== filtro ? (
+            <p aria-busy="true">Carregando a fila…</p>
+          ) : fila.fichas === null ? (
+            <p>
+              Não foi possível carregar a fila.{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setErro(null);
+                  void recarregar();
+                }}
+              >
+                Tentar de novo
+              </button>
+            </p>
+          ) : (
+            <FilaDeFichas
+              fichas={fila.fichas}
+              {...(filtro.pendencia || filtro.situacaoDaPendencia
+                ? { mensagemVazia: 'Nenhuma família com essa pendência.' }
+                : {})}
+              aoSelecionar={(id) => {
+                const pedido = ++pedidoDeAbertura.current;
+                api
+                  .buscarFicha(id)
+                  .then((ficha) => pedido === pedidoDeAbertura.current && setAberta(ficha))
+                  .catch(tratar);
+              }}
+            />
+          )}
         </>
       )}
     </main>

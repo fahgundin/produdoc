@@ -64,3 +64,11 @@ export const ROTULO_ASSUNTO: Record<ItemDeValidacaoDto['assunto'], string> = {
   documentos: 'Documentos',
   geral: 'Geral',
 };
+
+/** Camadas de documentos do MVP (PROJETO.md). */
+export const ROTULO_CAMADA: Record<number, string> = {
+  1: 'Pessoais',
+  2: 'Enquadramento',
+  3: 'Terra',
+  4: 'Ambiental',
+};

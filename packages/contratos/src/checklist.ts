@@ -237,6 +237,29 @@ export const EventoDoChecklistSchema = z
   ])
   .openapi('EventoDoChecklist');
 
+export const ProntidaoSchema = z
+  .object({
+    pronta: z.boolean().openapi({
+      description:
+        'Há item exigido e todos estão conferidos. É prontidão documental, não aprovação de crédito.',
+    }),
+    exigidos: z.number().int().min(0).openapi({ description: 'Itens não dispensados' }),
+    conferidos: z.number().int().min(0),
+    pendentes: z.number().int().min(0),
+    enviados: z.number().int().min(0),
+    irregulares: z.number().int().min(0),
+    camadas: z
+      .array(
+        z.object({
+          camada: CamadaSchema,
+          exigidos: z.number().int().min(0),
+          conferidos: z.number().int().min(0),
+        }),
+      )
+      .openapi({ description: 'Só as camadas com item exigido, em ordem' }),
+  })
+  .openapi('Prontidao');
+
 export const ChecklistDaFichaSchema = z
   .object({
     modeloId: z.string().nullable().openapi({ description: 'Último modelo aplicado' }),
@@ -246,6 +269,9 @@ export const ChecklistDaFichaSchema = z
     historico: z
       .array(EventoDoChecklistSchema)
       .openapi({ description: 'Do mais antigo ao mais novo' }),
+    prontidao: ProntidaoSchema.optional().openapi({
+      description: 'O quanto falta (#19). A API sempre envia o campo.',
+    }),
   })
   .openapi('ChecklistDaFicha');
 

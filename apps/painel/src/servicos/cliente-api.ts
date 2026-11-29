@@ -26,6 +26,7 @@ import {
   SessaoSchema,
   UsuarioSchema,
   type BoasVindasEnviadasDto,
+  type FiltroDeFichasDto,
   type ColegaDto,
   type ListaDeLeadsDto,
   type CriarFichaEntradaDto,
@@ -97,13 +98,16 @@ export interface ClienteApiCatalogo {
   dispensar(fichaId: string, itemId: string, motivo: string): Promise<FichaDetalheDto>;
 }
 
+/** O que a fila do painel filtra hoje: a pendência do checklist. */
+export type FiltroDaFila = Pick<FiltroDeFichasDto, 'pendencia' | 'situacaoDaPendencia'>;
+
 export interface ClienteApi {
   catalogo: ClienteApiCatalogo;
   entrar(email: string, senha: string): Promise<UsuarioDto>;
   /** Usuário da sessão guardada, ou `null` se não houver sessão válida. */
   usuarioAtual(): Promise<UsuarioDto | null>;
   sair(): void;
-  listarFichas(): Promise<FichaResumoDto[]>;
+  listarFichas(filtro?: FiltroDaFila): Promise<FichaResumoDto[]>;
   buscarFicha(id: string): Promise<FichaDetalheDto>;
   /** Cria uma ficha para uma família atendida pessoalmente (origem `painel`, na instituição de quem está logado). */
   criarFicha(entrada: CriarFichaEntradaDto): Promise<FichaDetalheDto>;
@@ -240,7 +244,13 @@ export function criarClienteHttp(
       }
     },
     sair: () => armazenamento.removeItem(CHAVE),
-    listarFichas: async () => ListaDeFichasSchema.parse(await pedir('/fichas')).itens,
+    listarFichas: async (filtro = {}) => {
+      const consulta = new URLSearchParams(
+        Object.entries(filtro).filter((par): par is [string, string] => Boolean(par[1])),
+      ).toString();
+      return ListaDeFichasSchema.parse(await pedir(consulta ? `/fichas?${consulta}` : '/fichas'))
+        .itens;
+    },
     buscarFicha: async (id) => lerFicha(await pedir(`/fichas/${encodeURIComponent(id)}`)),
     criarFicha: async (entrada) =>
       lerFicha(await pedir('/fichas', { method: 'POST', body: JSON.stringify(entrada) })),
