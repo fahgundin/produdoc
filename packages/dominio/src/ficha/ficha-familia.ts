@@ -58,6 +58,7 @@ import {
   type QuemConfirma,
 } from './dados-cadastrais';
 import type { RelatorioDeValidacao } from './validacao';
+import type { AtendimentoSemCar } from './atendimento-sem-car';
 import {
   ChecklistDaFicha,
   type AlteracaoDeItem,
@@ -190,6 +191,8 @@ export interface FotoDaFicha {
   avaliacoesAmbientais?: AvaliacaoAmbiental[];
   /** Laudo do validador (#26). Ausente em fotos antigas e em fichas que ainda não foram validadas. */
   validacao?: RelatorioDeValidacao;
+  /** Roteiro de quem não tem CAR (#96). */
+  atendimentoSemCar?: AtendimentoSemCar;
   criadaEm: Date;
   atualizadaEm: Date;
 }
@@ -203,6 +206,7 @@ export type SituacaoDoChecklist = 'com-a-familia' | 'aguardando-conferencia' | '
 export class FichaFamilia {
   private _opcoesDosArquivos: string[] | undefined;
   private _botDevolvidoEm: Date | undefined;
+  private _atendimentoSemCar: AtendimentoSemCar | undefined;
   private _acoes: AcaoDeRegularizacao[] = [];
   private _impedimentos: Impedimento[] = [];
   private _avaliacoesAmbientais: AvaliacaoAmbiental[] = [];
@@ -212,7 +216,7 @@ export class FichaFamilia {
     private _nomeResponsavel: string,
     readonly telefone: Telefone,
     private _cpf: Cpf | undefined,
-    readonly municipio: string,
+    private _municipio: string,
     readonly uf: string,
     readonly origem: OrigemDaFicha,
     private readonly _checklist: ChecklistDaFicha,
@@ -344,11 +348,43 @@ export class FichaFamilia {
       foto.historia ? { ...foto.historia } : undefined,
     );
     ficha._botDevolvidoEm = foto.botDevolvidoEm;
+    ficha._atendimentoSemCar = foto.atendimentoSemCar ? { ...foto.atendimentoSemCar } : undefined;
     ficha._acoes = (foto.acoes ?? []).map(FichaFamilia.copiarAcao);
     ficha._impedimentos = (foto.impedimentos ?? []).map(FichaFamilia.copiarImpedimento);
     ficha._avaliacoesAmbientais = (foto.avaliacoesAmbientais ?? []).map(copiarAvaliacaoAmbiental);
     ficha._opcoesDosArquivos = foto.opcoesDosArquivos ? [...foto.opcoesDosArquivos] : undefined;
     return ficha;
+  }
+
+  get municipio(): string {
+    return this._municipio;
+  }
+
+  /** Só preenche o que está vazio: município já registrado não é trocado pela conversa. */
+  informarMunicipio(municipio: string, agora: Date): void {
+    if (this._municipio) return;
+    this._municipio = municipio.trim();
+    this._atualizadaEm = agora;
+  }
+
+  get atendimentoSemCar(): Readonly<AtendimentoSemCar> | undefined {
+    return this._atendimentoSemCar;
+  }
+
+  /** Começa (ou recomeça) o roteiro de quem não tem CAR. */
+  iniciarAtendimentoSemCar(semCarRelatado: boolean, agora: Date): void {
+    this._atendimentoSemCar = {
+      etapa: this._municipio ? 'imovel' : 'municipio',
+      iniciadoEm: agora,
+      semCarRelatado,
+    };
+    this._atualizadaEm = agora;
+  }
+
+  atualizarAtendimentoSemCar(mudancas: Partial<AtendimentoSemCar>, agora: Date): void {
+    if (!this._atendimentoSemCar) return;
+    this._atendimentoSemCar = { ...this._atendimentoSemCar, ...mudancas };
+    this._atualizadaEm = agora;
   }
 
   get nomeResponsavel(): string {
@@ -1403,6 +1439,7 @@ export class FichaFamilia {
       municipio: this.municipio,
       uf: this.uf,
       origem: this.origem,
+      ...(this._atendimentoSemCar ? { atendimentoSemCar: { ...this._atendimentoSemCar } } : {}),
       checklist: this._checklist.foto(),
       documentos: this.documentos,
       dadosCadastrais: this.dados.foto(),

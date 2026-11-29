@@ -223,6 +223,11 @@ de escrita devolvem a ficha atualizada.
 - Limites (422 `ENTRADA_INVALIDA`): descrição e próximo passo 500, justificativa 1000, órgão 200,
   protocolo 100. Datas em `AAAA-MM-DD`.
 
+### Atendimento sem CAR (v3.14.0, compatível, #96)
+
+`GET /fichas/{id}` passa a trazer `atendimentoSemCar` (ou `null`): etapa do roteiro, o que a família
+relatou e as pendências. É relato, não conferência nem consulta.
+
 ### Impedimentos além da documentação (v3.12.0, compatível, #76)
 
 `FichaDetalhe.impedimentos` traz os impedimentos, abertos e fechados, na ordem de registro, e

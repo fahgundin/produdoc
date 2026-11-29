@@ -3,6 +3,7 @@ import {
   ErroDeDominio,
   FichaFamilia,
   Telefone,
+  emAndamento,
   nomeCompletoNoTexto,
   type NomeDoCampo,
 } from '@produdoc/dominio';
@@ -53,7 +54,19 @@ import {
   textoAntesDoTecnico,
   CHAMANDO_O_TECNICO,
   textoDoProximoPasso,
+  ANTES_DE_GUARDAR_O_ARQUIVO,
+  FALHA_AO_SALVAR_O_PLANO,
+  NAO_ENTENDI_ESSA_PARTE,
+  ORIENTACAO_DO_CAR_SEM_CONSENTIMENTO,
+  PARA_QUE_O_CONSENTIMENTO,
+  SEM_CAR_ENTENDIDO,
 } from './textos';
+import {
+  PALAVRAS_DE_HISTORIA_NO_ROTEIRO,
+  conduzirSemCar,
+  dizQueNaoTemCar,
+  type RespostaDoRoteiro,
+} from './roteiro-sem-car';
 import { CITA_CAF, CITA_CAR, escolhaDoMenu } from './escolha-do-menu';
 import { simOuNao } from './sim-ou-nao';
 import type { EnviarRespostas } from './enviar-respostas';
@@ -100,6 +113,7 @@ const RECUSA = /^\s*n[aã]o([\s,.!]+(n[aã]o( aceito)?|aceito))*[\s.!]*$/i;
 const SEGUNDOS_MAXIMOS_ANTES_DO_ACEITE = 10;
 /** Abaixo disso, o que se ouviu antes do aceite é ignorado e a pergunta se repete. */
 const CONFIANCA_MINIMA_PARA_CONSENTIMENTO = 0.5;
+const PERGUNTA_PRA_QUE = /^\s*(mas )?(pra|para|por) ?qu[eê](?!\p{L})/iu;
 const MINHA_FICHA = /\bminha ficha\b/i;
 /** NÃO à devolutiva, com ou sem a correção na sequência. "Não sei" não é um não. */
 const NEGACAO = /^\s*(n[aã]o(?!\s+sei)(?![\p{L}])|(est[aá]\s+)?errado)[\s,.!:;-]*/iu;
@@ -276,6 +290,7 @@ export class AtenderMensagemWhatsApp {
         agora: agora(),
       });
       await this.montador?.aplicar(ficha, agora(), 'sistema');
+      if (mensagem.tipo === 'texto') this.preservarIntencaoDoCar(ficha, mensagem.texto);
       // A história contada já no primeiro contato fica guardada sem ser ouvida (#120).
       const retida = this.reter(ficha, mensagem);
       await this.repositorio.salvar(ficha);
@@ -313,13 +328,21 @@ export class AtenderMensagemWhatsApp {
       if (primeira.interpretandoHistoria) await this.repositorio.salvar(primeira);
     }
 
-    const transcricao =
+    const ouvida =
       mensagem.tipo === 'audio' ? await this.tentarTranscrever(mensagem.referenciaDoAudio) : null;
+    // No roteiro do CAR, fala duvidosa não vira resposta (#96).
+    const duvidosa =
+      !!ouvida &&
+      emAndamento(primeira.atendimentoSemCar) &&
+      ouvida.confianca < CONFIANCA_MINIMA_PARA_CONSENTIMENTO;
+    const transcricao = duvidosa ? null : ouvida;
     const naoEntendido = mensagem.tipo === 'audio' && !transcricao;
     const texto =
       mensagem.tipo === 'texto' ? mensagem.texto : (transcricao?.texto ?? AUDIO_NAO_ENTENDIDO);
     const pausado = primeira.botPausado(agora());
-    const intencao = naoEntendido || pausado ? undefined : await this.entender(texto);
+    // Dentro do roteiro do CAR só as regras fixas decidem.
+    const noRoteiro = emAndamento(primeira.atendimentoSemCar) || dizQueNaoTemCar(texto);
+    const intencao = naoEntendido || pausado || noRoteiro ? undefined : await this.entender(texto);
     // Transcrever e classificar demoram: relê a ficha para não gravar por cima de quem escreveu nesse tempo.
     const existente =
       (mensagem.tipo === 'audio' || intencao
@@ -345,10 +368,24 @@ export class AtenderMensagemWhatsApp {
     }
 
     const formato = mensagem.tipo === 'audio' ? 'transcricao' : 'texto';
+    const doRoteiro = naoEntendido
+      ? undefined
+      : conduzirSemCar(existente, texto, mensagem.tipo as 'audio' | 'texto', agora());
+    if (doRoteiro) {
+      return this.responderDoRoteiro(existente, doRoteiro, mensagem, texto, transcricao, responder);
+    }
     const pediuAjuda = !naoEntendido && (PEDIDOS_DE_AJUDA.test(texto) || intencao === 'ajuda');
     const escolha =
       !naoEntendido && existente.aguardandoEscolhaDoServico ? escolhaDoMenu(texto) : undefined;
-    const assunto = pediuAjuda || intencao === 'ajuda' ? undefined : (escolha ?? intencao);
+    const pedido = pediuAjuda || intencao === 'ajuda' ? undefined : (escolha ?? intencao);
+    // Quem quer fazer o CAR entra no roteiro em vez de chamar o técnico (#96).
+    const comecaRoteiro = pedido === 'fazer-car' && !existente.atendimentoSemCar;
+    if (comecaRoteiro) {
+      existente.iniciarAtendimentoSemCar(false, agora());
+      existente.encerrarDevolutiva(agora());
+      existente.pedirServico(pedido, false, agora());
+    }
+    const assunto = comecaRoteiro || emAndamento(existente.atendimentoSemCar) ? undefined : pedido;
     // Antes do técnico, é preciso saber quem é: o pedido espera o nome e o CPF.
     if (assunto) existente.pedirServico(assunto, !existente.identificada, agora());
     const encaminhada = pediuAjuda || (!!assunto && existente.identificada);
@@ -371,7 +408,10 @@ export class AtenderMensagemWhatsApp {
         );
         existente.responderIdentificacao(correta, agora());
         // O que a família contou antes de se identificar volta agora, numa mensagem só.
-        const contado = correta && !chamar ? existente.respostasAConfirmar : [];
+        const contado =
+          correta && !chamar && !emAndamento(existente.atendimentoSemCar)
+            ? existente.respostasAConfirmar
+            : [];
         if (contado.length) existente.pedirConfirmacaoDosDados(contado, agora());
         if (chamar) existente.pedirServico(pedido.servico, false, agora());
         await this.repositorio.salvar(existente);
@@ -427,7 +467,10 @@ export class AtenderMensagemWhatsApp {
         : { acao: 'proximo-passo-enviado', fichaId: existente.id };
     }
     if (naoEntendido) {
-      const falha = await responder(existente, PEDIDO_PARA_REPETIR);
+      const falha = await responder(
+        existente,
+        emAndamento(existente.atendimentoSemCar) ? NAO_ENTENDI_ESSA_PARTE : PEDIDO_PARA_REPETIR,
+      );
       return falha
         ? { acao: 'recebida-sem-resposta', fichaId: existente.id, motivo: falha }
         : { acao: 'audio-nao-entendido', fichaId: existente.id };
@@ -440,9 +483,11 @@ export class AtenderMensagemWhatsApp {
       await this.registrarRelato(existente.id, texto, mensagem.tipo, referencia);
     const resposta = pediuAjuda
       ? CHAMAR_PESSOA
-      : assunto
-        ? await this.responderAoAssunto(existente.id, assunto, texto, mensagem.tipo, referencia)
-        : await this.responderAoRelato(existente.id, texto, mensagem.tipo, referencia);
+      : comecaRoteiro
+        ? await this.comecarRoteiro(existente.id, texto, mensagem.tipo, referencia)
+        : assunto
+          ? await this.responderAoAssunto(existente.id, assunto, texto, mensagem.tipo, referencia)
+          : await this.responderAoRelato(existente.id, texto, mensagem.tipo, referencia);
     const atual = (await this.repositorio.buscarPorId(existente.id)) ?? existente;
     if (await this.tecnicoAssumiu(atual)) {
       return { acao: 'encaminhado-para-humano', fichaId: existente.id, texto };
@@ -452,6 +497,56 @@ export class AtenderMensagemWhatsApp {
     return encaminhada
       ? { acao: 'encaminhado-para-humano', fichaId: existente.id, texto }
       : { acao: 'proximo-passo-enviado', fichaId: existente.id };
+  }
+
+  private async comecarRoteiro(
+    fichaId: string,
+    texto: string,
+    tipo: 'audio' | 'texto',
+    referenciaDoAudio?: string,
+  ): Promise<string> {
+    await this.registrarRelato(fichaId, texto, tipo, referenciaDoAudio);
+    const atual = (await this.repositorio.buscarPorId(fichaId))!;
+    return `${SEM_CAR_ENTENDIDO} ${textoDoProximoPasso(atual)}`;
+  }
+
+  /** Grava a resposta do roteiro antes de falar; sem gravar o plano, não diz que salvou. */
+  private async responderDoRoteiro(
+    ficha: FichaFamilia,
+    resposta: RespostaDoRoteiro,
+    mensagem: Extract<MensagemRecebida, { tipo: 'texto' | 'audio' }>,
+    texto: string,
+    transcricao: Transcricao | null,
+    responder: Responder,
+  ): Promise<ResultadoDoAtendimento> {
+    const encaminhada = !!resposta.encaminhada;
+    ficha.registrarMensagemRecebida(
+      {
+        texto,
+        formato: mensagem.tipo === 'audio' ? 'transcricao' : 'texto',
+        encaminhada,
+        ...(mensagem.id ? { idExterno: mensagem.id } : {}),
+      },
+      this.relogio.agora(),
+    );
+    try {
+      await this.repositorio.salvar(ficha);
+    } catch (erro) {
+      if (!resposta.salvaPlano) throw erro;
+      await this.mensageiro.enviarTexto(ficha.telefone.valor, FALHA_AO_SALVAR_O_PLANO);
+      return { acao: 'ignorada', motivo: 'FALHA_AO_SALVAR' };
+    }
+    await this.guardar(ficha.id, mensagem, transcricao);
+    // Quem conta várias coisas de uma vez não precisa repetir: vira rascunho na ficha.
+    if (texto.trim().split(/\s+/).length >= PALAVRAS_DE_HISTORIA_NO_ROTEIRO) {
+      await this.registrarRelato(ficha.id, texto, mensagem.tipo);
+    }
+    const atual = (await this.repositorio.buscarPorId(ficha.id)) ?? ficha;
+    const falha = await responder(atual, resposta.texto);
+    if (falha) return { acao: 'recebida-sem-resposta', fichaId: ficha.id, motivo: falha };
+    return encaminhada
+      ? { acao: 'encaminhado-para-humano', fichaId: ficha.id, texto: Cpf.mascararEmTexto(texto) }
+      : { acao: 'proximo-passo-enviado', fichaId: ficha.id };
   }
 
   /** Só vale intenção de CAF ou CAR se a fala citar o assunto: o modelo às vezes chuta. */
@@ -618,6 +713,27 @@ export class AtenderMensagemWhatsApp {
           : '';
 
     if (PEDIDO_DE_EXCLUSAO.test(texto)) return this.registrarExclusao(ficha, responder);
+    // Só o fato de querer o CAR é preservado, para não perguntar de novo depois do SIM (#96).
+    if (this.preservarIntencaoDoCar(ficha, texto)) await this.repositorio.salvar(ficha);
+    const orientacao = ficha.atendimentoSemCar
+      ? ORIENTACAO_DO_CAR_SEM_CONSENTIMENTO
+      : ORIENTACAO_SEM_CONSENTIMENTO;
+    if (
+      ficha.consentimentoPedidoEm &&
+      !ficha.consentimento &&
+      !ficha.botPausado(this.relogio.agora())
+    ) {
+      const aviso =
+        mensagem.tipo === 'arquivo'
+          ? ANTES_DE_GUARDAR_O_ARQUIVO
+          : PERGUNTA_PRA_QUE.test(texto)
+            ? PARA_QUE_O_CONSENTIMENTO
+            : undefined;
+      if (aviso) {
+        await responder(ficha, aviso);
+        return { acao: 'aguardando-consentimento', fichaId };
+      }
+    }
     if (PEDIDOS_DE_AJUDA.test(texto)) {
       // Só o fato do pedido vai para a linha do tempo, nunca o que foi dito antes do aceite.
       ficha.registrarMensagemRecebida(
@@ -653,18 +769,26 @@ export class AtenderMensagemWhatsApp {
     if (ficha.consentimentoPedidoEm && RECUSA.test(texto)) {
       this.responderConsentimento(ficha, false);
       await this.repositorio.salvar(ficha);
-      await responder(ficha, ORIENTACAO_SEM_CONSENTIMENTO);
+      await responder(ficha, orientacao);
       return { acao: 'consentimento-recusado', fichaId };
     }
     // Com o técnico conversando, o bot não insiste na pergunta (#124).
     if (ficha.botPausado(this.relogio.agora()))
       return { acao: 'aguardando-consentimento', fichaId };
     if (ficha.consentimento) {
-      await responder(ficha, ORIENTACAO_SEM_CONSENTIMENTO);
+      await responder(ficha, orientacao);
     } else {
       await this.pedirConsentimento(ficha, responder);
     }
     return { acao: 'aguardando-consentimento', fichaId };
+  }
+
+  /** Antes da resposta ao consentimento, anota só que a família disse não ter CAR (#96). */
+  private preservarIntencaoDoCar(ficha: FichaFamilia, texto: string): boolean {
+    if (ficha.consentimento || ficha.atendimentoSemCar || !dizQueNaoTemCar(texto)) return false;
+    ficha.iniciarAtendimentoSemCar(true, this.relogio.agora());
+    ficha.pedirServico('fazer-car', false, this.relogio.agora());
+    return true;
   }
 
   /**

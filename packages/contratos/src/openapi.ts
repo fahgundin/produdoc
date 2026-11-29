@@ -74,7 +74,7 @@ import { ExportarFichaConsultaSchema, TIPO_DE_CONTEUDO_DA_EXPORTACAO } from './e
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '3.13.0';
+export const VERSAO_DO_CONTRATO = '3.14.0';
 
 const erro = (description: string) => ({
   description,

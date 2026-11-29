@@ -83,7 +83,6 @@ describe('AtenderMensagemWhatsApp: intenção (#101)', () => {
   it.each([
     ['fazer-caf', 'quero tirar o meu café', /quer fazer o CAF/],
     ['consultar-caf', 'meu CAF será que venceu', /saber do seu CAF/],
-    ['fazer-car', 'preciso fazer o cadastro ambiental', /quer fazer o CAR/],
     ['consultar-car', 'queria saber do meu carro', /saber do seu CAR/],
   ] as const)('%s: responde com texto curado e chama o técnico', async (intencao, fala, texto) => {
     const m = await montar(intencao);
@@ -94,10 +93,19 @@ describe('AtenderMensagemWhatsApp: intenção (#101)', () => {
   });
 
   it('por áudio, classifica a transcrição', async () => {
-    const m = await montar('fazer-car', { transcricao: 'quero fazer o CAR' });
+    const m = await montar('consultar-car', { transcricao: 'quero ver o CAR' });
     await m.caso.executar({ tipo: 'audio', telefone, referenciaDoAudio: 'a.ogg' });
-    expect(m.ouvidas).toEqual(['quero fazer o CAR']);
-    expect(m.ultima()).toMatch(/quer fazer o CAR/);
+    expect(m.ouvidas).toEqual(['quero ver o CAR']);
+    expect(m.ultima()).toMatch(/saber do seu CAR/);
+  });
+
+  it('fazer-car: entra no roteiro do CAR em vez de chamar o técnico (#96)', async () => {
+    const m = await montar('fazer-car');
+    expect((await m.falar('preciso fazer o cadastro ambiental')).acao).toBe(
+      'proximo-passo-enviado',
+    );
+    expect(m.ultima()).toMatch(/vamos ver o CAR/);
+    expect(await m.destacada()).toBe(false);
   });
 
   it('pedido de ajuda dito de outro jeito vai para uma pessoa', async () => {

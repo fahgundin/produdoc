@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.13.0",
+    "version": "3.14.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -397,6 +397,118 @@
                   "itens"
                 ],
                 "description": "Relatório do validador anexado ao lead (#26); `null` enquanto a ficha não foi validada. A API sempre envia o campo."
+              },
+              "atendimentoSemCar": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "etapa": {
+                    "type": "string",
+                    "enum": [
+                      "municipio",
+                      "imovel",
+                      "confirmar-imovel",
+                      "tem-car",
+                      "nunca-fez",
+                      "relacao",
+                      "documento-da-terra",
+                      "mapa",
+                      "identificacao",
+                      "confirmar-plano",
+                      "concluido",
+                      "encerrado"
+                    ]
+                  },
+                  "iniciadoEm": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "semCarRelatado": {
+                    "type": "boolean",
+                    "description": "A família disse que não tem CAR; não é resultado de consulta"
+                  },
+                  "imovel": {
+                    "type": "string"
+                  },
+                  "relacao": {
+                    "type": "string",
+                    "enum": [
+                      "propria",
+                      "posse",
+                      "arrendada",
+                      "assentamento"
+                    ]
+                  },
+                  "documentoDaTerra": {
+                    "type": "string",
+                    "enum": [
+                      "tem",
+                      "nao-tem",
+                      "nao-sabe"
+                    ]
+                  },
+                  "nomeDoDocumento": {
+                    "type": "string"
+                  },
+                  "mapa": {
+                    "type": "string",
+                    "enum": [
+                      "tem",
+                      "nao-tem",
+                      "nao-sabe"
+                    ]
+                  },
+                  "identificacao": {
+                    "type": "string",
+                    "enum": [
+                      "tem",
+                      "nao-tem",
+                      "nao-sabe"
+                    ]
+                  },
+                  "cpfRecusado": {
+                    "type": "boolean"
+                  },
+                  "pausado": {
+                    "type": "boolean"
+                  },
+                  "encerramento": {
+                    "type": "string",
+                    "enum": [
+                      "cadastro-existente",
+                      "outra-uf"
+                    ]
+                  },
+                  "planoConfirmadoEm": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "versaoDaOrientacao": {
+                    "type": "string"
+                  },
+                  "pendencias": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "orientacao-especifica",
+                        "documento-da-terra",
+                        "mapa",
+                        "identificacao",
+                        "conferencia"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "etapa",
+                  "iniciadoEm",
+                  "semCarRelatado",
+                  "pendencias"
+                ],
+                "description": "Roteiro de quem não tem CAR (#96): relatos da família, não conferidos; `null` se não houve. A API sempre envia o campo."
               },
               "criadaEm": {
                 "type": "string",

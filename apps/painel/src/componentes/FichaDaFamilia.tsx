@@ -5,6 +5,7 @@ import type {
   UsuarioDto,
 } from '@produdoc/contratos';
 import { ClipboardCheck, History, IdCard, MapPin, UserRound } from 'lucide-react';
+import { AtendimentoSemCar } from './AtendimentoSemCar';
 import { ChecklistPorCamada } from './ChecklistPorCamada';
 import { Prontidao } from './Prontidao';
 import { DadosDaFamilia } from './DadosDaFamilia';
@@ -115,7 +116,9 @@ export function FichaDaFamilia({
       </header>
       {ficha.aguardandoResposta && (
         <p role="status" className="aviso-sem-resposta">
-          Esta família pediu ajuda e ainda não foi respondida por uma pessoa.
+          {ficha.atendimentoSemCar?.etapa === 'concluido'
+            ? 'Há relatos sobre o CAR para conferir, e nenhuma pessoa respondeu ainda.'
+            : 'Esta família pediu ajuda e ainda não foi respondida por uma pessoa.'}
         </p>
       )}
       {ficha.botPausadoAte && new Date(ficha.botPausadoAte) > new Date() && (
@@ -130,6 +133,11 @@ export function FichaDaFamilia({
       <div className="rounded-xl border border-pd-border bg-white p-5 shadow-pd [&>*:first-child]:mt-0">
         <ExportarFicha exportar={aoExportar} aoFalhar={aoFalhar} />
       </div>
+      {ficha.atendimentoSemCar && (
+        <div className="rounded-xl border border-pd-border bg-white p-5 shadow-pd">
+          <AtendimentoSemCar atendimento={ficha.atendimentoSemCar} />
+        </div>
+      )}
       <DadosDaFamilia
         key={ficha.id}
         dados={ficha.dadosCadastrais}

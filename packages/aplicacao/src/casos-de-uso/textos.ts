@@ -1,6 +1,11 @@
 import {
   Cpf,
   NOMES_DOS_CAMPOS,
+  emAndamento,
+  pendenciasSemCar,
+  type AtendimentoSemCar,
+  type PendenciaSemCar,
+  type RelacaoComATerra,
   type AtividadeProdutiva,
   type CampoDaColeta,
   type FichaFamilia,
@@ -145,11 +150,17 @@ export function textoDoProximoPasso(ficha: FichaFamilia): string {
   const passo = ficha.proximoPasso();
   const primeiroNome = ficha.nomeResponsavel.split(' ')[0];
   if (ficha.precisaInformarNome) return PEDIDO_DO_NOME;
+  const semCar = ficha.atendimentoSemCar;
+  if (emAndamento(semCar) && semCar.etapa === 'municipio') return PEDIDO_DO_MUNICIPIO;
   if (ficha.precisaConfirmarIdentificacao) {
     return (
       `Confira: nome ${ficha.nomeResponsavel}, CPF ${ficha.cpf!.mascarado()}. ` +
       'Está certo? Responda SIM ou NÃO.'
     );
+  }
+  // O roteiro do CAR não é travado pelos outros documentos (#96).
+  if (emAndamento(semCar) && (ficha.identificada || semCar.cpfRecusado)) {
+    return perguntaSemCar(ficha, semCar);
   }
   const campo = ficha.campoAPerguntar;
   if (campo) return PERGUNTAS[campo];
@@ -281,4 +292,220 @@ export function textoDaMinhaFicha(ficha: FichaFamilia): string {
     ? `Na sua ficha: ${itens.join('; ')}.`
     : 'Sua ficha ainda não tem dados anotados.';
   return `${Cpf.mascararEmTexto(resumo)} ${textoDoProximoPasso(ficha)}`;
+}
+
+/*
+ * Roteiro de quem não tem CAR (#96): falas aprovadas na issue
+ * https://github.com/fahgundin/produdoc/issues/96. Revisão humana obrigatória. Fontes:
+ * https://www.sema.mt.gov.br/site/index.php/simcar
+ * https://www.gov.br/car/pt-br/canais_atendimento/perguntas-frequentes/inscricao-no-car
+ * Contatos:
+ * https://www.sema.mt.gov.br/site/index.php/sema/noticias/6970-sema-inclui-boa-esperan%C3%A7a-do-norte-no-simcar-e-orienta-produtores-sobre-atualiza%C3%A7%C3%A3o-do-cadastro
+ */
+export const VERSAO_DA_ORIENTACAO_SEM_CAR = '2026-11-29.1';
+export const CONTATO_DA_SEMA =
+  'o WhatsApp (65) 3613-7288, os telefones (65) 3613-7282 e 3613-7267 e o e-mail ' +
+  'atendimento.ccrar@sema.mt.gov.br';
+export const PEDIDO_DO_MUNICIPIO = 'Em qual município fica a propriedade?';
+export const SEM_CAR_ENTENDIDO = 'Certo, vamos ver o CAR da sua propriedade.';
+export const PEDIDO_DO_MUNICIPIO_DA_LOCALIDADE = 'Essa localidade fica em qual município?';
+export const municipioAmbiguo = (nomes: readonly string[]) =>
+  `Você está falando de ${nomes.join(' ou ')}, em Mato Grosso?`;
+export const OUTRA_UF =
+  'Este atendimento está preparado para Mato Grosso. Procure o órgão ambiental do seu estado: ' +
+  'ainda não consigo executar a consulta estadual por aqui.';
+export const pedidoDoNomeCompleto = (nome: string) => `${nome}, pode me dizer seu nome completo?`;
+export const REPRESENTACAO =
+  'Entendi. A equipe precisa confirmar essa representação antes de liberar dados do cadastro ' +
+  'dessa pessoa. Você quer receber orientações gerais enquanto isso?';
+export const SEM_CPF =
+  'Tudo bem. Podemos continuar com orientações gerais. A parte cadastral que precisa do CPF ' +
+  'ficará pendente.';
+export const COMO_IDENTIFICA_O_LOCAL =
+  'Sem problema. Como você identifica esse local? Pode dizer a comunidade ou outra referência.';
+export const UMA_PROPRIEDADE_POR_VEZ =
+  'Vamos cuidar de uma por vez. Qual delas você quer verificar agora?';
+export const RECUPERAR_CADASTRO =
+  'Nesse caso, vamos tentar recuperar a referência do cadastro existente antes de orientar uma ' +
+  'nova inscrição. Anotei para uma pessoa falar com você por aqui.';
+export const VOU_AJUDAR_A_ORGANIZAR =
+  'Certo. Vou ajudar você a organizar o que precisa e encontrar o canal de atendimento.';
+export const PRECISA_DE_ORIENTACAO_ESPECIFICA =
+  'Esse caso precisa de orientação específica sobre quem deve fazer a inscrição. Confirme o ' +
+  'procedimento no atendimento responsável antes de seguir.';
+export const SEM_PAPEL_DA_TERRA =
+  'Anotei essa pendência. O atendimento responsável precisa orientar como comprovar sua ' +
+  'situação. Não vou considerar isso resolvido apenas pelo relato.';
+export const SEM_MAPA =
+  'Anotei essa pendência. Peça orientação sobre como preparar a identificação da área quando ' +
+  'falar com o atendimento.';
+export const O_QUE_PREPARAR =
+  'Para começar, organize três grupos de informações: sua identificação, os documentos que ' +
+  'explicam a propriedade ou posse da terra e a identificação da área, incluindo os dados do ' +
+  'mapa. A lista exata precisa ser conferida para o seu caso.';
+export const NAO_PRECISA_MANDAR =
+  'Você pode enviar os arquivos para organizar o atendimento, se quiser. Receber os arquivos ' +
+  'aqui não faz a inscrição no CAR nem substitui a conferência dos documentos.';
+export const NAO_FACO_O_CONTATO =
+  'Por enquanto, posso preparar a mensagem para você copiar ou ler. Ainda não consigo fazer ' +
+  'esse contato externo por você.';
+export const SEM_CUSTO_NEM_PRAZO =
+  'Não tenho uma informação confirmada sobre o custo de serviço de apoio ou o prazo do seu ' +
+  'caso. Confirme isso com o atendimento antes de contratar.';
+export const SEM_UNIDADE_MAIS_PROXIMA =
+  'Ainda não consigo confirmar qual unidade apta a atender seu caso é a mais próxima. Não quero ' +
+  'indicar um deslocamento sem essa confirmação.';
+export const CAR_AINDA_NAO =
+  'Ainda não. Organizamos seu atendimento e os próximos passos. A inscrição precisa ser ' +
+  'realizada pelo canal e procedimento responsáveis.';
+export const NAO_ENTENDI_ESSA_PARTE = 'Não consegui entender essa parte. Pode repetir ou escrever?';
+export const querPausar = (assunto: string) =>
+  `Você quer pausar este atendimento para falar de ${assunto}? Responda SIM ou NÃO.`;
+export const SALVEI_O_PLANO =
+  'Salvei essas informações. Seu CAR continua marcado como pendente; ainda não foi feita uma ' +
+  'inscrição.';
+export const FALHA_AO_SALVAR_O_PLANO =
+  'As orientações foram apresentadas, mas não consegui confirmar o salvamento da ficha. ' +
+  'Responda SIM daqui a pouco para tentar de novo.';
+export const PARA_QUE_O_CONSENTIMENTO =
+  'Para guardar o que você informar e permitir que a equipe responsável acompanhe seu ' +
+  'atendimento. Você permite esse uso? Responda SIM ou NÃO.';
+export const ANTES_DE_GUARDAR_O_ARQUIVO =
+  'Antes de guardar esse documento, preciso da sua autorização para usar seus dados. Você ' +
+  'permite? Responda SIM ou NÃO.';
+export const ORIENTACAO_DO_CAR_SEM_CONSENTIMENTO =
+  'Tudo bem, não vamos anotar os seus dados. Para orientações sobre o CAR em Mato Grosso, a ' +
+  `Sema publica ${CONTATO_DA_SEMA}. Se mudar de ideia, escreva SIM.`;
+
+const RELACAO: Record<RelacaoComATerra, string> = {
+  propria: 'a terra é própria',
+  posse: 'a terra é de posse',
+  arrendada: 'a terra é arrendada',
+  assentamento: 'assentamento ou uso coletivo',
+};
+const PENDENCIA: Record<PendenciaSemCar, string> = {
+  'orientacao-especifica': 'confirmar quem deve fazer a inscrição',
+  'documento-da-terra': 'orientação sobre o documento da terra',
+  mapa: 'orientação sobre a identificação da área (mapa)',
+  identificacao: 'separar o documento de identificação',
+  conferencia: 'conferência dos documentos pela equipe',
+};
+const oQueFalta = (a: AtendimentoSemCar) =>
+  pendenciasSemCar(a)
+    .map((p) => PENDENCIA[p])
+    .join('; ') || 'confirmar a lista de documentos';
+const imovelEm = (ficha: FichaFamilia, a: AtendimentoSemCar) =>
+  `${a.imovel ?? 'não informado'} — ${ficha.municipio}/${ficha.uf}`;
+const oPapel = (a: AtendimentoSemCar) => a.nomeDoDocumento ?? 'um documento';
+
+/** O que foi relatado, sem copiar nada que a família não disse. */
+function relatado(a: AtendimentoSemCar): string[] {
+  return [
+    a.relacao && RELACAO[a.relacao],
+    a.documentoDaTerra === 'tem' && `você tem ${oPapel(a)} sobre a terra`,
+    a.documentoDaTerra === 'nao-tem' && 'você não tem documento da terra',
+    a.mapa === 'tem' && 'você tem mapa ou planta',
+    a.identificacao === 'tem' && 'você tem o documento de identificação',
+  ].filter((t): t is string => !!t);
+}
+
+function mensagemParaOAtendimento(ficha: FichaFamilia, a: AtendimentoSemCar): string {
+  const papel =
+    a.documentoDaTerra === 'tem'
+      ? `Tenho ${oPapel(a)} sobre a terra. `
+      : a.documentoDaTerra === 'nao-tem'
+        ? 'Não tenho documento da terra. '
+        : '';
+  return (
+    `Olá. Minha propriedade fica em ${ficha.municipio}, ${ficha.uf}, e ainda não tem CAR. ` +
+    `${papel}Preciso de orientação sobre os documentos e a identificação da área. ` +
+    'Qual é o procedimento e onde posso buscar ajuda?'
+  );
+}
+
+export function resumoSemCar(ficha: FichaFamilia, a: AtendimentoSemCar): string {
+  const papel = {
+    tem: `você relatou ter ${oPapel(a)}; ainda sem conferência`,
+    'nao-tem': 'você informou que não tem',
+    'nao-sabe': 'você não soube dizer',
+  };
+  return [
+    '*Resumo do atendimento*',
+    `Propriedade: ${imovelEm(ficha, a)}.`,
+    'CAR: você informou que ainda não tem.',
+    ...(a.documentoDaTerra ? [`Documento da terra: ${papel[a.documentoDaTerra]}.`] : []),
+    `Pendência: ${oQueFalta(a)}.`,
+    'Próximo passo: procurar o atendimento indicado.',
+    `Contato: Sema-MT, ${CONTATO_DA_SEMA}.`,
+    '',
+    'Depois desse contato, você pode voltar aqui e contar o que foi solicitado.',
+  ].join('\n');
+}
+
+function planoSemCar(ficha: FichaFamilia, a: AtendimentoSemCar): string {
+  const fatos = relatado(a);
+  return [
+    ...(fatos.length ? [`Já anotei: ${fatos.join('; ')}.`] : []),
+    `Para dúvidas sobre como iniciar o CAR em Mato Grosso, a Sema publica ${CONTATO_DA_SEMA}.`,
+    'Esses são canais de orientação. Antes de se deslocar ou contratar um serviço, confirme ' +
+      'quem pode atender sua inscrição e quais documentos levar.',
+    `Ainda não tenho uma unidade local verificada para indicar em ${ficha.municipio}.`,
+    '',
+    'Você pode enviar esta mensagem ao atendimento:',
+    `"${mensagemParaOAtendimento(ficha, a)}"`,
+    '',
+    `Vou registrar que você ainda não tem CAR e que falta: ${oQueFalta(a)}. O próximo passo é ` +
+      'procurar o atendimento indicado. Está correto? Responda SIM ou NÃO.',
+  ].join('\n');
+}
+
+/** A pergunta da etapa em que o roteiro está. */
+export function perguntaSemCar(ficha: FichaFamilia, a: AtendimentoSemCar): string {
+  switch (a.etapa) {
+    case 'municipio':
+      return PEDIDO_DO_MUNICIPIO;
+    case 'imovel':
+      return 'Como você chama a propriedade ou o local onde trabalha?';
+    case 'confirmar-imovel':
+      return (
+        `Vamos tratar de ${a.imovel}, em ${ficha.municipio}. Essa é a propriedade deste ` +
+        'atendimento? Responda SIM ou NÃO.'
+      );
+    case 'tem-car':
+      return 'Você já tem o CAR dessa propriedade?';
+    case 'nunca-fez':
+      return 'Você nunca fez esse cadastro ou já fizeram para você e só está sem o número?';
+    case 'relacao':
+      return (
+        'Qual é sua relação com essa terra? Ela é sua, você tem a posse, é arrendada ou faz ' +
+        'parte de um assentamento?'
+      );
+    case 'documento-da-terra':
+      return `Você tem algum documento que explique ${
+        a.relacao === 'posse' ? 'essa posse' : 'sua relação com a terra'
+      }?`;
+    case 'mapa':
+      return 'Você tem algum mapa, planta ou memorial da propriedade?';
+    case 'identificacao':
+      return `${O_QUE_PREPARAR}\n\nVocê tem seu documento de identificação disponível?`;
+    case 'confirmar-plano':
+      return planoSemCar(ficha, a);
+    default:
+      return CAR_AINDA_NAO;
+  }
+}
+
+/** "Não entendi": a mesma etapa com palavras mais simples. */
+export function explicacaoSemCar(ficha: FichaFamilia, a: AtendimentoSemCar): string {
+  const simples: Partial<Record<AtendimentoSemCar['etapa'], string>> = {
+    municipio: 'Quero saber o nome da cidade onde fica a terra.',
+    imovel: 'Quero saber o nome do sítio, ou da comunidade onde ele fica.',
+    'tem-car': 'O CAR é o cadastro ambiental da propriedade. Essa terra já tem? SIM ou NÃO.',
+    relacao:
+      'Quero saber como você passou a usar essa terra e quais documentos tem sobre ela. Pode ' +
+      'contar do seu jeito.',
+    mapa: 'Quero saber se existe algum desenho da terra, com o tamanho ou os limites.',
+    identificacao: 'Quero saber se você está com seu RG ou sua CNH. SIM ou NÃO.',
+  };
+  return simples[a.etapa] ?? perguntaSemCar(ficha, a);
 }

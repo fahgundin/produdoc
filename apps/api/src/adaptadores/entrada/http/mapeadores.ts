@@ -8,7 +8,7 @@ import type {
   RelatorioDeValidacao,
   ValoresCadastrais,
 } from '@produdoc/dominio';
-import { NOMES_DOS_CAMPOS } from '@produdoc/dominio';
+import { NOMES_DOS_CAMPOS, pendenciasSemCar } from '@produdoc/dominio';
 import type { Lead } from '@produdoc/aplicacao';
 import type {
   DadosCadastraisDto,
@@ -121,8 +121,23 @@ export const paraDetalhe = (f: FichaFamilia): FichaDetalheDto => ({
   eventos: f.eventos.map(evento),
   botPausadoAte: f.fimDaPausaDoBot?.toISOString() ?? null,
   validacao: f.validacao ? relatorio(f.validacao) : null,
+  atendimentoSemCar: paraAtendimentoSemCar(f),
   criadaEm: f.criadaEm.toISOString(),
 });
+
+function paraAtendimentoSemCar(f: FichaFamilia): FichaDetalheDto['atendimentoSemCar'] {
+  const a = f.atendimentoSemCar;
+  if (!a) return null;
+  const { iniciadoEm, planoConfirmadoEm, ...resto } = a;
+  // Controle interno da conversa, fora do contrato.
+  delete resto.perguntouSePausa;
+  return {
+    ...resto,
+    iniciadoEm: iniciadoEm.toISOString(),
+    ...(planoConfirmadoEm ? { planoConfirmadoEm: planoConfirmadoEm.toISOString() } : {}),
+    pendencias: pendenciasSemCar(a),
+  };
+}
 
 /** Resumo do lead: leva só os nomes do que foi coletado, nunca valores nem texto do validador. */
 export const paraLead = ({ ficha: f, leadDesde, semResponsavelAlemDoPrazo }: Lead): LeadDto => {
