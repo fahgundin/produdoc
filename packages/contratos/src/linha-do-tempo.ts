@@ -40,6 +40,10 @@ export const EventoDaFichaSchema = z
       instituicaoId: z.string(),
       intermediarioId: z.string().optional(),
       observacao: z.string().optional(),
+      motivo: z.enum(['convite', 'citacao', 'municipio', 'reencaminhado']).optional().openapi({
+        description:
+          'Roteamento do lead (#27): `convite` (QR da instituição), `citacao` (instituição ou pessoa citada pelo agricultor, ou escolhida por ele), `municipio` (única instituição do município) ou `reencaminhado` (o intermediário passou a outra instituição). Ausente na atribuição manual dentro da instituição.',
+      }),
     }),
     z.object({
       tipo: z.literal('exclusao-de-dados-pedida'),

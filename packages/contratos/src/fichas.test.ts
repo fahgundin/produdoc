@@ -43,10 +43,13 @@ describe('contratos', () => {
       '/fichas/{id}/impedimentos/{impedimentoId}/estado',
       '/fichas/{id}/mensagens',
 
+      '/instituicoes',
+      '/instituicoes/minha',
       '/leads',
       '/leads/{id}/assumir',
       '/leads/{id}/atribuicao',
       '/leads/{id}/descartar',
+      '/leads/{id}/reencaminhar',
       '/modelos-de-checklist',
       '/modelos-de-checklist/{id}',
       '/modelos-de-checklist/{id}/situacao',
