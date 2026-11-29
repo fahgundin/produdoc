@@ -10,7 +10,7 @@ import sys
 
 from llama_cpp import Llama
 
-# Mexeu no prompt ou na lista, atualize o ADR 0015 e docs/integracoes/classificacao-de-intencao.md.
+# Mexeu no prompt ou na lista, atualize os ADRs 0015/0017 e docs/integracoes/classificacao-de-intencao.md.
 OPCOES = ["consultar_caf", "fazer_caf", "consultar_car", "fazer_car", "ajuda", "nenhuma"]
 SISTEMA = (
     'Você classifica a fala de um agricultor. Responda somente JSON {"intencao": ...}.\n'

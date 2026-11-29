@@ -23,3 +23,4 @@ contrato incompatível ou tecnologia central.
 | [0014](0014-catalogo-de-requisitos-e-checklist-por-ficha.md) | Catálogo de requisitos e checklist por ficha                                                                   |
 | [0015](0015-intencao-com-modelo-local.md)                    | Intenção do agricultor com modelo local, lista fechada e texto curado                                          |
 | [0016](0016-atendimento-em-paralelo-por-telefone.md)         | Atendimento em paralelo, com uma fila por telefone                                                             |
+| [0017](0017-intencao-com-tucano-2.md)                        | Tucano 2 3.7B no classificador de intenção (proposta)                                                          |
