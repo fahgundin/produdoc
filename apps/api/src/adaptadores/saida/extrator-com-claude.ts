@@ -56,6 +56,7 @@ const DESCRICAO_DO_CAMPO: Record<NomeDoCampo, string> = {
   atividades: 'O que a família produz ou cria.',
   rendaAnualEstimada: 'Renda anual da família, em reais.',
   membros: 'Pessoas da família citadas pelo nome.',
+  objetivo: 'O que o agricultor disse que quer fazer com o crédito: cópia literal e curta da fala.',
   linhaDeCredito: 'Não extrair: a linha de crédito é definida com o intermediário.',
 };
 
@@ -66,6 +67,7 @@ const VALOR_DO_CAMPO: Record<NomeDoCampo, object> = {
   atividades: { type: 'array', items: { type: 'string', enum: [...ATIVIDADES_PRODUTIVAS] } },
   rendaAnualEstimada: { type: 'number' },
   linhaDeCredito: { type: 'string' },
+  objetivo: { type: 'string' },
   membros: {
     type: 'array',
     items: {
@@ -121,7 +123,7 @@ type Bruto = Record<string, { valor?: unknown; confianca?: unknown; trecho?: unk
 
 /** Textos livres que o modelo devolveu no valor (comunidade, nomes): têm de estar na fala. */
 const textosDoValor = (campo: NomeDoCampo, valor: SugestaoDeCampo['valor']): string[] => {
-  if (campo === 'comunidade') return [valor as string];
+  if (campo === 'comunidade' || campo === 'objetivo') return [valor as string];
   if (campo === 'membros') return (valor as EntradaMembro[]).map((m) => m.nome);
   return [];
 };
@@ -132,6 +134,7 @@ const valorValido = (campo: NomeDoCampo, valor: unknown): SugestaoDeCampo['valor
     case 'linhaDeCredito':
       return undefined; // nunca vem da fala
     case 'comunidade':
+    case 'objetivo':
       return typeof valor === 'string' && valor.trim() ? valor.trim() : undefined;
     case 'areaHectares':
       return typeof valor === 'number' && Number.isFinite(valor) && valor > 0 ? valor : undefined;

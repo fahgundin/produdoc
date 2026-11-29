@@ -74,6 +74,7 @@ const cpfValido = (texto: string) => {
 
 const ROTULO: Record<NomeDoCampo, string> = {
   linhaDeCredito: 'linha de crédito',
+  objetivo: 'objetivo do crédito',
   comunidade: 'comunidade',
   areaHectares: 'área',
   tipoDePosse: 'tipo de posse',

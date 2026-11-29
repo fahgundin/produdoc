@@ -46,6 +46,7 @@ export const NomeDoCampoSchema = z
     'atividades',
     'rendaAnualEstimada',
     'linhaDeCredito',
+    'objetivo',
     'membros',
   ])
   .openapi('NomeDoCampo');
@@ -75,6 +76,10 @@ export const VALOR_DE_ENTRADA_POR_CAMPO = {
   linhaDeCredito: z.string().trim().min(1).openapi({
     description: 'Linha de crédito pretendida (kebab-case); ajuda a escolher o modelo de checklist',
     example: 'pronaf-custeio',
+  }),
+  objetivo: z.string().trim().min(1).max(500).openapi({
+    description: 'O que a família quer fazer com o crédito, nas palavras dela',
+    example: 'quero comprar umas vacas de leite',
   }),
   membros: z.array(
     MembroEntradaSchema.extend({
@@ -117,6 +122,7 @@ export const DadosCadastraisSchema = z
     atividades: campo(VALOR_DE_SAIDA_POR_CAMPO.atividades).optional(),
     rendaAnualEstimada: campo(VALOR_DE_SAIDA_POR_CAMPO.rendaAnualEstimada).optional(),
     linhaDeCredito: campo(VALOR_DE_SAIDA_POR_CAMPO.linhaDeCredito).optional(),
+    objetivo: campo(VALOR_DE_SAIDA_POR_CAMPO.objetivo).optional(),
     membros: campo(VALOR_DE_SAIDA_POR_CAMPO.membros).optional(),
   })
   .openapi('DadosCadastrais', {
@@ -132,6 +138,7 @@ export const RegistrarDadoEntradaSchema = z
       VALOR_DE_ENTRADA_POR_CAMPO.areaHectares,
       VALOR_DE_ENTRADA_POR_CAMPO.rendaAnualEstimada,
       VALOR_DE_ENTRADA_POR_CAMPO.linhaDeCredito,
+      VALOR_DE_ENTRADA_POR_CAMPO.objetivo,
       VALOR_DE_ENTRADA_POR_CAMPO.tipoDePosse,
       VALOR_DE_ENTRADA_POR_CAMPO.atividades,
       VALOR_DE_ENTRADA_POR_CAMPO.membros,

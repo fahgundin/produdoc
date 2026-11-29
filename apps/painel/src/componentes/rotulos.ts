@@ -39,5 +39,6 @@ export const ROTULO_CAMPO: Record<NomeDoCampoDto, string> = {
   tipoDePosse: 'Tipo de posse',
   atividades: 'Atividades',
   rendaAnualEstimada: 'Renda anual estimada',
+  objetivo: 'O que quer fazer',
   membros: 'Membros da família',
 };

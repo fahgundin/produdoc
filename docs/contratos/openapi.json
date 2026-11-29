@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.3.0",
+    "version": "3.4.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -1215,6 +1215,107 @@
               "historico"
             ]
           },
+          "objetivo": {
+            "type": "object",
+            "properties": {
+              "valor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "O que a família quer fazer com o crédito, nas palavras dela",
+                "example": "quero comprar umas vacas de leite"
+              },
+              "origem": {
+                "$ref": "#/components/schemas/OrigemDoDado"
+              },
+              "confirmacao": {
+                "$ref": "#/components/schemas/Confirmacao"
+              },
+              "registradoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "confirmadoEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "precisaRevisao": {
+                "type": "boolean",
+                "description": "Extraído com confiança baixa: o intermediário deve conferir."
+              },
+              "evidenciaDeAudio": {
+                "type": "object",
+                "properties": {
+                  "transcricao": {
+                    "type": "string"
+                  },
+                  "audioDisponivel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "transcricao",
+                  "audioDisponivel"
+                ]
+              },
+              "perguntarNovamente": {
+                "type": "boolean"
+              },
+              "historico": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "valor": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500,
+                      "description": "O que a família quer fazer com o crédito, nas palavras dela",
+                      "example": "quero comprar umas vacas de leite"
+                    },
+                    "origem": {
+                      "$ref": "#/components/schemas/OrigemDoDado"
+                    },
+                    "confirmacao": {
+                      "$ref": "#/components/schemas/Confirmacao"
+                    },
+                    "registradoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "confirmadoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "precisaRevisao": {
+                      "type": "boolean",
+                      "description": "Extraído com confiança baixa: o intermediário deve conferir."
+                    },
+                    "substituidoEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "valor",
+                    "origem",
+                    "confirmacao",
+                    "registradoEm",
+                    "precisaRevisao",
+                    "substituidoEm"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "valor",
+              "origem",
+              "confirmacao",
+              "registradoEm",
+              "precisaRevisao",
+              "historico"
+            ]
+          },
           "membros": {
             "type": "object",
             "properties": {
@@ -1730,6 +1831,7 @@
           "atividades",
           "rendaAnualEstimada",
           "linhaDeCredito",
+          "objetivo",
           "membros"
         ]
       },
@@ -1912,6 +2014,13 @@
                 "minLength": 1,
                 "description": "Linha de crédito pretendida (kebab-case); ajuda a escolher o modelo de checklist",
                 "example": "pronaf-custeio"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "O que a família quer fazer com o crédito, nas palavras dela",
+                "example": "quero comprar umas vacas de leite"
               },
               {
                 "$ref": "#/components/schemas/TipoDePosse"

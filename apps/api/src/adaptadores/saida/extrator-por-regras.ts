@@ -247,7 +247,17 @@ const ASSUNTO_DO_CAMPO: Record<NomeDoCampo, RegExp> = {
   membros: /\b(filhos?|familia|pessoas|moram|esposa|mulher|marido)\b/,
   comunidade: /\b(comunidade|onde moro|lugar)\b/,
   linhaDeCredito: /\b(pronaf|linha de credito)\b/,
+  objetivo: /\b(objetivo|pretendo|financi\w+)\b/,
 };
+
+/** Quem fala quer ou precisa de algo, e diz o quê (#119). */
+const QUER =
+  /\b(quero|queria|queremos|pretendo|pretendemos|preciso|precisamos|precisando|gostaria|penso em|pensando em|sonho em)\b/;
+const O_QUE_FAZER =
+  /\b(comprar|fazer|construir|investir|financiar|financiamento|aumentar|ampliar|melhorar|plantar|criar|furar|reformar|montar|cercar|irrigar)\b/;
+/** Pedido sobre cadastro ou documento é atendimento, não objetivo do crédito. */
+const ASSUNTO_DE_ATENDIMENTO = /\b(car|caf|cadastro|documentos?|cpf|rg|cnh|escritura|ficha)\b/;
+const TAMANHO_MAXIMO_DO_OBJETIVO = 500;
 
 const PARENTES = new RegExp(
   String.raw`\b(minha\s+(?:esposa|mulher|filha|m[aã]e)|meu\s+(?:marido|esposo|filho|pai))\s+(?:chamad[oa]\s+|de nome\s+)?(?:(?:Dona|Seu|Dom|Sr|Sra|Senhor|Senhora)\.?\s+)?(\p{L}+)`,
@@ -310,6 +320,9 @@ export class ExtratorPorRegras implements ExtratorDeDados {
     if (membros) achadas.push(membros);
     const comunidade = this.comunidade(original, bruto, oracoes, trechoEntre);
     if (comunidade) achadas.push(comunidade);
+
+    const objetivo = this.objetivo(original, bruto, frases);
+    if (objetivo) achadas.push(objetivo);
 
     const pedidos = new Set(camposVazios);
     return {
@@ -422,6 +435,17 @@ export class ExtratorPorRegras implements ExtratorDeDados {
       Math.min(...achadas.values()),
       trechoEntre(ini, fim),
     );
+  }
+
+  private objetivo(original: string, bruto: string, frases: Faixa[]) {
+    for (const f of frases) {
+      const frase = bruto.slice(f.ini, f.fim);
+      if (!QUER.test(frase) || !O_QUE_FAZER.test(frase)) continue;
+      if (NEGA.test(frase) || TERCEIRO.test(frase) || ASSUNTO_DE_ATENDIMENTO.test(frase)) continue;
+      const dito = original.slice(f.ini, f.fim).trim().slice(0, TAMANHO_MAXIMO_DO_OBJETIVO);
+      return sugerir('objetivo', dito, MEDIA, dito);
+    }
+    return undefined;
   }
 
   private membros(original: string, bruto: string, trechoEntre: (i: number, f: number) => string) {
