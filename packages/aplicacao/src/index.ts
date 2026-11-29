@@ -53,6 +53,35 @@ export {
   type EntradaOrientarPendencia,
   type OrientacaoDaPendencia,
 } from './casos-de-uso/orientacoes';
+export type { RepositorioDeUnidades, FiltroDeUnidades } from './portas/repositorio-de-unidades';
+export {
+  SEM_REFERENCIA_DE_MUNICIPIOS,
+  type ReferenciaDeMunicipios,
+} from './portas/referencia-de-municipios';
+export {
+  SEM_BUSCA_DE_UNIDADES,
+  type BuscaDeUnidades,
+  type PedidoDeBuscaDeUnidades,
+  type UnidadeEncontrada,
+} from './portas/busca-de-unidades';
+export {
+  CadastrarUnidade,
+  AtualizarUnidade,
+  PublicarUnidade,
+  RetirarUnidade,
+  ListarUnidades,
+  ConsultarUnidade,
+  BuscarUnidadesExternas,
+  IndicadorDeUnidades,
+  IndicarUnidadesParaPendencia,
+  type EntradaCadastrarUnidade,
+  type EntradaAtualizarUnidade,
+  type EntradaRetirarUnidade,
+  type EntradaBuscarUnidadesExternas,
+  type EntradaIndicarUnidades,
+  type ResultadoDaBuscaExterna,
+  type IndicacaoDaPendencia,
+} from './casos-de-uso/unidades-de-atendimento';
 export {
   MontarChecklistDaFicha,
   AcrescentarItemAoChecklist,

@@ -2,6 +2,7 @@ import type {
   RepositorioDeFichas,
   RepositorioDeInstituicoes,
   RepositorioDeRequisitos,
+  RepositorioDeUnidades,
   RepositorioDeUsuarios,
   TrilhaDeAuditoria,
 } from '@produdoc/aplicacao';
@@ -12,6 +13,7 @@ import {
   ModeloDeChecklist,
   OrientacaoDeRegularizacao,
   Requisito,
+  UnidadeDeAtendimento,
   Usuario,
   catalogoInicialDeMT,
 } from '@produdoc/dominio';
@@ -25,6 +27,7 @@ export interface Persistencia {
   fichas: RepositorioDeFichas;
   catalogo: RepositorioDeRequisitos;
   instituicoes: RepositorioDeInstituicoes;
+  unidades: RepositorioDeUnidades;
   usuarios: RepositorioDeUsuarios;
   trilha: TrilhaDeAuditoria;
 }
@@ -572,6 +575,57 @@ export function contratoDaPersistencia(nome: string, preparar: () => Promise<Per
         expect(todas.map((i) => i.id)).toEqual(['a', 'b']);
         todas[0]!.alterar({ ...todas[0]!.foto(), nome: 'Mudou só aqui' }, t1);
         expect((await p.instituicoes.buscarPorId('a'))?.nome).toBe('Instituição a');
+      });
+    });
+
+    describe('RepositorioDeUnidades (#55)', () => {
+      const unidade = (id: string, requisitoId = 'caf') =>
+        UnidadeDeAtendimento.criar(
+          id,
+          {
+            nome: `Unidade ${id}`,
+            instituicao: 'Órgão de teste',
+            servicos: [{ requisitoId, descricao: 'Serviço de teste' }],
+            municipiosAtendidos: ['Poconé', 'Cáceres'],
+            endereco: { logradouro: 'Rua de teste, 1', municipio: 'Poconé' },
+            contatos: [{ tipo: 'telefone', valor: '(65) 0000-0000' }],
+            atendimentoRemoto: true,
+            agendamento: 'Por telefone',
+            coordenadas: { latitude: -16.25, longitude: -56.62 },
+            fonte: 'https://www.gov.br/',
+          },
+          { tipo: 'busca-externa', provedor: 'provedor de teste', consultadaEm: t0 },
+          t0,
+        );
+
+      it('guarda e devolve a unidade com origem, verificação, retirada e datas', async () => {
+        const u = unidade('u1');
+        u.publicar('adm-1', t1);
+        await p.unidades.salvar(u);
+        const lida = await p.unidades.buscarPorId('u1');
+        expect(lida?.foto()).toEqual(u.foto());
+        expect(lida?.foto().verificacao?.em).toEqual(t1);
+        const origem = lida?.foto().origem;
+        expect(origem?.tipo === 'busca-externa' && origem.consultadaEm).toEqual(t0);
+        u.retirar('Fechou', 'adm-1', t1);
+        await p.unidades.salvar(u);
+        expect((await p.unidades.buscarPorId('u1'))?.foto().retirada?.em).toEqual(t1);
+        expect(await p.unidades.buscarPorId('nada')).toBeUndefined();
+      });
+
+      it('lista por id, com filtros de situação e requisito, e devolve cópias', async () => {
+        const publicada = unidade('c');
+        publicada.publicar('adm-1', t1);
+        for (const u of [publicada, unidade('a', 'car'), unidade('b')]) await p.unidades.salvar(u);
+        const ids = async (f?: Parameters<RepositorioDeUnidades['listar']>[0]) =>
+          (await p.unidades.listar(f)).map((u) => u.id);
+        expect(await ids()).toEqual(['a', 'b', 'c']);
+        expect(await ids({ requisitoId: 'caf' })).toEqual(['b', 'c']);
+        expect(await ids({ situacao: 'publicada' })).toEqual(['c']);
+        expect(await ids({ situacao: 'publicada', requisitoId: 'car' })).toEqual([]);
+        const [a] = await p.unidades.listar();
+        a!.publicar('adm-1', t1);
+        expect((await p.unidades.buscarPorId('a'))?.situacao).toBe('a-verificar');
       });
     });
 

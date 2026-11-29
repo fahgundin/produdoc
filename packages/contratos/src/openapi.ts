@@ -42,6 +42,16 @@ import {
   VersaoHistoricaDaOrientacaoSchema,
 } from './orientacoes';
 import {
+  BuscaExternaDeUnidadesEntradaSchema,
+  DadosDaUnidadeEntradaSchema,
+  FiltroDeUnidadesSchema,
+  IndicacaoDeUnidadesSchema,
+  ListaDeUnidadesSchema,
+  ResultadoDaBuscaExternaSchema,
+  RetirarUnidadeEntradaSchema,
+  UnidadeDeAtendimentoSchema,
+} from './unidades-de-atendimento';
+import {
   AcrescentarItemEntradaSchema,
   AlterarItemEntradaSchema,
   AlterarSituacaoEntradaSchema,
@@ -91,7 +101,7 @@ import { ExportarFichaConsultaSchema, TIPO_DE_CONTEUDO_DA_EXPORTACAO } from './e
 import { z } from './zod';
 
 /** Versão do contrato. Mudança incompatível = major + ADR (docs/contratos/README.md). */
-export const VERSAO_DO_CONTRATO = '3.15.0';
+export const VERSAO_DO_CONTRATO = '3.16.0';
 
 const erro = (description: string) => ({
   description,
@@ -1010,6 +1020,134 @@ export function gerarDocumentoOpenApi(): DocumentoOpenApi {
       200: {
         description: 'Orientação publicada (com a versão) ou sem orientação confiável',
         content: { 'application/json': { schema: OrientacaoDaPendenciaSchema } },
+      },
+      404: erro('FICHA_NAO_ENCONTRADA ou ITEM_NAO_ENCONTRADO'),
+    },
+  });
+
+  // ---- Unidades de atendimento (#55; global, só o administrador escreve) ----
+  const IdDaUnidade = z.object({ id: z.string() });
+  const respostaDaUnidade = (description: string) => ({
+    description,
+    content: { 'application/json': { schema: UnidadeDeAtendimentoSchema } },
+  });
+  const ERROS_DA_UNIDADE =
+    'FONTE_OBRIGATORIA, FONTE_INVALIDA, SERVICO_OBRIGATORIO, SERVICO_REPETIDO, MUNICIPIOS_OBRIGATORIOS, ' +
+    'MUNICIPIO_INVALIDO, ENDERECO_OBRIGATORIO, CONTATO_INVALIDO, COORDENADAS_INVALIDAS ou outra entrada inválida';
+
+  r.registerPath({
+    method: 'get',
+    path: '/unidades-de-atendimento',
+    tags: ['Painel'],
+    summary: 'Unidades de atendimento do catálogo (a verificar, publicadas e retiradas)',
+    request: { query: FiltroDeUnidadesSchema },
+    responses: {
+      200: {
+        description: 'Lista por id',
+        content: { 'application/json': { schema: ListaDeUnidadesSchema } },
+      },
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/unidades-de-atendimento',
+    tags: ['Painel'],
+    summary:
+      'Cadastra uma unidade a verificar (só administrador); só é indicada depois de publicada',
+    request: { body: corpo(DadosDaUnidadeEntradaSchema) },
+    responses: {
+      201: respostaDaUnidade('Cadastrada'),
+      403: erro('ACESSO_NEGADO'),
+      404: erro('REQUISITO_NAO_ENCONTRADO'),
+      422: erro(ERROS_DA_UNIDADE),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/unidades-de-atendimento/busca-externa',
+    tags: ['Painel'],
+    summary:
+      'Procura unidades em fonte externa (só administrador); o que vier fica a verificar, com origem e data',
+    request: { body: corpo(BuscaExternaDeUnidadesEntradaSchema) },
+    responses: {
+      200: {
+        description: 'Resultado da busca; falha da fonte não muda o catálogo',
+        content: { 'application/json': { schema: ResultadoDaBuscaExternaSchema } },
+      },
+      403: erro('ACESSO_NEGADO'),
+      404: erro('REQUISITO_NAO_ENCONTRADO'),
+      422: erro('MUNICIPIO_INVALIDO'),
+    },
+  });
+
+  r.registerPath({
+    method: 'get',
+    path: '/unidades-de-atendimento/{id}',
+    tags: ['Painel'],
+    summary: 'Uma unidade de atendimento',
+    request: { params: IdDaUnidade },
+    responses: {
+      200: respostaDaUnidade('Unidade'),
+      404: erro('UNIDADE_NAO_ENCONTRADA'),
+    },
+  });
+
+  r.registerPath({
+    method: 'put',
+    path: '/unidades-de-atendimento/{id}',
+    tags: ['Painel'],
+    summary: 'Troca os dados (só administrador); a unidade volta a verificar até nova publicação',
+    request: { params: IdDaUnidade, body: corpo(DadosDaUnidadeEntradaSchema) },
+    responses: {
+      200: respostaDaUnidade('Unidade'),
+      403: erro('ACESSO_NEGADO'),
+      404: erro('UNIDADE_NAO_ENCONTRADA ou REQUISITO_NAO_ENCONTRADO'),
+      422: erro(`${ERROS_DA_UNIDADE} ou UNIDADE_RETIRADA`),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/unidades-de-atendimento/{id}/publicacao',
+    tags: ['Painel'],
+    summary:
+      'Publica a unidade a verificar (só administrador); quem publica fica como quem conferiu na fonte',
+    request: { params: IdDaUnidade },
+    responses: {
+      200: respostaDaUnidade('Unidade'),
+      403: erro('ACESSO_NEGADO'),
+      404: erro('UNIDADE_NAO_ENCONTRADA'),
+      422: erro('UNIDADE_NAO_ESTA_A_VERIFICAR'),
+    },
+  });
+
+  r.registerPath({
+    method: 'post',
+    path: '/unidades-de-atendimento/{id}/retirada',
+    tags: ['Painel'],
+    summary: 'Tira a unidade das indicações (só administrador); o registro fica',
+    request: { params: IdDaUnidade, body: corpo(RetirarUnidadeEntradaSchema) },
+    responses: {
+      200: respostaDaUnidade('Unidade'),
+      403: erro('ACESSO_NEGADO'),
+      404: erro('UNIDADE_NAO_ENCONTRADA'),
+      422: erro('MOTIVO_OBRIGATORIO ou UNIDADE_RETIRADA'),
+    },
+  });
+
+  r.registerPath({
+    method: 'get',
+    path: '/fichas/{id}/checklist/itens/{itemId}/unidades-de-atendimento',
+    tags: ['Painel'],
+    summary:
+      'Onde resolver a pendência: poucas unidades publicadas para o município confirmado da ficha, com proximidade quando calculável',
+    request: { params: IdDaFicha.extend({ itemId: z.string() }) },
+    responses: {
+      200: {
+        description: 'Unidades, pedido de município ou encaminhamento humano',
+        content: { 'application/json': { schema: IndicacaoDeUnidadesSchema } },
       },
       404: erro('FICHA_NAO_ENCONTRADA ou ITEM_NAO_ENCONTRADO'),
     },

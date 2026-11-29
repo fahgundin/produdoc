@@ -169,6 +169,29 @@ nem `municipios`). É conteúdo curado por uma pessoa, com **fonte** (link http/
   Com orientação, `orientacaoId` + `versao.versao` identificam o conteúdo entregue. Item avulso não tem
   orientação (`requisitoId: null`).
 
+### Unidades de atendimento (v3.16.0, compatível, #55)
+
+Onde a família resolve a pendência de um requisito: nome, órgão/instituição, serviços (cada um ligado a um
+requisito do catálogo), municípios de MT atendidos, endereço, contatos, atendimento remoto, agendamento
+(nulo = não se sabe), coordenadas (opcionais) e **fonte** obrigatória. Detalhes em
+[`docs/integracoes/unidades-de-atendimento.md`](../integracoes/unidades-de-atendimento.md).
+
+- Escrita e busca externa só pelo administrador (senão 403 `ACESSO_NEGADO`); leitura por qualquer
+  intermediário.
+- `POST /unidades-de-atendimento` cria `a-verificar` (requisito inexistente: 404). `PUT .../{id}` troca os
+  dados e volta a `a-verificar`. `POST .../{id}/publicacao` publica (quem publica fica em `verificacao`);
+  `POST .../{id}/retirada` (`{ "motivo": "..." }`) retira.
+- `POST /unidades-de-atendimento/busca-externa` (`requisitoId`, `municipio`): `nao-configurada` (sem
+  provedor, padrão), `indisponivel` (fonte falhou, nada gravado) ou `concluida` com as `novas` (sempre
+  `a-verificar`, `origem: busca-externa` com provedor e data), `repetidas` e `invalidas`.
+- `GET /fichas/{id}/checklist/itens/{itemId}/unidades-de-atendimento` (visibilidade da ficha; entra na
+  trilha como `visualizou`): `municipio-necessario` (`ausente`, `nao-confirmado`, `nao-reconhecido`),
+  `sem-unidade` (`encaminhamento: "humano"`; também em item avulso, com `requisitoId: null`) ou `unidades`
+  com até 3 `opcoes` (serviço, endereço, contato, fonte, `verificadaEm`, `atendeOMunicipio` e `distancia`),
+  `haOpcaoLocal`, `proximidade` (`calculada`, `parcial`, `nao-calculada`) e a `referencia` usada.
+  `distancia` é sempre `tipo: "linha-reta"` até a sede municipal, nunca distância por estrada nem tempo de
+  viagem; nula quando não dá para calcular.
+
 ### Acompanhamento do cadastro
 
 `FichaResumo` traz `etapa`, `instituicaoId`, `intermediarioId` e `aguardandoResposta`; `FichaDetalhe` traz

@@ -10,6 +10,19 @@ import {
   ReencaminharLead,
   RotearLead,
   type LocalizadorDeMunicipio,
+  type BuscaDeUnidades,
+  type ReferenciaDeMunicipios,
+  type RepositorioDeUnidades,
+  SEM_BUSCA_DE_UNIDADES,
+  CadastrarUnidade,
+  AtualizarUnidade,
+  PublicarUnidade,
+  RetirarUnidade,
+  ListarUnidades,
+  ConsultarUnidade,
+  BuscarUnidadesExternas,
+  IndicadorDeUnidades,
+  IndicarUnidadesParaPendencia,
   type RepositorioDeInstituicoes,
   AlterarAcaoDeRegularizacao,
   ConsultarAndamentoDasAcoes,
@@ -119,6 +132,8 @@ import { rotasDeFichas } from './adaptadores/entrada/http/rotas-fichas';
 import { rotasDeLeads } from './adaptadores/entrada/http/rotas-leads';
 import { rotasDeInstituicoes } from './adaptadores/entrada/http/rotas-instituicoes';
 import { LocalizadorPorSedeMunicipal } from './adaptadores/saida/localizacao/localizador-por-sede';
+import { ReferenciaPorSedeMunicipal } from './adaptadores/saida/localizacao/referencia-por-sede';
+import { rotasDasUnidades } from './adaptadores/entrada/http/rotas-unidades';
 import { registrarResultado, rotasDoWhatsApp } from './adaptadores/entrada/http/rotas-whatsapp';
 import { exigirSessao, rotasDeSessao } from './adaptadores/entrada/http/sessao';
 import { GeradorDeCsv } from './adaptadores/saida/exportacao/csv';
@@ -137,6 +152,7 @@ import {
   RelogioDoSistema,
   RepositorioDeFichasEmMemoria,
   RepositorioDeInstituicoesEmMemoria,
+  RepositorioDeUnidadesEmMemoria,
   RepositorioDeRequisitosEmMemoria,
   RepositorioDeUsuariosEmMemoria,
   TrilhaDeAuditoriaEmMemoria,
@@ -296,6 +312,12 @@ export interface Dependencias {
   instituicoes: RepositorioDeInstituicoes;
   /** Coordenada do WhatsApp → município (#27). */
   localizador: LocalizadorDeMunicipio;
+  /** Unidades de atendimento onde resolver as pendências (#55). */
+  unidades: RepositorioDeUnidades;
+  /** Ponto de cada município para medir a proximidade das unidades (#55). */
+  referenciaDeMunicipios: ReferenciaDeMunicipios;
+  /** Busca de unidades em fonte externa (#55); nenhum provedor adotado por padrão. */
+  buscaDeUnidades: BuscaDeUnidades;
   usuarios: RepositorioDeUsuarios;
   trilha: TrilhaDeAuditoria;
   cifrador: CifradorDeSenha;
@@ -531,6 +553,9 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     requisitos: new RepositorioDeRequisitosEmMemoria(),
     instituicoes: new RepositorioDeInstituicoesEmMemoria(),
     localizador: new LocalizadorPorSedeMunicipal(),
+    unidades: new RepositorioDeUnidadesEmMemoria(),
+    referenciaDeMunicipios: new ReferenciaPorSedeMunicipal(),
+    buscaDeUnidades: SEM_BUSCA_DE_UNIDADES,
     usuarios: new RepositorioDeUsuariosEmMemoria(),
     trilha: new TrilhaDeAuditoriaEmMemoria(),
     cifrador: new CifradorScrypt(),
@@ -559,7 +584,7 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
     log: true,
     debug: { habilitado: false, painelUrl: 'http://localhost:5173' },
     diagnosticoDaPersistencia: {
-      porta: 'persistência (fichas, catálogo, instituições, usuários, trilha)',
+      porta: 'persistência (fichas, catálogo, instituições, unidades, usuários, trilha)',
       adaptador: 'memória',
       tipo: 'simulado',
       observacao: 'Sem DATABASE_URL: os dados se perdem ao reiniciar',
@@ -728,6 +753,25 @@ export function montarApp(sobrescritas: Partial<Dependencias> = {}) {
       orientarPendencia: new OrientarPendenciaDaFicha(
         acesso,
         new OrientadorDePendencias(d.requisitos),
+      ),
+    });
+    rotasDasUnidades(painel, {
+      cadastrarUnidade: new CadastrarUnidade(d.unidades, d.requisitos, d.ids, d.relogio),
+      atualizarUnidade: new AtualizarUnidade(d.unidades, d.requisitos, d.relogio),
+      publicarUnidade: new PublicarUnidade(d.unidades, d.relogio),
+      retirarUnidade: new RetirarUnidade(d.unidades, d.relogio),
+      listarUnidades: new ListarUnidades(d.unidades),
+      consultarUnidade: new ConsultarUnidade(d.unidades),
+      buscarUnidadesExternas: new BuscarUnidadesExternas(
+        d.buscaDeUnidades,
+        d.unidades,
+        d.requisitos,
+        d.ids,
+        d.relogio,
+      ),
+      indicarUnidades: new IndicarUnidadesParaPendencia(
+        acesso,
+        new IndicadorDeUnidades(d.unidades, d.referenciaDeMunicipios),
       ),
     });
   });

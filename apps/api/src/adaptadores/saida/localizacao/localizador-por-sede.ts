@@ -1,4 +1,5 @@
 import type { LocalizadorDeMunicipio } from '@produdoc/aplicacao';
+import { distanciaEmLinhaRetaKm } from '@produdoc/dominio';
 import { SEDES_MUNICIPAIS_DE_MT } from './sedes-municipais-mt';
 
 /** Retângulo que contém Mato Grosso, com folga: fora dele a coordenada não é de MT. */
@@ -6,17 +7,9 @@ const LIMITES_DE_MT = { latMin: -18.1, latMax: -7.3, lonMin: -61.7, lonMax: -50.
 /** Mais longe que isso da sede mais próxima, não se arrisca um município. */
 export const DISTANCIA_MAXIMA_KM = 150;
 
-const RAIO_DA_TERRA_KM = 6371;
-const rad = (graus: number) => (graus * Math.PI) / 180;
-
 /** Distância em linha reta (haversine), em km. */
-export function distanciaKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const dLat = rad(lat2 - lat1);
-  const dLon = rad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 2 * RAIO_DA_TERRA_KM * Math.asin(Math.sqrt(a));
-}
+export const distanciaKm = (lat1: number, lon1: number, lat2: number, lon2: number): number =>
+  distanciaEmLinhaRetaKm({ latitude: lat1, longitude: lon1 }, { latitude: lat2, longitude: lon2 });
 
 /**
  * Município pela **sede municipal mais próxima** (#27), sem rede e sem guardar nada. É aproximado:

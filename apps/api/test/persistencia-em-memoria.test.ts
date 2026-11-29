@@ -4,6 +4,7 @@ import {
   RepositorioDeFichasEmMemoria,
   RepositorioDeInstituicoesEmMemoria,
   RepositorioDeRequisitosEmMemoria,
+  RepositorioDeUnidadesEmMemoria,
   RepositorioDeUsuariosEmMemoria,
   TrilhaDeAuditoriaEmMemoria,
 } from '@produdoc/aplicacao/testes';
@@ -14,6 +15,7 @@ contratoDaPersistencia('em memória', async () => ({
   fichas: new RepositorioDeFichasEmMemoria(),
   catalogo: new RepositorioDeRequisitosEmMemoria(),
   instituicoes: new RepositorioDeInstituicoesEmMemoria(),
+  unidades: new RepositorioDeUnidadesEmMemoria(),
   usuarios: new RepositorioDeUsuariosEmMemoria(),
   trilha: new TrilhaDeAuditoriaEmMemoria(),
 }));

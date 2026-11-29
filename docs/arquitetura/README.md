@@ -80,6 +80,14 @@ Testes (`*.test.ts`) do núcleo podem importar `vitest`.
   versão nova) e só ela é usada. `selecionarOrientacao` fica com a mais específica para o perfil e a região;
   ausência ou conflito devolvem "sem orientação confiável" para encaminhar a uma pessoa. Guardadas pela
   mesma porta do catálogo (`RepositorioDeRequisitos`).
+- **Unidades de atendimento** (`dominio/src/atendimento/unidade-de-atendimento.ts`, #55): onde resolver
+  a pendência de um requisito, com municípios atendidos, endereço, contato, atendimento remoto, agendamento,
+  coordenadas opcionais e **fonte obrigatória**. Situações `a-verificar` → `publicada` → `retirada`; só a
+  publicada é indicada e mudar dados volta a `a-verificar`. `indicarUnidades` escolhe até 3 opções para o
+  município **confirmado** da ficha (quem atende o município antes; sem nenhuma, alternativas pela
+  distância em linha reta à sede municipal, porta `ReferenciaDeMunicipios`). Porta própria
+  (`RepositorioDeUnidades`); busca em fonte externa pela porta `BuscaDeUnidades` (sem provedor no MVP),
+  sempre como `a-verificar`. Ver `docs/integracoes/unidades-de-atendimento.md`.
 - **Seed**: `catalogoInicialDeMT` transforma os 7 documentos antigos no modelo inicial de MT
   (`CarregarCatalogoInicial`, idempotente).
 - **Acompanhamento** (`acompanhamento.ts`): etapa da ficha, atribuição (instituição e intermediário) e

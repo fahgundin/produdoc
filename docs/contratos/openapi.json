@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Produdoc API",
-    "version": "3.15.0",
+    "version": "3.16.0",
     "description": "API da ficha da família agricultora. Gerado de packages/contratos — não edite à mão."
   },
   "components": {
@@ -4569,6 +4569,733 @@
           }
         ],
         "description": "Orientação publicada que vale para o perfil e a região da ficha. Sem conteúdo publicado aplicável, ou com duas orientações igualmente específicas (conflito), não há orientação confiável: encaminhar a uma pessoa."
+      },
+      "ListaDeUnidades": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnidadeDeAtendimento"
+            }
+          }
+        },
+        "required": [
+          "itens"
+        ]
+      },
+      "UnidadeDeAtendimento": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "situacao": {
+            "$ref": "#/components/schemas/SituacaoDaUnidade"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "instituicao": {
+            "type": "string"
+          },
+          "servicos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requisitoId": {
+                  "type": "string",
+                  "example": "caf"
+                },
+                "descricao": {
+                  "type": "string",
+                  "example": "Emissão do CAF"
+                }
+              },
+              "required": [
+                "requisitoId",
+                "descricao"
+              ]
+            },
+            "minItems": 1
+          },
+          "municipiosAtendidos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "endereco": {
+            "type": "object",
+            "properties": {
+              "logradouro": {
+                "type": "string"
+              },
+              "municipio": {
+                "type": "string",
+                "description": "Município de MT onde fica a unidade"
+              }
+            },
+            "required": [
+              "logradouro",
+              "municipio"
+            ]
+          },
+          "contatos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tipo": {
+                  "$ref": "#/components/schemas/TipoDeContato"
+                },
+                "valor": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tipo",
+                "valor"
+              ]
+            }
+          },
+          "atendimentoRemoto": {
+            "type": "boolean"
+          },
+          "agendamento": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nulo = não se sabe"
+          },
+          "coordenadas": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude"
+            ]
+          },
+          "fonte": {
+            "type": "string",
+            "description": "Link consultável (http/https) de onde a informação saiu. Obrigatório.",
+            "example": "https://www.gov.br/"
+          },
+          "origem": {
+            "$ref": "#/components/schemas/OrigemDaUnidade"
+          },
+          "verificacao": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "por": {
+                "type": "string"
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "por",
+              "em"
+            ],
+            "description": "Quem conferiu na fonte e publicou, e quando"
+          },
+          "retirada": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "por": {
+                "type": "string"
+              },
+              "em": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "motivo": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "por",
+              "em",
+              "motivo"
+            ]
+          },
+          "criadaEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "atualizadaEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "situacao",
+          "nome",
+          "instituicao",
+          "servicos",
+          "municipiosAtendidos",
+          "endereco",
+          "contatos",
+          "atendimentoRemoto",
+          "agendamento",
+          "coordenadas",
+          "fonte",
+          "origem",
+          "verificacao",
+          "retirada",
+          "criadaEm",
+          "atualizadaEm"
+        ]
+      },
+      "SituacaoDaUnidade": {
+        "type": "string",
+        "enum": [
+          "a-verificar",
+          "publicada",
+          "retirada"
+        ],
+        "description": "Só a unidade publicada (verificada por uma pessoa) é indicada."
+      },
+      "TipoDeContato": {
+        "type": "string",
+        "enum": [
+          "telefone",
+          "whatsapp",
+          "email",
+          "site"
+        ]
+      },
+      "OrigemDaUnidade": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "cadastro"
+                ]
+              },
+              "por": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "por"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "busca-externa"
+                ]
+              },
+              "provedor": {
+                "type": "string"
+              },
+              "consultadaEm": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "tipo",
+              "provedor",
+              "consultadaEm"
+            ]
+          }
+        ]
+      },
+      "DadosDaUnidadeEntrada": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "instituicao": {
+            "type": "string",
+            "description": "Órgão ou instituição responsável"
+          },
+          "servicos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requisitoId": {
+                  "type": "string",
+                  "example": "caf"
+                },
+                "descricao": {
+                  "type": "string",
+                  "example": "Emissão do CAF"
+                }
+              },
+              "required": [
+                "requisitoId",
+                "descricao"
+              ]
+            },
+            "description": "Ao menos um; cada requisito do catálogo aparece uma vez"
+          },
+          "municipiosAtendidos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Municípios de MT atendidos"
+          },
+          "endereco": {
+            "type": "object",
+            "properties": {
+              "logradouro": {
+                "type": "string"
+              },
+              "municipio": {
+                "type": "string",
+                "description": "Município de MT onde fica a unidade"
+              }
+            },
+            "required": [
+              "logradouro",
+              "municipio"
+            ]
+          },
+          "contatos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tipo": {
+                  "$ref": "#/components/schemas/TipoDeContato"
+                },
+                "valor": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tipo",
+                "valor"
+              ]
+            }
+          },
+          "atendimentoRemoto": {
+            "type": "boolean"
+          },
+          "agendamento": {
+            "type": "string",
+            "description": "Como agendar, quando se sabe. Ausente = não se sabe."
+          },
+          "coordenadas": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude"
+            ],
+            "description": "Conferidas na fonte. Sem elas, a proximidade não é calculada."
+          },
+          "fonte": {
+            "type": "string",
+            "description": "Link consultável (http/https) de onde a informação saiu. Obrigatório.",
+            "example": "https://www.gov.br/"
+          }
+        },
+        "required": [
+          "nome",
+          "instituicao",
+          "servicos",
+          "municipiosAtendidos",
+          "endereco",
+          "fonte"
+        ]
+      },
+      "ResultadoDaBuscaExterna": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "nao-configurada"
+                ]
+              }
+            },
+            "required": [
+              "tipo"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "indisponivel"
+                ]
+              },
+              "provedor": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tipo",
+              "provedor"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "concluida"
+                ]
+              },
+              "provedor": {
+                "type": "string"
+              },
+              "consultadaEm": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "novas": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UnidadeDeAtendimento"
+                },
+                "description": "Gravadas \"a verificar\": só viram indicação depois de publicadas"
+              },
+              "repetidas": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "invalidas": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "tipo",
+              "provedor",
+              "consultadaEm",
+              "novas",
+              "repetidas",
+              "invalidas"
+            ]
+          }
+        ],
+        "description": "Sem provedor adotado, nada é consultado. Fonte indisponível não muda o catálogo revisado."
+      },
+      "BuscaExternaDeUnidadesEntrada": {
+        "type": "object",
+        "properties": {
+          "requisitoId": {
+            "type": "string"
+          },
+          "municipio": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "requisitoId",
+          "municipio"
+        ]
+      },
+      "RetirarUnidadeEntrada": {
+        "type": "object",
+        "properties": {
+          "motivo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "motivo"
+        ]
+      },
+      "IndicacaoDeUnidades": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "municipio-necessario"
+                ]
+              },
+              "requisitoId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "motivo": {
+                "type": "string",
+                "enum": [
+                  "ausente",
+                  "nao-confirmado",
+                  "nao-reconhecido"
+                ]
+              }
+            },
+            "required": [
+              "tipo",
+              "requisitoId",
+              "motivo"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "sem-unidade"
+                ]
+              },
+              "requisitoId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Nulo em item avulso"
+              },
+              "encaminhamento": {
+                "type": "string",
+                "enum": [
+                  "humano"
+                ]
+              }
+            },
+            "required": [
+              "tipo",
+              "requisitoId",
+              "encaminhamento"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "unidades"
+                ]
+              },
+              "requisitoId": {
+                "type": "string"
+              },
+              "municipio": {
+                "type": "string"
+              },
+              "haOpcaoLocal": {
+                "type": "boolean",
+                "description": "Falso: nenhuma unidade atende o município; as opções são alternativas"
+              },
+              "proximidade": {
+                "type": "string",
+                "enum": [
+                  "calculada",
+                  "parcial",
+                  "nao-calculada"
+                ]
+              },
+              "referencia": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "descricao": {
+                    "type": "string"
+                  },
+                  "fonte": {
+                    "type": "string",
+                    "description": "Link consultável (http/https) de onde a informação saiu. Obrigatório.",
+                    "example": "https://www.gov.br/"
+                  }
+                },
+                "required": [
+                  "descricao",
+                  "fonte"
+                ]
+              },
+              "opcoes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "unidadeId": {
+                      "type": "string"
+                    },
+                    "nome": {
+                      "type": "string"
+                    },
+                    "instituicao": {
+                      "type": "string"
+                    },
+                    "servico": {
+                      "type": "string"
+                    },
+                    "endereco": {
+                      "type": "object",
+                      "properties": {
+                        "logradouro": {
+                          "type": "string"
+                        },
+                        "municipio": {
+                          "type": "string",
+                          "description": "Município de MT onde fica a unidade"
+                        }
+                      },
+                      "required": [
+                        "logradouro",
+                        "municipio"
+                      ]
+                    },
+                    "contatos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tipo": {
+                            "$ref": "#/components/schemas/TipoDeContato"
+                          },
+                          "valor": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "tipo",
+                          "valor"
+                        ]
+                      }
+                    },
+                    "atendimentoRemoto": {
+                      "type": "boolean"
+                    },
+                    "agendamento": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "fonte": {
+                      "type": "string",
+                      "description": "Link consultável (http/https) de onde a informação saiu. Obrigatório.",
+                      "example": "https://www.gov.br/"
+                    },
+                    "verificadaEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "atendeOMunicipio": {
+                      "type": "boolean"
+                    },
+                    "distancia": {
+                      "$ref": "#/components/schemas/DistanciaAproximada"
+                    }
+                  },
+                  "required": [
+                    "unidadeId",
+                    "nome",
+                    "instituicao",
+                    "servico",
+                    "endereco",
+                    "contatos",
+                    "atendimentoRemoto",
+                    "agendamento",
+                    "fonte",
+                    "verificadaEm",
+                    "atendeOMunicipio",
+                    "distancia"
+                  ]
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "tipo",
+              "requisitoId",
+              "municipio",
+              "haOpcaoLocal",
+              "proximidade",
+              "referencia",
+              "opcoes"
+            ]
+          }
+        ],
+        "description": "Poucas unidades publicadas que prestam o serviço do requisito para o município confirmado da ficha. Sem município confirmado, pedir esclarecimento; sem unidade, encaminhar a uma pessoa."
+      },
+      "DistanciaAproximada": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "km": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "linha-reta"
+            ]
+          },
+          "referencia": {
+            "type": "string",
+            "example": "sede municipal de Poconé"
+          }
+        },
+        "required": [
+          "km",
+          "tipo",
+          "referencia"
+        ],
+        "description": "Nula quando a unidade não tem coordenadas ou o município não tem referência"
       },
       "AvaliacaoAmbiental": {
         "type": "object",
@@ -9489,6 +10216,565 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OrientacaoDaPendencia"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FICHA_NAO_ENCONTRADA ou ITEM_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/unidades-de-atendimento": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Unidades de atendimento do catálogo (a verificar, publicadas e retiradas)",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/SituacaoDaUnidade"
+            },
+            "required": false,
+            "description": "Só a unidade publicada (verificada por uma pessoa) é indicada.",
+            "name": "situacao",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "requisitoId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista por id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeUnidades"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Cadastra uma unidade a verificar (só administrador); só é indicada depois de publicada",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDaUnidadeEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cadastrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnidadeDeAtendimento"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUISITO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "FONTE_OBRIGATORIA, FONTE_INVALIDA, SERVICO_OBRIGATORIO, SERVICO_REPETIDO, MUNICIPIOS_OBRIGATORIOS, MUNICIPIO_INVALIDO, ENDERECO_OBRIGATORIO, CONTATO_INVALIDO, COORDENADAS_INVALIDAS ou outra entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/unidades-de-atendimento/busca-externa": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Procura unidades em fonte externa (só administrador); o que vier fica a verificar, com origem e data",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuscaExternaDeUnidadesEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado da busca; falha da fonte não muda o catálogo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDaBuscaExterna"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUISITO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MUNICIPIO_INVALIDO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/unidades-de-atendimento/{id}": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Uma unidade de atendimento",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unidade",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnidadeDeAtendimento"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "UNIDADE_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Troca os dados (só administrador); a unidade volta a verificar até nova publicação",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDaUnidadeEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Unidade",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnidadeDeAtendimento"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "UNIDADE_NAO_ENCONTRADA ou REQUISITO_NAO_ENCONTRADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "FONTE_OBRIGATORIA, FONTE_INVALIDA, SERVICO_OBRIGATORIO, SERVICO_REPETIDO, MUNICIPIOS_OBRIGATORIOS, MUNICIPIO_INVALIDO, ENDERECO_OBRIGATORIO, CONTATO_INVALIDO, COORDENADAS_INVALIDAS ou outra entrada inválida ou UNIDADE_RETIRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/unidades-de-atendimento/{id}/publicacao": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Publica a unidade a verificar (só administrador); quem publica fica como quem conferiu na fonte",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unidade",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnidadeDeAtendimento"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "UNIDADE_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "UNIDADE_NAO_ESTA_A_VERIFICAR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/unidades-de-atendimento/{id}/retirada": {
+      "post": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Tira a unidade das indicações (só administrador); o registro fica",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetirarUnidadeEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Unidade",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnidadeDeAtendimento"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SESSAO_INVALIDA: sem sessão ou sessão vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACESSO_NEGADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "UNIDADE_NAO_ENCONTRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MOTIVO_OBRIGATORIO ou UNIDADE_RETIRADA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fichas/{id}/checklist/itens/{itemId}/unidades-de-atendimento": {
+      "get": {
+        "tags": [
+          "Painel"
+        ],
+        "summary": "Onde resolver a pendência: poucas unidades publicadas para o município confirmado da ficha, com proximidade quando calculável",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "itemId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unidades, pedido de município ou encaminhamento humano",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicacaoDeUnidades"
                 }
               }
             }
