@@ -1,11 +1,13 @@
 import type {
   RepositorioDeFichas,
+  RepositorioDeInstituicoes,
   RepositorioDeRequisitos,
   RepositorioDeUsuarios,
   TrilhaDeAuditoria,
 } from '@produdoc/aplicacao';
 import {
   FichaFamilia,
+  Instituicao,
   type FotoDaFicha,
   ModeloDeChecklist,
   Requisito,
@@ -21,6 +23,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 export interface Persistencia {
   fichas: RepositorioDeFichas;
   catalogo: RepositorioDeRequisitos;
+  instituicoes: RepositorioDeInstituicoes;
   usuarios: RepositorioDeUsuarios;
   trilha: TrilhaDeAuditoria;
 }
@@ -139,6 +142,34 @@ export function contratoDaPersistencia(nome: string, preparar: () => Promise<Per
         expect(lida?.foto()).toEqual(f.foto());
         expect(lida?.dados.campo('membros')?.valor[0]?.cpf?.valor).toBe('52998224725');
         expect(lida?.eventos.at(-1)?.em).toBeInstanceOf(Date);
+      });
+
+      it('guarda o roteamento (#27): município do agricultor, localização, convite, pergunta e motivo', async () => {
+        const f = ficha('rota', '65999990077', { municipio: '' });
+        f.informarMunicipio('caceres', 'localizacao', t0);
+        f.registrarLocalizacao(-16.07, -57.68, t0);
+        f.registrarConvite('PD-COOP01', t0);
+        f.mudarEtapa('em-validacao', 'sistema', t1);
+        f.mudarEtapa('novo-lead', 'sistema', t1);
+        f.perguntarInstituicao(['a', 'b'], t1);
+        await p.fichas.salvar(f);
+        const lida = (await p.fichas.buscarPorId('rota'))!;
+        expect(lida.foto()).toEqual(f.foto());
+        expect(lida.localizacao?.em).toBeInstanceOf(Date);
+        expect(lida.convite?.em).toBeInstanceOf(Date);
+        expect((await p.fichas.listar({ municipio: 'Cáceres' })).map((x) => x.id)).toEqual([
+          'rota',
+        ]);
+
+        lida.rotear({ instituicaoId: 'a' }, 'citacao', t1, 'Escolha do agricultor');
+        expect(await p.fichas.salvarLead(lida, undefined)).toBe(true);
+        const roteada = (await p.fichas.buscarPorId('rota'))!;
+        expect(roteada.instituicaoId).toBe('a');
+        expect(roteada.escolhaDeInstituicao).toEqual([]);
+        expect(roteada.eventos.at(-1)).toMatchObject({
+          tipo: 'ficha-atribuida',
+          motivo: 'citacao',
+        });
       });
 
       it('guarda os eventos da linha do tempo: id da mensagem, CPF mascarado, tipos e quem respondeu', async () => {
@@ -437,6 +468,48 @@ export function contratoDaPersistencia(nome: string, preparar: () => Promise<Per
           expect(await ids({ situacao: 'ativo' })).toEqual(['m2']);
           expect(await ids({ uf: 'PA', situacao: 'inativo' })).toEqual([]);
         });
+      });
+    });
+
+    describe('RepositorioDeInstituicoes (#27)', () => {
+      const instituicao = (id: string, codigo: string) =>
+        Instituicao.criar(
+          id,
+          {
+            nome: `Instituição ${id}`,
+            tipo: 'cooperativa-de-credito',
+            municipios: ['Poconé', 'Cáceres'],
+            apelidos: ['a cooperativa'],
+            intermediarios: [
+              { nome: 'Técnica Exemplo', apelidos: ['dona Exemplo'], usuarioId: 'u1' },
+            ],
+          },
+          codigo,
+          t0,
+        );
+
+      it('guarda, busca por id e pelo código de convite, e atualiza', async () => {
+        const i = instituicao('coop-1', 'PD-COOP01');
+        await p.instituicoes.salvar(i);
+        expect((await p.instituicoes.buscarPorId('coop-1'))?.foto()).toEqual(i.foto());
+        expect((await p.instituicoes.buscarPorCodigo('PD-COOP01'))?.id).toBe('coop-1');
+        expect(await p.instituicoes.buscarPorCodigo('PD-NADA00')).toBeUndefined();
+        expect(await p.instituicoes.buscarPorId('nada')).toBeUndefined();
+        i.alterar({ ...i.foto(), nome: 'Novo nome', municipios: ['Sinop'] }, t1);
+        await p.instituicoes.salvar(i);
+        const lida = await p.instituicoes.buscarPorId('coop-1');
+        expect(lida?.nome).toBe('Novo nome');
+        expect(lida?.atualizadaEm).toEqual(t1);
+        expect(lida?.codigoDeConvite).toBe('PD-COOP01');
+      });
+
+      it('lista por id e devolve cópias independentes', async () => {
+        await p.instituicoes.salvar(instituicao('b', 'PD-BBBB01'));
+        await p.instituicoes.salvar(instituicao('a', 'PD-AAAA01'));
+        const todas = await p.instituicoes.listar();
+        expect(todas.map((i) => i.id)).toEqual(['a', 'b']);
+        todas[0]!.alterar({ ...todas[0]!.foto(), nome: 'Mudou só aqui' }, t1);
+        expect((await p.instituicoes.buscarPorId('a'))?.nome).toBe('Instituição a');
       });
     });
 

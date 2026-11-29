@@ -19,6 +19,7 @@ export class GeradorDeUuid implements GeradorDeId {
  */
 export {
   RepositorioDeFichasEmMemoria,
+  RepositorioDeInstituicoesEmMemoria,
   RepositorioDeRequisitosEmMemoria,
   RepositorioDeUsuariosEmMemoria,
   TrilhaDeAuditoriaEmMemoria,

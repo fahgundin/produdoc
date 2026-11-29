@@ -1,3 +1,4 @@
+import { Instituicao } from '@produdoc/dominio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conectarPostgres, migrar } from '../src/adaptadores/saida/postgres';
 import { contratoDasCaixas } from './contratos-das-caixas';
@@ -27,11 +28,12 @@ describe.skipIf(!url)('PostgreSQL', () => {
 
   contratoDaPersistencia('PostgreSQL', async () => {
     await conexao.pool.query(
-      'truncate fichas, usuarios, acessos_a_fichas, requisitos, modelos_de_checklist restart identity',
+      'truncate fichas, usuarios, acessos_a_fichas, requisitos, modelos_de_checklist, instituicoes restart identity',
     );
     return {
       fichas: conexao.repositorio,
       catalogo: conexao.requisitos,
+      instituicoes: conexao.instituicoes,
       usuarios: conexao.usuarios,
       trilha: conexao.trilha,
     };
@@ -50,7 +52,24 @@ describe.skipIf(!url)('PostgreSQL', () => {
       '0002_caixas_do_whatsapp',
 
       '0003_catalogo_de_requisitos',
+      '0004_instituicoes',
     ]);
+  });
+
+  it('código de convite é único também no banco (#27)', async () => {
+    await conexao.pool.query('truncate instituicoes');
+    const dados = {
+      nome: 'Coop',
+      tipo: 'ater' as const,
+      municipios: [],
+      apelidos: [],
+      intermediarios: [],
+    };
+    const t = new Date('2026-11-29T12:00:00Z');
+    await conexao.instituicoes.salvar(Instituicao.criar('a', dados, 'PD-MESMO1', t));
+    await expect(
+      conexao.instituicoes.salvar(Instituicao.criar('b', dados, 'PD-MESMO1', t)),
+    ).rejects.toThrow();
   });
 
   it('telefone é único também no banco', async () => {

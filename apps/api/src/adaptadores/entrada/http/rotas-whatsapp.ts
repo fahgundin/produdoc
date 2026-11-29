@@ -51,6 +51,10 @@ export function extrairMensagens(payload: WebhookWhatsAppDto): MensagemDoWebhook
   if (message.imageMessage || message.documentMessage) {
     return [{ id: key.id, chave, mensagem: { ...base, tipo: 'arquivo', referencia: key.id } }];
   }
+  if (message.locationMessage) {
+    const { degreesLatitude: latitude, degreesLongitude: longitude } = message.locationMessage;
+    return [{ id: key.id, chave, mensagem: { ...base, tipo: 'localizacao', latitude, longitude } }];
+  }
   return [];
 }
 
