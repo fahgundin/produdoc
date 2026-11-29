@@ -302,3 +302,37 @@ describe('ExtratorPorRegras: objetivo (#119)', () => {
     expect(s?.valor).toBe('Quero comprar um trator');
   });
 });
+
+describe('ExtratorPorRegras: resposta curta à pergunta (#12)', () => {
+  const responder = async (campo: NomeDoCampo, fala: string) =>
+    (await extrator.extrair(fala, NOMES_DOS_CAMPOS, campo)).sugestoes.find((s) => s.campo === campo)
+      ?.valor;
+
+  it.each([
+    ['areaHectares', '12', 12],
+    ['areaHectares', 'uns vinte e cinco', 25],
+    ['areaHectares', 'tenho 7 hectares.', 7],
+    ['tipoDePosse', 'é minha', 'propria'],
+    ['tipoDePosse', 'arrendada', 'arrendada'],
+    ['atividades', 'milho e galinha', ['avicultura', 'lavoura-temporaria']],
+    ['comunidade', 'na comunidade Santa Luzia', 'Santa Luzia'],
+    ['comunidade', 'Santa Luzia.', 'Santa Luzia'],
+    ['objetivo', 'comprar umas vacas', 'comprar umas vacas'],
+    ['objetivo', 'um poço artesiano', 'um poço artesiano'],
+  ] as const)('%s: "%s"', async (campo, fala, valor) => {
+    expect(await responder(campo, fala)).toEqual(valor);
+  });
+
+  it.each([
+    ['areaHectares', 'três alqueires'],
+    ['tipoDePosse', 'de outra pessoa'],
+    ['tipoDePosse', 'não é minha'],
+    ['atividades', 'bom dia'],
+    ['comunidade', 'obrigado'],
+    ['comunidade', 'como assim?'],
+    ['objetivo', 'sim'],
+    ['objetivo', 'quero ver meu CAR'],
+  ] as const)('%s: "%s" não é resposta', async (campo, fala) => {
+    expect(await responder(campo, fala)).toBeUndefined();
+  });
+});

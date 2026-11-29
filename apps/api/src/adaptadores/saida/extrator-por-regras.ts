@@ -280,10 +280,62 @@ const sugerir = <C extends NomeDoCampo>(
   trecho: string,
 ): SugestaoDeCampo => ({ campo, valor, confianca, trecho }) as SugestaoDeCampo;
 
+const SO_A_AREA = new RegExp(
+  String.raw`^(?:(?:e|sao|tenho|temos|da|tem)\s+)?((?:uns|umas|mais ou menos|quase|cerca de|acho que)\s+)?(${NUMERO_DIGITOS}|${NUMERO_EXTENSO})(?:\s+(?:hectares?|ha))?[\s.!]*$`,
+);
+const E_MINHA = /^(?:e\s+)?(?:minha|nossa|propria|e minha mesmo|minha mesmo)[\s.!]*$/;
+const NAO_E_RESPOSTA =
+  /^(oi|ola|bom dia|boa tarde|boa noite|obrigad[oa]|sim|nao|ok|ta|certo|beleza|blz|ajuda|oxe|como assim)\b/;
+const INICIO_DE_LUGAR =
+  /^(?:(?:é|e|fica|moro|moramos|nós moramos|na|no|em|a|o|comunidade|da|do|de)\s+)+/iu;
+const SO_NOME_DE_LUGAR = /^[\p{L}\d'’ -]{3,60}$/u;
+
+/** A resposta curta à pergunta que acabou de ser feita (#12). Na dúvida, não sugere. */
+function respostaCurta(
+  campo: NomeDoCampo,
+  original: string,
+  plano: string,
+): SugestaoDeCampo | undefined {
+  const dito = original.replace(/[.!]+$/, '').trim();
+  if (campo === 'areaHectares') {
+    const m = SO_A_AREA.exec(plano);
+    const valor = m ? lerNumero(m[2]!) : 0;
+    return valor > 0 ? sugerir(campo, valor, m![1] ? BAIXA : ALTA, original) : undefined;
+  }
+  if (campo === 'tipoDePosse') {
+    if (E_MINHA.test(plano)) return sugerir(campo, 'propria', ALTA, original);
+    if (NEGA.test(plano)) return undefined;
+    const tipos = new Set(POSSE.filter((r) => r.re.test(plano)).map((r) => r.tipo));
+    return tipos.size === 1 ? sugerir(campo, [...tipos][0]!, MEDIA, original) : undefined;
+  }
+  if (NAO_E_RESPOSTA.test(plano) || original.includes('?')) return undefined;
+  if (campo === 'atividades') {
+    if (NEGA.test(plano)) return undefined;
+    const achadas = ATIVIDADES.filter((a) => a.re.test(plano)).map((a) => a.atividade);
+    return achadas.length ? sugerir(campo, achadas, MEDIA, original) : undefined;
+  }
+  if (campo === 'comunidade') {
+    const lugar = dito.replace(INICIO_DE_LUGAR, '');
+    if (NEGA.test(plano) || !SO_NOME_DE_LUGAR.test(lugar) || lugar.split(/\s+/).length > 6) {
+      return undefined;
+    }
+    return sugerir(campo, lugar, MEDIA, original);
+  }
+  if (campo === 'objetivo') {
+    if (ASSUNTO_DE_ATENDIMENTO.test(plano) || (NEGA.test(plano) && !O_QUE_FAZER.test(plano))) {
+      return undefined;
+    }
+    if (dito.split(/\s+/).length < 2 && !O_QUE_FAZER.test(plano)) return undefined;
+    return sugerir(campo, dito.slice(0, TAMANHO_MAXIMO_DO_OBJETIVO), MEDIA, original);
+  }
+  return undefined;
+}
+
 export class ExtratorPorRegras implements ExtratorDeDados {
   async extrair(
     transcricao: string,
     camposVazios: readonly NomeDoCampo[],
+    perguntado?: NomeDoCampo,
   ): Promise<ResultadoDaExtracao> {
     const original = transcricao.normalize('NFC');
     const plano = semAcento(original);
@@ -323,6 +375,11 @@ export class ExtratorPorRegras implements ExtratorDeDados {
 
     const objetivo = this.objetivo(original, bruto, frases);
     if (objetivo) achadas.push(objetivo);
+
+    if (perguntado && !achadas.some((s) => s.campo === perguntado)) {
+      const curta = respostaCurta(perguntado, original.trim(), plano.trim());
+      if (curta) achadas.push(curta);
+    }
 
     const pedidos = new Set(camposVazios);
     return {

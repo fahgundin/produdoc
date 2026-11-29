@@ -108,6 +108,7 @@ export const paraDetalhe = (f: FichaFamilia): FichaDetalheDto => ({
   cpfMascarado: f.cpf?.mascarado() ?? null,
   checklist: paraChecklist(f.checklist),
   dadosCadastrais: paraDadosCadastrais(f.dados, f.consentiu),
+  camposSemResposta: f.camposSemResposta,
   eventos: f.eventos.map(evento),
   validacao: f.validacao ? relatorio(f.validacao) : null,
   criadaEm: f.criadaEm.toISOString(),

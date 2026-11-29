@@ -16,7 +16,7 @@ interface Props {
   catalogo: ClienteApiCatalogo;
   aoAjustar: (ficha: FichaDetalheDto) => void;
   aoFalhar: (erro: unknown) => void;
-  revisao: Omit<ComponentProps<typeof DadosDaFamilia>, 'dados'>;
+  revisao: Omit<ComponentProps<typeof DadosDaFamilia>, 'dados' | 'semResposta'>;
   usuarioId: string;
   aoAtualizar: (itemId: string, situacao: SituacaoDeDocumentoDto, observacao?: string) => void;
   aoResponder: (texto: string) => Promise<boolean>;
@@ -58,7 +58,12 @@ export function FichaDaFamilia({
           Esta família pediu ajuda e ainda não foi respondida por uma pessoa.
         </p>
       )}
-      <DadosDaFamilia key={ficha.id} dados={ficha.dadosCadastrais} {...revisao} />
+      <DadosDaFamilia
+        key={ficha.id}
+        dados={ficha.dadosCadastrais}
+        semResposta={ficha.camposSemResposta}
+        {...revisao}
+      />
       <h3>Checklist de documentos</h3>
       <p>
         <button type="button" disabled={Boolean(ajuste)} onClick={() => setAjuste('acrescentar')}>

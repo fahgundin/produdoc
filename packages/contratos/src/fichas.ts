@@ -1,6 +1,6 @@
 import { EtapaSchema } from './acompanhamento';
 import { ChecklistDaFichaSchema, ItemDoChecklistSchema } from './checklist';
-import { DadosCadastraisSchema } from './dados-cadastrais';
+import { DadosCadastraisSchema, NomeDoCampoSchema } from './dados-cadastrais';
 import { EventoDaFichaSchema } from './linha-do-tempo';
 import { SituacaoDeDocumentoSchema, TipoDeDocumentoSchema } from './tipos-de-documento';
 import { IndicadorDeValidacaoSchema, RelatorioDeValidacaoSchema } from './validacao';
@@ -60,6 +60,10 @@ export const FichaDetalheSchema = FichaResumoSchema.extend({
   cpfMascarado: z.string().nullable().openapi({ example: '***.982.247-**' }),
   checklist: ChecklistDaFichaSchema,
   dadosCadastrais: DadosCadastraisSchema,
+  camposSemResposta: z.array(NomeDoCampoSchema).optional().openapi({
+    description:
+      'Perguntados pelo WhatsApp que a família não soube ou não conseguiu responder (#12). A API sempre envia o campo.',
+  }),
   eventos: z
     .array(EventoDaFichaSchema)
     .openapi({ description: 'Linha do tempo, do mais antigo ao mais novo' }),

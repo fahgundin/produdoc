@@ -1,3 +1,4 @@
+import { CAMPOS_DA_COLETA } from '@produdoc/dominio';
 import { describe, expect, it } from 'vitest';
 import { novaFicha } from '../testes/cenario';
 import {
@@ -61,6 +62,8 @@ const montar = async (intencoes: Record<string, Intencao> = {}) => {
   const ateOMenu = async () => {
     await identificar();
     const f = await ler();
+    // As perguntas sobre a família (#12) têm testes próprios: aqui elas já foram puladas.
+    CAMPOS_DA_COLETA.forEach((c) => f.pularPergunta(c, agora));
     f.atualizarDocumento('identidade', 'enviado', agora);
     f.atualizarDocumento('comprovante-residencia', 'enviado', agora);
     await repositorio.salvar(f);

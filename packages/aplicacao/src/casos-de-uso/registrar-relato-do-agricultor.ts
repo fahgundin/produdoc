@@ -18,7 +18,12 @@ export interface EntradaRegistrarRelato {
   texto: string;
   origem: 'audio' | 'texto';
   referenciaDoAudio?: string;
+  /** O texto responde à pergunta sobre este campo (#12). */
+  perguntado?: NomeDoCampo;
 }
+
+/** Até aqui é resposta curta: lida pelo extrator local, sem mandar nada a terceiros. */
+const PALAVRAS_DE_UMA_RESPOSTA_CURTA = 8;
 
 export interface ResultadoDoRelato {
   registrados: NomeDoCampo[];
@@ -68,7 +73,14 @@ export class RegistrarRelatoDoAgricultor {
   }
 
   async executar(entrada: EntradaRegistrarRelato): Promise<ResultadoDoRelato> {
-    if (semConteudo(entrada.texto)) return vazio();
+    const curta =
+      !!entrada.perguntado &&
+      entrada.texto.trim().split(/\s+/).length <= PALAVRAS_DE_UMA_RESPOSTA_CURTA;
+    // "dez" ou "12" só têm conteúdo para quem sabe qual foi a pergunta.
+    const semNada = curta
+      ? !entrada.texto.trim() || entrada.texto.trim().startsWith('[')
+      : semConteudo(entrada.texto);
+    if (semNada) return vazio();
     const ficha = await this.repositorio.buscarPorId(entrada.fichaId);
     if (!ficha) return vazio();
 
@@ -80,7 +92,8 @@ export class RegistrarRelatoDoAgricultor {
 
     let extraido;
     try {
-      extraido = await this.escolherExtrator(ficha).extrair(entrada.texto, vazios);
+      const extrator = curta ? this.extrator : this.escolherExtrator(ficha);
+      extraido = await extrator.extrair(entrada.texto, vazios, entrada.perguntado);
     } catch {
       return { ...vazio(), extracaoFalhou: true };
     }

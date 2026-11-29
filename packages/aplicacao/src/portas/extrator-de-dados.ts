@@ -26,10 +26,16 @@ export interface ResultadoDaExtracao {
  * decide o que entra na ficha é o caso de uso. Recebe só a fala e os nomes dos campos (nunca o CPF,
  * o telefone ou o nome cadastrado na ficha), mas a fala pode citar nomes de pessoas e lugares:
  * adaptador que a envia a terceiros precisa de consentimento (#9) e deve dizer o que omite.
+ * `perguntado`: o campo que acabou de ser perguntado; o adaptador pode ler a resposta curta ("dez",
+ * "Santa Luzia") como o valor dele. Quem não sabe fazer isso ignora o parâmetro.
  * Um campo não entra nas sugestões e em `naoSabe` ao mesmo tempo; se entrar, "não sei" prevalece.
  */
 export interface ExtratorDeDados {
-  extrair(transcricao: string, camposVazios: readonly NomeDoCampo[]): Promise<ResultadoDaExtracao>;
+  extrair(
+    transcricao: string,
+    camposVazios: readonly NomeDoCampo[],
+    perguntado?: NomeDoCampo,
+  ): Promise<ResultadoDaExtracao>;
 }
 
 /**
